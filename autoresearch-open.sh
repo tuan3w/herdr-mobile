@@ -30,6 +30,16 @@
 #                          replay_kb, replay_zip_ratio, items
 #   keeper_*               the wire bench's numbers for the zip variant
 #                          (keeper_zip_cold_*, keeper_zip_copy_*)
+#   preload_obs_cold_kb    MODELLED, desktop, unverified on a phone: wire KB of one cold
+#                          observed follow with the default 192 KB tail (the log is
+#                          longer, so the cap bites); the board's chat preload pays it
+#                          once per held pane agent
+#   preload_obs_append_bytes_per_line   wire bytes per log line appended while the
+#                          follow is held (same caveats); lines a minute x this = steady
+#   preload_keeper_cold_kb   the zip cold attach replay, no saved copy (same caveats)
+#   preload_keeper_copy_kb   the zip copy attach replay, saved copy on the phone
+#   preload_keeper_append_bytes_per_update   wire bytes per `session/update` the agent
+#                          streams while attached (a lower bound: played in a burst)
 #
 # The links, the `*_ms` of this machine (JIT, asserts on) and the workload (a
 # generated omp log in the shape of a real one) are assumptions: compare changes
@@ -93,3 +103,4 @@ echo "METRIC open_score_ms=$total"
 echo "METRIC keeper_score_ms=$keeper_score"
 cat "$tmp/observed.txt"
 grep '^METRIC zip_' "$tmp/keeper.txt" | sed 's/^METRIC /METRIC keeper_/'
+grep '^METRIC preload_keeper_' "$tmp/keeper.txt"
