@@ -109,6 +109,17 @@ of To review); that is the order the owner chose. Headers: `Needs you`,
 `Working` and `To review` carry no count (the status line says it); `Idle`
 does. Every section but Needs you folds on a tap.
 
+**The chats are ready when the board is.** While the board is in front and the
+app is in the foreground, the chats of the first 6 agents in this order (at
+most 3 on one machine, 2 on cellular) are held (`ChatPreload`, called from the
+board's build, `_preloadChats`): a tap shows their messages on the first
+frame, with no `Connecting…` strip. Nothing is held for an ended, offline or
+stale agent, nor for a finished turn nobody saw (attaching clears its review
+for every device; its saved copy opens it). Covering the board lets go after
+6 s, leaving the app at once. The cost is a stream per held chat, paid only
+while the board is looked at (`docs/ENGINEERING.md`, "The board gets its chats
+ready").
+
 **Which feature, on every row** (`agentWhere`): `herdr-mobile · fix/login ·
 omp`, the repo (herdr's `repo_name`, else the folder's last part), the branch
 (`MachineConnection.branchOf`) or, until it is read, the checkout's folder

@@ -515,8 +515,10 @@ abstract interface class AgentSessions implements Listenable {
   /// own hold). Never starts anything in the background, beyond the machine's
   /// channel limit, or for a session that cannot be attached: then the hold is
   /// inert ([Preconnect.none]). Idempotent per hold, and a hold that nobody
-  /// cancels lets go by itself after a few seconds.
-  Preconnect preconnect(String sessionKey);
+  /// cancels lets go by itself after a few seconds. With [untilCancelled] the
+  /// hold has no such timer: its owner (the board's `ChatPreload`) keeps it
+  /// while the board is in front and cancels it.
+  Preconnect preconnect(String sessionKey, {bool untilCancelled = false});
 }
 
 /// A hold taken by [AgentSessions.preconnect].

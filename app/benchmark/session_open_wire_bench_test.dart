@@ -43,6 +43,23 @@
 // and `phone_cpu_ms`, which is CPU time of the main thread on THIS machine
 // (JIT, asserts on: a phone is slower, and what it costs there is unverified).
 // Use the modelled time to compare changes, not to quote.
+//
+// `preload_keeper_*` (modelled, desktop, unverified on a phone): what the Agents
+// board's chat preload (`ChatPreload`) costs per ACP agent session it holds, on
+// the real keeper:
+//  * `preload_keeper_cold_kb`: the `zip` cold open above: the attach's replay
+//    with no saved copy (the worst case of a hold, once);
+//  * `preload_keeper_copy_kb`: the `zip` copy open: the replay with the saved
+//    copy, which is what a hold costs once the chat has been opened before;
+//  * `preload_keeper_append_bytes_per_update`: wire bytes per `session/update`
+//    the agent streams while the hold is attached. Measured at the end of the
+//    run on the `zip` stream: a prompt makes `bench-acp-agent` play the whole
+//    seed (every update of the workload, `_items` items) while a session is
+//    attached, and the stream's bytes before and after are divided by the number
+//    of updates. The agent plays them as fast as the pipe takes them, so the
+//    keeper batches and the stream's one zlib context is as warm as it gets: a
+//    LOWER bound of what a slow, token-by-token agent costs per update.
+//    An idle agent sends nothing.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -294,6 +311,7 @@ void main() {
       }
       final p = zctx ? 'zip' : 'plain';
       _report(p, 'cold', cold);
+      if (zctx) _metric('preload_keeper_cold_kb', cold.first.wireBytes / 1024);
 
       // The same chat again, a copy on the phone.
       final cache = MemoryTranscriptCache();
@@ -304,7 +322,49 @@ void main() {
         again.add(await _open(machine, h, info, cache: cache));
       }
       _report(p, 'copy', again);
+      if (zctx) _metric('preload_keeper_copy_kb', again.first.wireBytes / 1024);
     }
+
+    // The hold's steady cost: the agent streams while a session is attached.
+    // Last, because the keeper's log grows by what it plays (the opens above
+    // would replay it).
+    h.zctx = true;
+    final updates = File('${h.home.path}/seed_$_items.jsonl').readAsLinesSync().where((l) => l.isNotEmpty).length;
+    final held = AcpAgentSession(machine: machine, host: _MeteredHost(h), info: info);
+    final live = Completer<void>();
+    void onChange() {
+      if (!live.isCompleted && held.link == AgentLink.live && !held.state.replaying && held.state.items.isNotEmpty) {
+        live.complete();
+      }
+    }
+
+    held.addListener(onChange);
+    held.acquire();
+    await live.future.timeout(const Duration(minutes: 2));
+    final streamId = h.opens.last.id;
+    Future<int> settled() async {
+      var last = -1;
+      var same = 0;
+      final until = DateTime.now().add(const Duration(minutes: 2));
+      while (same < 8 && DateTime.now().isBefore(until)) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        final now = h.meter.stream(streamId).bytes;
+        same = now == last ? same + 1 : 0;
+        last = now;
+      }
+      return last;
+    }
+
+    final before = await settled();
+    expect(await held.send('stream'), isTrue, reason: 'the prompt was sent');
+    final after = await settled();
+    expect(after, greaterThan(before), reason: 'the agent streamed its updates');
+    _metric('preload_keeper_append_updates', updates);
+    _metric('preload_keeper_append_bytes_per_update', (after - before) / updates);
+    held.removeListener(onChange);
+    held.release();
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    held.dispose();
     machine.dispose();
   });
 }

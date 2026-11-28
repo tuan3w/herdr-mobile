@@ -774,6 +774,7 @@ void main() {
 
       session.setLink(AgentLink.failed, error: 'No route to host');
       await tester.pump();
+      await tester.pump(Motion.expand); // the one that stays folds in above the transcript
       expect(strip('Couldn’t connect'), findsOneWidget);
       expect(find.textContaining('No route to host', findRichText: true), findsOneWidget);
 

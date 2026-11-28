@@ -784,6 +784,18 @@ neither changes the protocol.
   device); the board reads its saved copy instead (`preload`), so opening it is
   as fast, up to `maxAttached` such sessions per machine and never in the
   background.
+- **Board preload** (`ChatPreload`, `docs/ENGINEERING.md` "The board gets its
+  chats ready"). While the Agents board is in front and the app is in the
+  foreground, the first 6 agents in the board's order (at most 3 per machine,
+  2 on cellular) hold the same two holds a finger takes, without the 6 s
+  timer: an agent session's `warm()` (so its attach and replay are done before
+  the tap, `link` is `live` and there is no `Updating…`) and an observed
+  chat's log follow. The rules above still decide each hold (inert in the
+  background, past `maxAttached`, or for a session that cannot attach), and a
+  finished-unseen session is still **not** attached for it (its copy is read
+  by `preload`). It lets go at once in the background and 6 s after the board
+  is covered. The strip of a chat that was not held (cold, offline, past the
+  cap) is drawn over the transcript, not above it, so it never moves a row.
 - **The first frame** (`plan_warmup.dart`, `TranscriptView`). A thread of more
   than 120 items is planned from its last 8 turns only; once the route has
   stopped moving, `PlanWarmup` plans the older turns one by one into a scratch

@@ -28,6 +28,10 @@
 //   warm        the board in front with 2 agents waiting, 3 min with and without
 //               the warming of their tails (`warm_*`): reads and KB per minute,
 //               and what is read once the board is covered or the app leaves
+//   preload     the board in front with the chat preload (`ChatPreload`) holding
+//               the chats of its first agents (`preload_*`, MODELLED, desktop,
+//               unverified on a phone): what it holds on this fleet, what a hold
+//               costs when the board opens and what it adds per minute
 //
 // `bg_score_s_per_h` is the one number to lower: the radio cost per hour (see
 // the assumptions) plus an hour's worth of radio for every share of the time a
@@ -72,14 +76,17 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/models/herdr_models.dart' show AgentStatus;
 import 'package:herdr_mobile/data/models/machine_profile.dart';
+import 'package:herdr_mobile/data/repositories/agent_session.dart' show Preconnect;
 import 'package:herdr_mobile/data/repositories/agent_session_repository.dart';
 import 'package:herdr_mobile/data/repositories/attention_notifier.dart';
 import 'package:herdr_mobile/data/repositories/attention_set.dart';
+import 'package:herdr_mobile/data/repositories/chat_preload.dart';
 import 'package:herdr_mobile/data/repositories/fleet_repository.dart';
 import 'package:herdr_mobile/data/repositories/machine_connection.dart';
 import 'package:herdr_mobile/data/repositories/machine_repository.dart';
 import 'package:herdr_mobile/data/repositories/notification_settings.dart';
 import 'package:herdr_mobile/data/repositories/pane_previews.dart';
+import 'package:herdr_mobile/data/repositories/observed_sessions.dart';
 import 'package:herdr_mobile/data/repositories/pane_tails.dart' show paneTailRows;
 import 'package:herdr_mobile/ui/features/pane/pane_view_model.dart';
 import 'package:herdr_mobile/data/services/bridge_command.dart' show muxDeltaMin, muxReadyLine;
@@ -95,6 +102,7 @@ import '../test/support/fake_network.dart';
 import '../test/support/fake_notifier.dart';
 import '../test/support/fake_transport.dart' show snapshotJson;
 import '../test/support/memory_stores.dart';
+import 'support/trace_replay.dart' show parseTrace, updateOf;
 
 const radioTailS = 10.0;
 const wakeCostS = 2.0;
@@ -1357,6 +1365,257 @@ Future<void> _warm() async {
   r.dispose();
 }
 
+/// What the Agents board's chat preload (`ChatPreload`) holds on this fleet
+/// and what that adds to the board in front. Written as `preload_*`; all
+/// MODELLED, desktop, unverified on a phone.
+///
+/// Real: the `ChatPreload` itself (the selection rule: N, at most 3 per machine,
+/// board order, 2 on a cellular link, nothing in the background or after the
+/// board is covered) over the rig's fleet, fed the board's order (what the
+/// board does: needs you, working, to review, idle, `AgentStatus.attentionRank`;
+/// ties in pane order here, newest first on the real board) and the same
+/// 3-minute window as [_warm]. Modelled: the holds themselves. The fleet has no
+/// log host and no keeper, so a hold is a stub that counts ([_FleetObserved])
+/// and what it would cost on the wire comes from the open benches
+/// (`autoresearch-open.sh`, constants below), not from this rig:
+///
+///  * `preload_kb_on_open`: every held chat cold, once, when the board opens:
+///    held observed chats x [_obsColdKb] + held agent sessions x
+///    [_keeperColdKb] (the worst case of the selection; a chat with a saved
+///    copy costs ~1 KB);
+///  * `preload_fg_kb_per_min_on` = `_off` + the steady stream of the held chats
+///    that are working in the window: an observed chat appends log lines at the
+///    rate of the recorded omp traces' tool calls x [_logLinesPerCall] x
+///    [_obsAppendBytesPerLine], an agent session streams `session/update`s at
+///    the recorded omp rate x [_keeperAppendBytesPerUpdate]. A chat that waits
+///    on the person (or is idle, or to review) sends nothing and adds 0.
+///    `_off` is this rig's own board number (the same as `warm_off_fg_kb_per_min`:
+///    the stub holds put nothing on the wire).
+///
+/// The background: `bg_*`, `steady_*` and `suspended_*` come from runs with no
+/// board in front (and no `ChatPreload`), so the preload cannot touch them;
+/// `preload_background_streams` checks the rule on the real controller: how
+/// many chats it holds after the app left, however often the board reports
+/// itself.
+Future<void> _preload() async {
+  final async = FakeAsync(initialTime: DateTime.utc(2026, 1, 1, 12));
+  final r = _Rig.start(async, notifications: false);
+  r.every(const Duration(milliseconds: 100), () {
+    for (final h in r.hosts.values) {
+      h.churn();
+    }
+  });
+  r.hosts['a']!
+    ..setStatus('p1', 'blocked')
+    ..setStatus('p2', 'blocked');
+  r.openBoard();
+  await r.elapse(const Duration(seconds: 5));
+
+  final observed = r.zone.run(() => _FleetObserved(r.fleet, r.previews));
+  // Its own link monitor: a change of the rig's network is a handover for the
+  // fleet (every machine reconnects), which is not what is asked here.
+  final link = FakeNetwork();
+  final preload = r.zone.run(() => ChatPreload(observed: observed, network: link));
+  // The board's order: every agent of every machine, ranked by status.
+  List<PreloadTarget> board() {
+    final rows = <(AgentStatus, int, PreloadTarget)>[];
+    for (final c in r.fleet.connections) {
+      for (final p in c.snapshot.panes) {
+        if (p.agent == null) continue;
+        rows.add((p.status, rows.length, PreloadTarget.pane(c, p.id, working: p.status == AgentStatus.working)));
+      }
+    }
+    rows.sort((a, b) {
+      final byStatus = a.$1.attentionRank.compareTo(b.$1.attentionRank);
+      return byStatus != 0 ? byStatus : a.$2.compareTo(b.$2);
+    });
+    return [for (final row in rows) row.$3];
+  }
+
+  void report({required bool inFront}) {
+    r.zone.run(() => preload.board(inFront: inFront, targets: inFront ? board() : const []));
+    async.flushMicrotasks();
+  }
+
+  report(inFront: true);
+  await r.elapse(const Duration(seconds: 5));
+  final held = observed.active.toList();
+  final perMachine = <String, int>{};
+  var working = 0;
+  // This fleet's panes are all observed chats and it runs no keeper, so the
+  // agent-session counts stay 0; the arithmetic below is the general rule.
+  const acpHeld = 0;
+  const workingAcp = 0;
+  for (final key in held) {
+    final [machine, pane] = key.split('/');
+    perMachine[machine] = (perMachine[machine] ?? 0) + 1;
+    if (r.hosts[machine]!.statuses[pane] == 'working') working++;
+  }
+  final observedHeld = held.length - acpHeld;
+  final workingObs = working - workingAcp;
+  // The fleet runs no keeper: no held chat is an agent session.
+  _metric('preload_streams_held', held.length);
+  _metric('preload_streams_held_working', working);
+  if (held.isEmpty) _failures.add('preload: nothing was held on a board with 9 agents');
+  if (held.length > 6) _failures.add('preload: ${held.length} chats held, more than the 6 of the rule');
+  if (working > 3) _failures.add('preload: $working chats of working agents held, more than the 3 of the rule');
+  for (final MapEntry(:key, :value) in perMachine.entries) {
+    if (value > 3) _failures.add('preload: $value chats held on machine $key, more than the 3 of the rule');
+  }
+  final firstWorking = held.indexWhere((k) {
+    final [machine, pane] = k.split('/');
+    return r.hosts[machine]!.statuses[pane] == 'working';
+  });
+  final lastBlocked = held.lastIndexWhere((k) {
+    final [machine, pane] = k.split('/');
+    return r.hosts[machine]!.statuses[pane] == 'blocked';
+  });
+  if (firstWorking >= 0 && lastBlocked > firstWorking) {
+    _failures.add('preload: a chat that needs the person was held after one that works');
+  }
+
+  // On a cellular link the real controller trims to 2.
+  link.goOnline('mobile');
+  async.flushMicrotasks();
+  _metric('preload_streams_held_cellular', observed.active.length);
+  if (observed.active.length != 2) {
+    _failures.add('preload: ${observed.active.length} chats held on a cellular link, not 2');
+  }
+  link.goOnline('wifi');
+  async.flushMicrotasks();
+  if (observed.active.length != held.length) {
+    _failures.add('preload: ${observed.active.length} held after Wi-Fi came back, ${held.length} before');
+  }
+
+  // The board's number: the same 3-minute window as `_warm`.
+  final from = r.now.inMilliseconds;
+  await r.elapse(const Duration(minutes: 3));
+  final offKb = r.meter.window(from, r.now.inMilliseconds).bytes / 1024 / 3;
+
+  final rates = _recordedRates();
+  final obsKbPerMin = rates.callsPerMin * _logLinesPerCall * _obsAppendBytesPerLine / 1024;
+  final acpKbPerMin = rates.updatesPerMin * _keeperAppendBytesPerUpdate / 1024;
+  final onKb = offKb + workingObs * obsKbPerMin + workingAcp * acpKbPerMin;
+  _metric('preload_kb_on_open', observedHeld * _obsColdKb + acpHeld * _keeperColdKb);
+  _metric('preload_fg_kb_per_min_off', offKb);
+  _metric('preload_fg_kb_per_min_on', onKb);
+  _metric('preload_working_obs_kb_per_min_each', obsKbPerMin);
+  _metric('preload_working_acp_kb_per_min_each', acpKbPerMin);
+  final regression = offKb == 0 ? 0.0 : (onKb - offKb) / offKb * 100;
+  _metric('preload_fg_kb_regression_pct', regression);
+  if (regression > 25) {
+    _failures.add(
+      'preload: the board in front costs ${regression.toStringAsFixed(1)}% more KB/min with ${held.length} chats '
+      'held: cut N, or hold only the agents that need the person and the ones that work',
+    );
+  }
+
+  // The board is covered: after the grace period nothing is held.
+  report(inFront: false);
+  await r.elapse(const Duration(seconds: 10));
+  _metric('preload_covered_streams', observed.active.length);
+  if (observed.active.isNotEmpty) _failures.add('preload: ${observed.active.length} chats held on a covered board');
+
+  // The app leaves: the board is in front of nothing, and however often it
+  // reports itself, nothing is held and nothing is started.
+  report(inFront: true);
+  final startsBefore = observed.started;
+  r.zone.run(() => preload.onLifecycleState(AppLifecycleState.paused));
+  async.flushMicrotasks();
+  for (var i = 0; i < 120; i++) {
+    report(inFront: true);
+    await r.elapse(const Duration(seconds: 5));
+  }
+  _metric('preload_background_streams', observed.active.length);
+  if (observed.active.isNotEmpty) _failures.add('preload: ${observed.active.length} chats held in the background');
+  if (observed.started != startsBefore) _failures.add('preload: a hold was started in the background');
+
+  r.zone.run(() {
+    preload.dispose();
+    observed.dispose();
+  });
+  r.dispose();
+}
+
+/// What a held chat costs on the wire, from the open benches: copied from the
+/// METRIC lines of `./autoresearch-open.sh`, the run of 2026-11-29 on this
+/// repository's workload (an 800 KB generated omp log, 600 items of the mixed
+/// session workload). Refresh them when the workload, the host or the app's
+/// tail changes: run `./autoresearch-open.sh` and copy
+///   `preload_obs_cold_kb`, `preload_obs_append_bytes_per_line`,
+///   `preload_keeper_cold_kb`, `preload_keeper_append_bytes_per_update`.
+/// Modelled, desktop, unverified on a phone.
+const _obsColdKb = 31.950;
+const _obsAppendBytesPerLine = 617.400;
+const _keeperColdKb = 166.732;
+const _keeperAppendBytesPerUpdate = 255.402;
+
+/// Entries an omp tool call writes to its log (`omp_log_workload.dart`: the
+/// assistant entry that makes it, `tool_execution_start` and the result).
+const _logLinesPerCall = 3;
+
+/// What a working agent does per minute, from the recorded omp traces
+/// (`test/fixtures/traces/omp`: every `session/update` it sent and every tool
+/// call, over the time from the first update to the last of each scenario).
+/// Tiny prompts of one machine: a sample of how an agent streams, not of how
+/// busy a long session is. Idle agents and agents waiting on the person do none
+/// of it.
+({double updatesPerMin, double callsPerMin}) _recordedRates() {
+  var updates = 0;
+  var calls = 0;
+  var seconds = 0.0;
+  final dir = Directory('test/fixtures/traces/omp');
+  for (final f in dir.listSync().whereType<File>().where((f) => f.path.endsWith('.jsonl'))) {
+    final lines = parseTrace(f.readAsStringSync());
+    final times = <double>[];
+    for (final line in lines) {
+      final u = updateOf(line);
+      if (u == null) continue;
+      times.add(line.tMs);
+      updates++;
+      if (u['sessionUpdate'] == 'tool_call') calls++;
+    }
+    if (times.length > 1) seconds += (times.last - times.first) / 1000;
+  }
+  if (seconds <= 0) _failures.add('preload: no omp trace to take a working rate from (${dir.path})');
+  return seconds <= 0
+      ? (updatesPerMin: 0, callsPerMin: 0)
+      : (updatesPerMin: updates / seconds * 60, callsPerMin: calls / seconds * 60);
+}
+
+/// An [ObservedSessions] whose every pane has a chat and whose holds are
+/// stubs: what `ChatPreload` asks of it is counted, nothing is read.
+class _FleetObserved extends ObservedSessions {
+  _FleetObserved(FleetRepository fleet, PanePreviews previews)
+    : super(fleet: fleet, previews: previews, sourceFor: (_) => throw UnimplementedError(), kinds: const {});
+
+  /// `machine/pane` of every hold taken and not yet cancelled.
+  final active = <String>{};
+
+  /// Holds taken, ever.
+  var started = 0;
+
+  @override
+  bool supports(MachineConnection machine, String paneId) => true;
+
+  @override
+  Preconnect preconnect(MachineConnection machine, String paneId, {bool untilCancelled = false}) {
+    final key = '${machine.profile.id}/$paneId';
+    active.add(key);
+    started++;
+    return _StubHold(() => active.remove(key));
+  }
+}
+
+class _StubHold implements Preconnect {
+  _StubHold(this._onCancel);
+
+  final void Function() _onCancel;
+
+  @override
+  void cancel() => _onCancel();
+}
+
 /// The first board request on a machine nobody has talked to yet: the SSH
 /// connection, the exec channel, then the helper's HELLO, `herdr.mux`, ready and
 /// the answer. The app writes our HELLO, the mux OPEN and the request together,
@@ -1400,6 +1659,7 @@ void main() {
     await _watch(prefix: 'steady', watchFor: const Duration(hours: 1), turbulent: false);
     await _suspended();
     await _warm();
+    await _preload();
     await _open();
     await _coldStart();
 

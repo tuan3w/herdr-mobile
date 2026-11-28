@@ -160,22 +160,30 @@ class ObservedSessions extends ChangeNotifier {
   /// itself after [preconnectHold], and a press that came to nothing leaves
   /// the log followed for that long, not the usual wait of a screen that was
   /// left. Reads the same tail the screen would ask for, once.
-  Preconnect preconnect(MachineConnection machine, String paneId) {
+  ///
+  /// With [untilCancelled] the hold is the board's (`ChatPreload`): it has no
+  /// timer and is not counted against [maxWarm], because its owner keeps the
+  /// count (a few chats of the board, only while it is in front) and lets go
+  /// of it. Everything else is as above, including the short wait before the
+  /// log is let go once the last hold is.
+  Preconnect preconnect(MachineConnection machine, String paneId, {bool untilCancelled = false}) {
     if (_disposed || _backgroundedAt != null || !machine.isLive) return Preconnect.none;
     final have = _sessions['pane/${machine.profile.id}/$paneId'];
     final costs = have == null || !have.following;
-    if (costs && _warm >= maxWarm) return Preconnect.none;
+    if (!untilCancelled && costs && _warm >= maxWarm) return Preconnect.none;
     final session = forPane(machine, paneId);
     if (session == null) return Preconnect.none;
     final cold = !session.following;
-    if (cold) _warm++;
+    final counted = cold && !untilCancelled;
+    if (counted) _warm++;
     final hold = _FollowHold(
       session,
       preconnectHold,
       cold: cold,
+      timed: !untilCancelled,
       onDone: (hold) {
         _holds.remove(hold);
-        if (cold) _warm--;
+        if (counted) _warm--;
       },
     );
     _holds.add(hold);
@@ -292,23 +300,26 @@ class ObservedSessions extends ChangeNotifier {
 /// A log it started following ([cold]) is not followed for long after a hold
 /// that came to nothing: [ttl], not the session's usual wait.
 class _FollowHold implements Preconnect {
-  _FollowHold(this._session, this._ttl, {required this.cold, required this.onDone}) {
+  _FollowHold(this._session, this._ttl, {required this.cold, required this.timed, required this.onDone}) {
     _session.acquire();
-    _timer = Timer(_ttl, cancel);
+    if (timed) _timer = Timer(_ttl, cancel);
   }
 
   final ObservedAgentSession _session;
   final Duration _ttl;
   final bool cold;
+
+  /// Lets go by itself after [_ttl]; the board's hold waits for its owner.
+  final bool timed;
   final void Function(_FollowHold hold) onDone;
-  late final Timer _timer;
+  Timer? _timer;
   var _done = false;
 
   @override
   void cancel() {
     if (_done) return;
     _done = true;
-    _timer.cancel();
+    _timer?.cancel();
     _session.release(linger: cold ? _ttl : null);
     onDone(this);
   }

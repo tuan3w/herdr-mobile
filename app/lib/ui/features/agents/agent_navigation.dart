@@ -73,13 +73,18 @@ Future<void> openAgentFromLink(BuildContext context, AgentRef agent) {
 /// follow, or the app should not start anything now (the background, a
 /// machine that is not live). Hand it to [openAgent] (`preconnect`).
 Preconnect? preconnectObservedChat(BuildContext context, PaneAgent agent) {
-  if (_defaultView(context, agent) != AgentView.chat) return null;
+  if (!opensAsChat(context, agent)) return null;
   final machine = context.read<FleetRepository>().connection(agent.machineId);
   final observed = context.read<ObservedSessions?>();
   if (machine == null || observed == null) return null;
   final hold = observed.preconnect(machine, agent.paneId);
   return identical(hold, Preconnect.none) ? null : hold;
 }
+
+/// Whether pane [agent] opens as its chat (the view chosen for it this app
+/// run, else Settings' "Open agents as"), not as its terminal. Whether its log
+/// can be followed is `ObservedSessions.supports`.
+bool opensAsChat(BuildContext context, PaneAgent agent) => _defaultView(context, agent) == AgentView.chat;
 
 /// The menu's `Show terminal` / `Show chat` ([agentViewAction]): shows [agent]
 /// in [view] in place of the screen in front, as a cut (the same agent, so

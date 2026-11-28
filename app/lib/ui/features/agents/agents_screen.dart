@@ -12,8 +12,11 @@ import '../../../data/repositories/batch_actions.dart' show BatchAction;
 import '../../../data/repositories/machine_connection.dart';
 import '../../../data/repositories/pane_previews.dart';
 import '../../../data/repositories/pane_tails.dart';
+import '../../../data/repositories/chat_preload.dart';
+import '../../../data/repositories/observed_sessions.dart';
 import '../../../data/repositories/terminal_settings.dart';
 import '../../../data/repositories/agent_session.dart';
+import '../../../data/repositories/agent_screens.dart' show PaneAgent;
 import '../../../data/words/elapsed.dart';
 import '../../../data/words/plural.dart';
 import '../../../data/repositories/attention_set.dart';
@@ -27,6 +30,7 @@ import '../../support/tap_guard.dart';
 import '../create/new_agent_session_screen.dart';
 import '../machines/machine_form_screen.dart';
 import 'agent_card.dart';
+import 'agent_navigation.dart' show opensAsChat;
 import 'agent_more_row.dart';
 import 'agent_session_rows.dart';
 import 'agents_grouping.dart';
@@ -84,6 +88,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
   bool? _reportedVisible;
   AgentSessions? _sessions;
   PaneTails? _tails;
+  ChatPreload? _preload;
   // The machines the strip last spoke of: it keeps saying them while it closes
   // (the list is empty by then), so the strip folds away with its words.
   List<TroubledMachine> _stripFor = const [];
@@ -158,6 +163,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
     _lifecycle.dispose();
     _sessions?.setBoardVisible(false);
     _tails?.board(inFront: false);
+    _preload?.board(inFront: false);
     _selection
       ..removeListener(_onSelection)
       ..dispose();
@@ -226,17 +232,52 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
     });
   }
 
+  /// Tells the chat preload which chats the board would open, in its order
+  /// (`ChatPreload`: a few, only while the board is in front), so a tap opens
+  /// on messages. A pane that opens as its terminal, or whose agent has no
+  /// log to follow, has none: its tail is warmed instead.
+  void _preloadChats(BoardLayout layout) {
+    final preload = _preload = context.read<ChatPreload?>();
+    if (preload == null) return;
+    final observed = context.read<ObservedSessions?>();
+    preload.board(
+      inFront: true,
+      targets: [
+        for (final item in layout.items)
+          switch (item) {
+            PaneItem(:final row)
+                when !row.stale &&
+                    row.status != AgentStatus.unknown &&
+                    observed != null &&
+                    observed.supports(row.machine, row.paneId) &&
+                    opensAsChat(context, PaneAgent(row.machine.profile.id, row.paneId)) =>
+              PreloadTarget.pane(row.machine, row.paneId, working: row.status == AgentStatus.working),
+            SessionItem(:final session) => PreloadTarget.session(
+              session.machine,
+              session.key,
+              working: boardStatus(session) == AgentStatus.working,
+            ),
+            _ => null,
+          },
+      ].nonNulls.toList(),
+    );
+  }
+
   /// Tells the pane tails which agents wait on the person while the board is
   /// in front: the first two cards' tails are kept warm, so a tap opens on
   /// text (`PaneTails.board`: blocked agents only, nothing once it is
-  /// covered or the app leaves).
+  /// covered or the app leaves). A pane whose chat is preloaded opens as its
+  /// chat: no tail.
   void _warmNeedsYou(BoardLayout layout) {
     final tails = _tails = context.read<PanePreviews?>()?.tails;
     tails?.board(
       inFront: true,
       targets: [
         for (final item in layout.needsYou)
-          if (item is PaneItem && !item.row.stale) (machine: item.row.machine, paneId: item.row.paneId),
+          if (item is PaneItem &&
+              !item.row.stale &&
+              !(_preload?.holds(PreloadTarget.pane(item.row.machine, item.row.paneId)) ?? false))
+            (machine: item.row.machine, paneId: item.row.paneId),
       ],
       wrap: context.read<TerminalSettings?>()?.wrap ?? false,
     );
@@ -248,7 +289,10 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
     if (_reportedVisible == visible) return;
     if (visible) _seen = {};
     _reportedVisible = visible;
-    if (!visible) _tails?.board(inFront: false);
+    if (!visible) {
+      _tails?.board(inFront: false);
+      _preload?.board(inFront: false);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _sessions?.setBoardVisible(_reportedVisible ?? false);
@@ -301,6 +345,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
     final sessionList = sessions?.sessions ?? const <AgentSessionView>[];
     final layout = boardLayout(overview.agents, sessionList, attention);
     _askBranches(layout);
+    _preloadChats(layout);
     _warmNeedsYou(layout);
     final entries = boardEntries(
       layout,

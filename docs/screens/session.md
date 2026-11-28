@@ -63,7 +63,16 @@ session keeps a turn the keeper forgets on load as a review on this phone,
 so the Undo holds past the next listing. The route's first frame plans only the last 8 turns of a
 long thread (`plan_warmup.dart`); the older ones are made ready a few
 milliseconds at a time once the route has stopped moving, then join above the
-view without moving it.
+view without moving it. A chat the board already holds (`ChatPreload`: the
+first 6 agents, only while the board is in front) opens live: its messages are
+on the first frame, the viewport is at the latest row, and there is no strip
+to say `Connecting…` or `Updating…`. A chat that was not held (cold, offline,
+past the cap) keeps the honest strip, but what passes (`Connecting…`,
+`Updating…`, `Reconnecting…`) is drawn over the transcript's top edge, folding open,
+and takes no room, so no row moves when it comes or goes (why: above the
+transcript it slid a short thread by its height and a full one by half a
+pixel). What stays (`Session ended`, `Couldn’t connect`, an error, a login)
+still takes its room above the transcript, there from the first frame.
 
 **Typing while the agent works** (`queued_messages.dart`, `queued_hint.dart`,
 `composer.dart`). The composer stays open. Before anything is sent, one quiet
@@ -608,8 +617,8 @@ ends a turn with jobs left, one toast `Turn stopped · 1 job still running` with
 count); it appears and goes without animation. Why not `Collapse` like the
 link strips: it sits on the composer, and jobs start and end at the agent's
 pace, several a turn; a fold would slide the composer under the thumb each
-time. The link strip under the bar and the rare `Needs you` strip (a request
-waiting for the link) do fold in and out with `Collapse`, like the pane's
+time. The link strips that stay and the rare `Needs you` strip (a request
+waiting for the link) fold in and out with `Collapse`, like the pane's
 banner.
 
 **Continue and Past sessions** (`continue_button.dart`, `ui/features/history/`).

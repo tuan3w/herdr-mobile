@@ -46,6 +46,25 @@
 // start, and the `*_ms` above, which are wall time of THIS machine (JIT,
 // asserts on: a phone is slower, and what it costs there is unverified).
 // Compare changes with them; never quote them for a phone.
+//
+// `preload_obs_*` (modelled, desktop, unverified on a phone): what the Agents
+// board's chat preload (`ChatPreload`) costs per observed chat it holds, on the
+// same real host and HostLink (wire bytes counted for real, the workload is
+// the generated omp log):
+//  * `preload_obs_cold_kb`: wire KB of one cold follow with the app's default
+//    tail (`ObservedAgentSession._defaultTail`, 192 KB of the end of the log,
+//    zctx-compressed). Worst case: the log is 800 KB (`OBS_LOG_KB`), far
+//    longer than the 192 KB cap, so the cap bites and the host reads a full
+//    192 KB tail (the host then slims the lines it sends: `obs_replay_kb`; the
+//    bench fails if the log is not longer than the cap). A shorter real log
+//    costs less. Same bytes as `obs_cold_wire_kb`;
+//  * `preload_obs_append_bytes_per_line`: wire bytes per log line appended while
+//    the follow is held, so a steady cost is lines a minute times this. The
+//    lines are new entries of the same workload (another seed, same shape),
+//    appended to the log one at a time, each waited for, as an agent writes
+//    them (one whole entry per line, no batching to amortise the frame and
+//    the sync flush): about 3 KB of JSON a line before compression. An idle
+//    agent appends nothing and costs nothing.
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:convert';
@@ -411,7 +430,9 @@ void main() {
       held.dispose();
     }
     _report('obs_cold', cold);
+    _metric('preload_obs_cold_kb', cold.first.wireBytes / 1024);
     _report('obs_relink', relink);
+    await _append(r, h, path, wantItems, fileKb);
 
     var score = 0.0;
     for (final (_, rtt, mbit) in _links) {
@@ -434,4 +455,51 @@ void _report(String q, List<_Open> runs) {
   for (final (name, rtt, mbit) in _links) {
     _metric('${q}_open_${name}_ms', _median(runs.map((o) => o.modelledMs(rtt, mbit))));
   }
+}
+
+/// How many lines the steady-cost measurement appends.
+final _appendLines = int.parse(_env['OBS_APPEND_LINES'] ?? '40');
+
+/// The steady cost of a held follow: a follow is opened (cold) and kept, new
+/// entries of the same workload are appended to the log one at a time, each
+/// waited for, and the follow's stream is metered across them. Written as
+/// `preload_obs_append_*`; and it checks the cap bites (the log is longer than
+/// the follow's 192 KB tail), which `preload_obs_cold_kb` relies on.
+Future<void> _append(ObservedRig r, LocalKeeperHost h, String path, int wantItems, double fileKb) async {
+  expect(fileKb, greaterThan(192 * 1.5), reason: 'the log is longer than the follow\'s 192 KB tail: the cap bites');
+  // Entries 4.. of another log of the same shape: after its header lines.
+  final lines = buildOmpLog(
+    TracePools.load(),
+    bytes: 400 * 1024,
+    seed: 20261008,
+    cwd: h.work,
+  ).skip(4).take(_appendLines).toList();
+  final held = _Held(r, h, path);
+  await held.acquire(items: wantItems);
+  // The tail and anything the host still had to say.
+  await Future<void>.delayed(const Duration(milliseconds: 500));
+  final id = held.probes.first.streamId!;
+  final before = h.meter.stream(id).bytes;
+  final file = File(path);
+  var raw = 0;
+  for (final line in lines) {
+    final have = held.source.lines.length;
+    file.writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
+    raw += utf8.encode(line).length + 1;
+    // The host sends nothing for `credential_pin` bookkeeping entries (the
+    // keeper's `slim`): they are in the log and in the per-line average, not
+    // waited for.
+    if (line.contains('"type":"credential_pin"')) continue;
+    final until = DateTime.now().add(const Duration(seconds: 10));
+    while (held.source.lines.length == have && DateTime.now().isBefore(until)) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(held.source.lines.length, greaterThan(have), reason: 'the held follow delivered the appended line');
+  }
+  await Future<void>.delayed(const Duration(milliseconds: 200));
+  final wire = h.meter.stream(id).bytes - before;
+  _metric('preload_obs_append_lines', lines.length);
+  _metric('preload_obs_append_raw_bytes_per_line', raw / lines.length);
+  _metric('preload_obs_append_bytes_per_line', wire / lines.length);
+  held.dispose();
 }

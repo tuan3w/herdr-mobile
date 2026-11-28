@@ -731,7 +731,7 @@ class AgentSessionRepository extends ChangeNotifier implements AgentSessions {
   };
 
   @override
-  Preconnect preconnect(String sessionKey) {
+  Preconnect preconnect(String sessionKey, {bool untilCancelled = false}) {
     final s = _sessions[sessionKey];
     // Nothing speculative in the background (the radio sleeps), for a machine
     // that is not there, or a session that cannot be attached.
@@ -741,7 +741,7 @@ class AgentSessionRepository extends ChangeNotifier implements AgentSessions {
     // Never past the machine's channel limit: a finger that slides away must
     // not have cost another session its channel.
     if (!s.holdsChannel && !_hasRoom(s)) return Preconnect.none;
-    return _Warm(s, preconnectHold);
+    return _Warm(s, untilCancelled ? null : preconnectHold);
   }
 
   /// A channel is free on [s]'s machine without letting another go.
@@ -772,22 +772,22 @@ class AgentSessionRepository extends ChangeNotifier implements AgentSessions {
 }
 
 /// A finger-down hold on a session ([AgentSessionRepository.preconnect]): it
-/// lets go when cancelled, or by itself after [ttl].
+/// lets go when cancelled, or by itself after [ttl] (none for the board's).
 class _Warm implements Preconnect {
-  _Warm(this._session, Duration ttl) {
+  _Warm(this._session, Duration? ttl) {
     _session.warm();
-    _timer = Timer(ttl, cancel);
+    if (ttl != null) _timer = Timer(ttl, cancel);
   }
 
   final AcpAgentSession _session;
-  late final Timer _timer;
+  Timer? _timer;
   var _done = false;
 
   @override
   void cancel() {
     if (_done) return;
     _done = true;
-    _timer.cancel();
+    _timer?.cancel();
     _session.cool();
   }
 }

@@ -986,6 +986,81 @@ measured.
 - Do not paint a kept tail without the saved mark, answer from it, or keep it
   across a machine removal.
 
+### The board gets its chats ready
+
+`data/repositories/chat_preload.dart` (`ChatPreload`, provided next to the
+sessions), `AgentsScreen._preloadChats`, `AgentSessions.preconnect` and
+`ObservedSessions.preconnect` (`untilCancelled`). Tests:
+`test/ui/board_preload_test.dart`, `open_no_shift_test.dart`,
+`board_preload_shots_test.dart` (`PRELOAD_SHOTS=1`).
+
+- **What the person sees.** Opening the board leaves its chats ready: a tap
+  shows the messages on the first frame, no `Connecting…`, no rows loading in.
+  A chat that is held is live, so it needs no `saved` word; if its link drops
+  while the board is open the strip comes back as it always did. A saved copy
+  never answers a permission.
+- **What it holds.** While the board is in front *and* the app is in the
+  foreground, the chats of the first 6 agents in the board's order (needs you,
+  working, to review, idle newest first), at most 3 on one machine so a channel
+  stays free for the tapped agent (a host gives four per SSH connection,
+  shared with the mux and SFTP), at most 3 of agents that are working
+  (`maxWorking`: their lines stream while the chat is held, see the cost
+  below), and 2 on a link whose active interfaces are
+  cellular only (`NetworkMonitor.current.signature`: `mobile` without `wifi`
+  or `ethernet`; a metered hotspot reads as Wi-Fi: not detected). The holds are
+  the finger's two (an agent session's attach, an observed chat's log follow)
+  without the 6 s timer: the controller owns them. Not held: a machine that is
+  not live, an ended or failed session, a stale pane, a pane that opens as its
+  terminal or whose agent has no log (those keep the 0.1.72 tail warm), and an
+  agent session that finished a turn nobody saw (attaching it clears the
+  keeper's "to review" for every device; its saved copy is read instead, under
+  the overlaid `Updating…`).
+- **When it lets go.** At once when the app leaves the front (the sessions'
+  own background profile takes over: 0 starts and 0 reads in the background);
+  `coverGrace` (6 s, the finger hold's TTL) after the board is covered, so
+  opening a chat, going back and opening the next one finds the first one hot;
+  at once for the chats that fall out of the first 6 when the order changes.
+  Nothing starts while the board is covered.
+- **Why it is not the saved copy's job.** The saved copy answers "something to
+  read", the preload answers "the same thing the keeper has": a hot session
+  opens with its replay done, so the screen has no `Updating…` to show and
+  nothing to replace.
+- **The cost, modelled (desktop, virtual time and the real host helper, no
+  phone; headers of `autoresearch.sh` / `autoresearch-open.sh`, `preload_*`).**
+  Each held chat is one stream. Cold, measured: an observed chat's follow
+  (tail capped at 192 KB, deflated by the zctx stream) was 32 KB on the bench's
+  837 KB omp log, where the helper sent an 80 KB tail; an agent session's
+  attach replay was 167 KB without a saved copy and 1.1 KB with one. Worst
+  case for 6 chats on this workload: 192 KB (6 observed), about 1 MB (6
+  sessions, no copy), 7 KB (6 sessions, copies). Steady: an idle chat or one
+  that waits on the person sends nothing; a working chat sends its lines, per
+  minute (from the recorded omp traces' pace, tiny prompts: a floor, not a
+  busy session) 27 KB for an observed chat (617 wire bytes per log line, 3
+  lines per tool call) and 128 KB for a session (255 bytes per update, which
+  the fake agent plays in one burst: a floor too). On the bench fleet (9
+  agents, 2 machines, 404 KB/min on the board in front) six held chats with
+  four working would have cost +26.5% KB/min, over the 25% line, so
+  `maxWorking` is 3: +19.9%. Held chats are 0 in the background and with the
+  board covered, and `bg_*` do not move. A session the repository already holds
+  attached (blocked ones, the 3 most recent) streams today and is not new
+  cost. Unverified on a phone: the radio, the cellular detection and how the
+  open feels are not measured.
+- **No pull on the open path** (`open_no_shift_test.dart` records every row's
+  position frame by frame). The causes found: the link strip took layout room
+  above the transcript, so a short thread slid by its height (and a full one
+  by half a pixel while `Collapse` ended) when `Connecting…` / `Updating…`
+  came and went: what passes (connecting, updating, reconnecting) is now
+  drawn over the transcript's top edge, folding open (`Collapse`), and takes
+  no room; what stays (ended, failed, an error, a login) keeps its place
+  above the transcript.
+  Replayed or caught-up history never goes through `RevealPacer`/`LiveMessageRow`
+  (only a message that streams in is paced; `_Reveal` runs only for a fold the
+  person opened), and a replay over a saved copy replaces rows with the same
+  keys without a row leaving or moving. Not fixed (outside this change): a
+  Mermaid diagram that is laid out for the first time swaps its code block for
+  the drawing a few ms later (`md_diagram_view.dart`), and an image whose size
+  is not known reserves a placeholder.
+
 ### Background work
 
 `data/acp/background/`, `background_strip.dart`, `background_sheet.dart`.
