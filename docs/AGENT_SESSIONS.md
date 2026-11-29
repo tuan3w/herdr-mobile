@@ -793,9 +793,7 @@ neither changes the protocol.
   chat's log follow. The rules above still decide each hold (inert in the
   background, past `maxAttached`, or for a session that cannot attach), and a
   finished-unseen session is still **not** attached for it (its copy is read
-  by `preload`). It lets go at once in the background and 6 s after the board
-  is covered. The strip of a chat that was not held (cold, offline, past the
-  cap) is drawn over the transcript, not above it, so it never moves a row.
+  by `preload`). It lets go at once in the background and 6 s after the board is covered; letting go of a session's last hold keeps the replay it made as the saved transcript copy, so a chat the board warmed and the person never opened is not blank the next cold time. The strip of a chat that was not held (cold, offline, past the cap) is drawn over the transcript, not above it, so it never moves a row.
 - **The first frame** (`plan_warmup.dart`, `TranscriptView`). A thread of more
   than 120 items is planned from its last 8 turns only; once the route has
   stopped moving, `PlanWarmup` plans the older turns one by one into a scratch

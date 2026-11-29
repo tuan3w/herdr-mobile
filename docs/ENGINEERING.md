@@ -1020,7 +1020,12 @@ sessions), `AgentsScreen._preloadChats`, `AgentSessions.preconnect` and
   `coverGrace` (6 s, the finger hold's TTL) after the board is covered, so
   opening a chat, going back and opening the next one finds the first one hot;
   at once for the chats that fall out of the first 6 when the order changes.
-  Nothing starts while the board is covered.
+  Nothing starts while the board is covered. A session the preload attached is
+  replayed fully into memory; letting go of the last hold keeps that replay as
+  the saved transcript copy (`AcpAgentSession.cool` asks the cache, the same as
+  leaving a screen does). Why: a chat the board warmed and the person never
+  opened would lose its replay and open blank the next cold time, then flush.
+  Bounded by the copy's own limits (1 MB per session, 5 MB in all).
 - **Why it is not the saved copy's job.** The saved copy answers "something to
   read", the preload answers "the same thing the keeper has": a hot session
   opens with its replay done, so the screen has no `Updating…` to show and
