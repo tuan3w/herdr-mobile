@@ -51,6 +51,38 @@ fn never_active(conns: &[Conn], now: Instant, limit: Duration) -> Vec<u64> {
         .collect()
 }
 
+/// The session log's last-modified time, as an [`Instant`], when it can be
+/// read: the agent writes its transcript directly (independent of the ACP
+/// channel), so a growing file is a sign of life. `None` when the path does
+/// not exist, cannot be read, or its time is in the future — the daemon then
+/// watches the ACP channel alone for that tick.
+#[must_use]
+fn log_mtime(path: &Path) -> Option<Instant> {
+    let st = std::fs::metadata(path).ok()?.modified().ok()?;
+    let d = st.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Instant::now().checked_sub(d)
+}
+
+/// The stall condition, pure over the instants (testable without a real timer):
+/// a turn is active, the ACP channel has been quiet for the whole limit, and the
+/// session log has not grown in that time. `None` for the log means there is no
+/// oracle (the agent's log is not found), so the channel alone decides. ACP-only
+/// silence is not a stall (a long model call with a growing log is live); a turn
+/// that is not active never stalls (an idle agent is quiet by design).
+#[must_use]
+fn stalled(
+    turn_active: bool,
+    now: Instant,
+    last_acp: Instant,
+    last_log: Option<Instant>,
+    limit: Duration,
+) -> bool {
+    turn_active
+        && now.duration_since(last_acp) > limit
+        && last_log.map(|l| now.duration_since(l) > limit).unwrap_or(true)
+}
+
+
 /// What the daemon runs beside the agent: the alert hook, the herdr pane, and
 /// the launchd job it may itself be. All of it is started and polled from the
 /// loop's tick; nothing here blocks it.
@@ -351,6 +383,13 @@ pub fn run() -> i32 {
     }
     let sig = signal_flag();
     let idle_limit = spawn::idle_client();
+    let stall_limit = spawn::stall();
+    // A mid-turn stall: the agent is alive, a turn is active, and both signs of
+    // life — an ACP line and growth of its on-disk log — have been quiet for the
+    // whole limit. `last_acp` is the last ACP line; `log` is the file the
+    // session writes (found once its id appears).
+    let mut last_acp = Instant::now();
+    let mut log: Option<PathBuf> = None;
     let mut extras = Extras::open(&home, job, &route, &id, &cwd, &mut agent);
     loop {
         // Wakes early when a line arrives; the event it returns is kept
@@ -396,7 +435,10 @@ pub fn run() -> i32 {
             .chain(std::iter::from_fn(|| rx.try_recv().ok()))
         {
             match ev {
-                Ev::AgentOut(line) => agent.on_agent_line(&line, &mut out),
+                Ev::AgentOut(line) => {
+                    last_acp = Instant::now();
+                    agent.on_agent_line(&line, &mut out)
+                }
                 Ev::AgentErr(line) => {
                     let text = line.trim_end().to_string();
                     if !text.is_empty() {
@@ -455,11 +497,62 @@ pub fn run() -> i32 {
                 true,
                 &err_tail,
                 &mut extras,
+                None,
             );
         }
         // The child. `agent_gone` is its stdout hitting EOF; `try_wait` would
         // reap it here, and then `finish`'s wait would see nothing — so the
         // exit status is read once, in `finish`.
+        //
+        // A mid-turn stall: the agent is alive, a turn is active, and both signs
+        // of life — an ACP line and growth of its on-disk log — have been quiet
+        // for the whole limit. The channel is dead (it went silent mid-turn);
+        // end the agent so the phone can re-open it and resume the session.
+        // ACP-only silence is not a stall (a long model call with a growing log
+        // is live), and a turn that is not active never stalls (an idle agent is
+        // quiet by design).
+        let is_stalled = if agent.info.state == crate::records::State::Running
+            && agent.info.turn_active
+        {
+            // Find the log once the session id has appeared.
+            if log.is_none() {
+                if let Some(dir) = spawn::sessions_dir(&route.id) {
+                    log = spawn::session_path_of(dir, agent.session_id());
+                }
+            }
+            // The log's mtime is the "still working" oracle: the agent writes
+            // its transcript directly, independent of the ACP channel. `None`
+            // (no log found) means the daemon watches the ACP channel alone.
+            let mtime = log.as_ref().and_then(|p| log_mtime(p));
+            stalled(
+                agent.info.turn_active,
+                Instant::now(),
+                last_acp,
+                mtime,
+                stall_limit,
+            )
+        } else {
+            false
+        };
+        if is_stalled {
+            agent.dlog(
+                "the agent went silent mid-turn (no ACP, no log growth): ending it",
+            );
+            // Signal the agent's own pid (never the group — the group is the
+            // daemon's). `finish` escalates to SIGKILL after the grace if it
+            // has not ended.
+            spawn::kill_agent(child.id(), rustix::process::Signal::Term);
+            return finish(
+                agent,
+                &dir,
+                &mut child,
+                &mut conns,
+                false,
+                &err_tail,
+                &mut extras,
+                Some("The agent went silent mid-turn and was ended; re-open the session to resume it."),
+            );
+        }
         if agent_gone {
             settle_stderr(&rx, &err_tail, &err_done, Instant::now() + STDERR_SETTLE);
             return finish(
@@ -470,6 +563,7 @@ pub fn run() -> i32 {
                 false,
                 &err_tail,
                 &mut extras,
+                None,
             );
         }
     }
@@ -698,6 +792,7 @@ fn flush(agent: &Router, conns: &[Conn], out: &mut Out, agent_in: &mut ChildStdi
 
 /// The agent is gone (it exited, or a `kill` arrived): record it, tell the
 /// clients, clean up.
+#[allow(clippy::too_many_arguments)] // the exit path takes the agent, its record, and its cleanup
 fn finish(
     mut agent: Router,
     dir: &StateDir,
@@ -706,10 +801,28 @@ fn finish(
     terminating: bool,
     err_tail: &std::sync::Arc<std::sync::Mutex<Vec<String>>>,
     extras: &mut Extras,
+    reason_override: Option<&str>,
 ) -> i32 {
-    // The agent's death is known (`agent_gone`): `wait` returns at once. A `kill`
-    // may find it alive: `try_wait`, then the group signal below takes it.
-    let status = if terminating {
+    // A stalled agent was just signaled (SIGTERM): wait for it to end,
+    // escalating to SIGKILL after the grace if it has not. The wait is bounded:
+    // an agent stuck in D-state ignores both signals, and the daemon must never
+    // hang on it — the group signal below is the last resort, and the daemon
+    // leaves with it. The other paths know the agent's state: `agent_gone`
+    // means stdout hit EOF (`wait` returns at once); a `kill` may find it alive
+    // (`try_wait`, then the group signal below takes it).
+    let status = if reason_override.is_some() {
+        let mut st = child.try_wait().ok().flatten();
+        let started = Instant::now();
+        let hard_ceiling = spawn::KILL_GRACE * 3;
+        while st.is_none() && Instant::now().duration_since(started) < hard_ceiling {
+            if Instant::now().duration_since(started) >= spawn::KILL_GRACE {
+                spawn::kill_agent(child.id(), rustix::process::Signal::Kill);
+            }
+            std::thread::sleep(Duration::from_millis(50));
+            st = child.try_wait().ok().flatten();
+        }
+        st
+    } else if terminating {
         child.try_wait().ok().flatten()
     } else {
         child.wait().ok()
@@ -721,8 +834,11 @@ fn finish(
     let signal = status.as_ref().and_then(|s| s.signal());
     #[cfg(not(unix))]
     let signal: Option<i32> = None;
-    // The reason, in the person's words (python `run` `:2597-2606`).
-    let mut reason = if terminating {
+    // The reason, in the person's words (python `run` `:2597-2606`). A stall
+    // names itself; otherwise it comes from the exit status.
+    let mut reason = if let Some(r) = reason_override {
+        r.to_string()
+    } else if terminating {
         "Ended on request.".to_string()
     } else if let Some(sig) = signal {
         format!("The agent was killed by signal {sig}.")
@@ -866,6 +982,47 @@ mod tests {
             never_active(&conns, t0 + Duration::from_secs(10_000), limit),
             vec![1, 3]
         );
+    }
+
+    #[test]
+    fn a_stall_needs_a_turn_and_both_signs_of_life_quiet() {
+        let limit = Duration::from_secs(180);
+        let t0 = Instant::now();
+        // The ACP went quiet long ago; the log is checked against it.
+        let last_acp = t0;
+        // Idle: a turn not active is never stalled, even when everything is quiet.
+        assert!(!stalled(false, t0 + limit + Duration::from_secs(1), last_acp, None, limit));
+        // Active, quiet, no log oracle: the channel alone decides — stalled once
+        // the limit is past, not before.
+        assert!(!stalled(true, t0 + limit, last_acp, None, limit));
+        assert!(stalled(true, t0 + limit + Duration::from_secs(1), last_acp, None, limit));
+        // Active, ACP quiet, but the log grew recently: live.
+        let fresh_log = t0 + limit + Duration::from_secs(1) - Duration::from_secs(10);
+        assert!(!stalled(
+            true,
+            t0 + limit + Duration::from_secs(1),
+            last_acp,
+            Some(fresh_log),
+            limit
+        ));
+        // Active, ACP quiet, log also old: stalled.
+        let old_log = t0;
+        assert!(stalled(
+            true,
+            t0 + limit + Duration::from_secs(1),
+            last_acp,
+            Some(old_log),
+            limit
+        ));
+        // Active, ACP fresh, log old: the channel is alive, so not stalled.
+        let fresh_acp = t0 + limit + Duration::from_secs(1) - Duration::from_secs(5);
+        assert!(!stalled(
+            true,
+            t0 + limit + Duration::from_secs(1),
+            fresh_acp,
+            Some(old_log),
+            limit
+        ));
     }
 
     fn settled(events: Vec<Ev>, done: bool, deadline: Instant) -> Vec<String> {

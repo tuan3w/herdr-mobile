@@ -15,7 +15,7 @@ use std::io::{self, Read};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixListener;
 use std::os::unix::process::CommandExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
@@ -43,6 +43,108 @@ pub fn idle_client() -> Duration {
 
 /// The event loop's nap when nothing is ready.
 pub const TICK: Duration = Duration::from_millis(250);
+
+/// How long an active turn may go without any sign of life (an ACP line, or
+/// the on-disk session file growing) before the daemon concludes the agent's
+/// ACP channel is dead and ends it. A turn can be silent for a while (a long
+/// model call) and the agent keeps its session file current, so both must go
+/// quiet at once: an idle agent is never stalled (no turn is active), and a
+/// working one that has gone silent on a dead channel is. 300 s is generous —
+/// a real stall sat for over an hour before this; a legitimate turn writes its
+/// log within a few seconds.
+pub const STALL: Duration = Duration::from_secs(300);
+
+/// The environment variable that overrides [`STALL`] with milliseconds. Tests
+/// set it so the sweep can be observed without waiting 3 m; nothing in the
+/// product sets it.
+pub const STALL_ENV: &str = "HERDR_KEEPER_STALL_MS";
+
+/// [`STALL`], or the override in [`STALL_ENV`] when it holds a number of milliseconds.
+#[must_use]
+pub fn stall() -> Duration {
+    std::env::var(STALL_ENV)
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .map_or(STALL, Duration::from_millis)
+}
+
+/// The on-disk log of a session: the newest `.jsonl` file in the agent's
+/// sessions folder whose name ends with `_<session id>.jsonl`. The daemon
+/// watches it to tell an agent that is working (its log grows) from one whose
+/// channel is dead (it goes quiet). `None` when the session has no id, the
+/// folder is not there, or nothing matches — the caller then watches only the
+/// ACP channel. The session id names the file uniquely, so the working
+/// directory is not matched: a keeper owns one session, and its id is its own.
+#[must_use]
+pub fn session_path_of(agent_dir: &str, session_id: Option<&str>) -> Option<PathBuf> {
+    let home = std::env::var_os("HOME")?;
+    find_session_in(&Path::new(&home).join(agent_dir).join("sessions"), session_id)
+}
+
+/// The newest `.jsonl` under `sessions_root` whose name ends with
+/// `_<session id>.jsonl` (the session id names the file uniquely). `None` when
+/// the session has no id, the folder is not there, or nothing matches. The
+/// root is a parameter so the test can point at a temp dir without touching
+/// `HOME` (a process-global the parallel test shards must not race).
+#[must_use]
+fn find_session_in(sessions_root: &Path, session_id: Option<&str>) -> Option<PathBuf> {
+    let session_id = session_id.filter(|s| !s.is_empty())?;
+    let Ok(projects) = std::fs::read_dir(sessions_root) else {
+        return None;
+    };
+    let suffix = format!("_{session_id}.jsonl");
+    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
+    for p in projects.filter_map(|e| e.ok()) {
+        let Ok(files) = std::fs::read_dir(p.path()) else {
+            continue;
+        };
+        for f in files.filter_map(|e| e.ok()) {
+            if f.path().to_string_lossy().ends_with(&suffix) {
+                let Ok(st) = f.metadata() else {
+                    continue;
+                };
+                let mt = st.modified().unwrap_or(std::time::UNIX_EPOCH);
+                if best.as_ref().is_none_or(|(b, _)| mt > *b) {
+                    best = Some((mt, f.path()));
+                }
+            }
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
+/// How long the daemon gives an agent to end after its first signal before it
+/// is killed: the same grace a `kill` command uses.
+pub const KILL_GRACE: Duration = Duration::from_secs(5);
+
+/// The agent's on-disk sessions folder, under `$HOME`, for the log the daemon
+/// can watch. Only the layouts known to the daemon are named; an agent with
+/// none is watched on the ACP channel alone (its log is not found, so a turn
+/// that is silent for the stall limit ends it).
+#[must_use]
+pub fn sessions_dir(agent: &str) -> Option<&'static str> {
+    match agent {
+        "omp" => Some(".omp/agent"),
+        _ => None,
+    }
+}
+
+/// Signal the agent by its own pid — never its process group. The agent joins
+/// the daemon's group (see [`spawn_agent`]), so a group signal would kill the
+/// daemon too. The stall detector uses this to end a stalled agent; the
+/// normal exit path still uses the group, because the daemon leaves right
+/// after.
+pub fn kill_agent(pid: u32, sig: rustix::process::Signal) {
+    let Ok(raw) = i32::try_from(pid) else {
+        return;
+    };
+    let Some(p) = rustix::process::Pid::from_raw(raw) else {
+        return;
+    };
+    let _ = rustix::process::kill_process(p, sig);
+}
+
+
 /// The unix socket's backlog (python `claim` `:1401`).
 pub const SOCKET_BACKLOG: u32 = 16;
 
@@ -254,4 +356,38 @@ pub fn spawn_daemon(
         .stderr(Stdio::null())
         .spawn()?;
     Ok(child.id())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_session_log_is_the_file_named_by_its_id() {
+        let tmp = tempfile::tempdir().expect("a temp dir");
+        let root = tmp.path().join("sessions");
+        let proj = root.join("--media-fatman-data-workspace-chip-research--");
+        std::fs::create_dir_all(&proj).expect("the project dir");
+        // One file per session id: the id names the file uniquely (the
+        // `_<session id>.jsonl` suffix), so no clock is needed to pick it.
+        let sid = "01a21dc8-4e3e-7290-94e1-790948c99ad0";
+        let want = proj
+            .join(format!("2026-11-27T16-13-16-222Z_{sid}.jsonl"));
+        let other =
+            proj.join("2026-11-27T10-00-00-0000Z_00000000-0000-0000-0000-000000000000.jsonl");
+        let not_a_log = proj.join("README.txt");
+        std::fs::write(&want, "log\n").expect("a file");
+        std::fs::write(&other, "other\n").expect("a file");
+        std::fs::write(&not_a_log, "no\n").expect("a file");
+        // The file named by the id is found; the other session's file and the
+        // non-`.jsonl` file are not.
+        assert_eq!(find_session_in(&root, Some(sid)).as_deref(), Some(want.as_path()));
+        // No id, no match, no folder: all `None`.
+        assert_eq!(find_session_in(&root, None), None);
+        assert_eq!(
+            find_session_in(&root, Some("00000000-0000-0000-0000-000000000001")),
+            None
+        );
+        assert_eq!(find_session_in(&tmp.path().join("nope"), Some(sid)), None);
+    }
 }

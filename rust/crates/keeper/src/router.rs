@@ -249,6 +249,13 @@ impl Router {
         }
     }
 
+    /// The session's ACP id, when the agent has named one (`session/new`/`load`
+    /// answered): the daemon watches the on-disk log it names.
+    #[must_use]
+    pub fn session_id(&self) -> Option<&str> {
+        self.session_id.as_deref()
+    }
+
     /// The daemon opens the diagnostic log and hands it over.
     pub fn set_diag(&mut self, w: std::io::BufWriter<std::fs::File>) {
         self.diag = Some(w);

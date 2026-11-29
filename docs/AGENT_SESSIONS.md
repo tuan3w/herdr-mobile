@@ -414,7 +414,20 @@ bridge's (`bridge_command.dart`, hosts without the helper).
    later, then forgets the keeper (it also dismisses an exited record, and ends
    a live process whatever its record says). The keeper runs with umask 077
    for its own files; the agent and the tools it starts get the umask the
-   login had (`LOGIN_UMASK`, restored in the child's preexec).
+   login had (`LOGIN_UMASK`, restored in the child's preexec). A mid-turn stall
+   ends the keeper too: while a turn is active, if there is no ACP line and the
+   session's on-disk log (`$HOME/.omp/agent/sessions/*/*_<id>.jsonl` for omp,
+   found by the session id) has not grown for 5 minutes
+   (`HERDR_KEEPER_STALL_MS`), the daemon has concluded the agent's ACP channel
+   is dead. It signals the agent's own pid (never its group, which is the
+   daemon's), waits a 5 s grace, escalates to SIGKILL, and ends with a
+   `exit_reason` that tells the phone to re-open the session. ACP-only silence
+   is not a stall (a long model call keeps the log growing) and a turn that is
+   not active never is (an idle agent is quiet by design); a re-attached phone
+   sends `session/load`, not a prompt, so a quiet loaded session is never
+   killed. It exists because an agent once went silent mid-turn for over an
+   hour with its process alive: the keeper saw no EOF and no kill, the phone
+   sat on `unknown`, and nothing recovered.
    Non-JSON lines from the agent and garbage from a client are logged to
    `<id>.log` (kept under 1 MB) and skipped. Idle sessions are reaped by the
    agent's own policy, not by us.
