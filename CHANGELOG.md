@@ -4,6 +4,22 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
+## [0.1.74] - 2026-11-29
+
+### A stuck agent is recovered
+
+An agent that goes silent in the middle of a turn is ended by its keeper
+instead of staying stuck, and the phone re-opens the session to resume it —
+the same way it does when an agent ends on its own.
+
+**Fixed**
+
+- A working agent whose ACP channel died (no ACP line and no growth of its
+  session log for 5 minutes, mid-turn) no longer leaves its session stuck as
+  `unknown` with nothing recovering it.
+- A long Markdown file (about 50 KB or more) opened in Files with `Rendered`
+  selected no longer stays on a spinner forever; it shows its text.
+
 ## [0.1.73] - 2026-11-29
 
 ### The board keeps its chats ready
