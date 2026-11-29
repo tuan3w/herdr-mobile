@@ -4,7 +4,7 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
-## [0.1.74] - 2026-11-29
+## [0.1.75] - 2026-11-29
 
 ### A stuck agent is recovered
 
