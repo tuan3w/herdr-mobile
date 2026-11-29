@@ -4,15 +4,22 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
-## [Unreleased]
+## [0.1.73] - 2026-11-29
 
-- Open the board and its chats are ready: tap an agent and its messages are
-  already there, at the latest one, with the box ready to type in. No
-  `Connecting…` and no messages loading in. While the board is in front, the
-  first 6 agents in its order (needs you first, then working) keep their chat
-  open, at most 3 per machine and 2 on mobile data; everything is let go 6 s
-  after you leave the board or at once when the app goes to the background.
-  Agents that are waiting for you to review are not attached, because that
+### The board keeps its chats ready
+
+Open the board and its chats are ready: tap an agent and its messages are
+already there, at the latest one, with the box ready to type in. No
+`Connecting…` and no messages loading in.
+
+- While the board is in front, the first 6 agents in its order (needs you
+  first, then working) keep their chat open, at most 3 per machine and 2 on
+  mobile data; everything is let go 6 s after you leave the board or at once
+  when the app goes to the background.
+- A chat the board warmed up keeps its conversation on the phone, so the next
+  time you open it — even after a restart — it lands on its messages, not on
+  an empty screen.
+- Agents that are waiting for you to review are not attached, because that
   would clear their `to review` on your other devices; they still open with
   their saved copy.
 - When a chat does have to connect, `Connecting…`, `Updating…` and
