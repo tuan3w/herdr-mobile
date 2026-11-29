@@ -78,7 +78,10 @@ pub fn stall() -> Duration {
 #[must_use]
 pub fn session_path_of(agent_dir: &str, session_id: Option<&str>) -> Option<PathBuf> {
     let home = std::env::var_os("HOME")?;
-    find_session_in(&Path::new(&home).join(agent_dir).join("sessions"), session_id)
+    find_session_in(
+        &Path::new(&home).join(agent_dir).join("sessions"),
+        session_id,
+    )
 }
 
 /// The newest `.jsonl` under `sessions_root` whose name ends with
@@ -143,7 +146,6 @@ pub fn kill_agent(pid: u32, sig: rustix::process::Signal) {
     };
     let _ = rustix::process::kill_process(p, sig);
 }
-
 
 /// The unix socket's backlog (python `claim` `:1401`).
 pub const SOCKET_BACKLOG: u32 = 16;
@@ -371,8 +373,7 @@ mod tests {
         // One file per session id: the id names the file uniquely (the
         // `_<session id>.jsonl` suffix), so no clock is needed to pick it.
         let sid = "01a21dc8-4e3e-7290-94e1-790948c99ad0";
-        let want = proj
-            .join(format!("2026-11-27T16-13-16-222Z_{sid}.jsonl"));
+        let want = proj.join(format!("2026-11-27T16-13-16-222Z_{sid}.jsonl"));
         let other =
             proj.join("2026-11-27T10-00-00-0000Z_00000000-0000-0000-0000-000000000000.jsonl");
         let not_a_log = proj.join("README.txt");
@@ -381,7 +382,10 @@ mod tests {
         std::fs::write(&not_a_log, "no\n").expect("a file");
         // The file named by the id is found; the other session's file and the
         // non-`.jsonl` file are not.
-        assert_eq!(find_session_in(&root, Some(sid)).as_deref(), Some(want.as_path()));
+        assert_eq!(
+            find_session_in(&root, Some(sid)).as_deref(),
+            Some(want.as_path())
+        );
         // No id, no match, no folder: all `None`.
         assert_eq!(find_session_in(&root, None), None);
         assert_eq!(

@@ -79,9 +79,10 @@ fn stalled(
 ) -> bool {
     turn_active
         && now.duration_since(last_acp) > limit
-        && last_log.map(|l| now.duration_since(l) > limit).unwrap_or(true)
+        && last_log
+            .map(|l| now.duration_since(l) > limit)
+            .unwrap_or(true)
 }
-
 
 /// What the daemon runs beside the agent: the alert hook, the herdr pane, and
 /// the launchd job it may itself be. All of it is started and polled from the
@@ -511,33 +512,30 @@ pub fn run() -> i32 {
         // ACP-only silence is not a stall (a long model call with a growing log
         // is live), and a turn that is not active never stalls (an idle agent is
         // quiet by design).
-        let is_stalled = if agent.info.state == crate::records::State::Running
-            && agent.info.turn_active
-        {
-            // Find the log once the session id has appeared.
-            if log.is_none() {
-                if let Some(dir) = spawn::sessions_dir(&route.id) {
-                    log = spawn::session_path_of(dir, agent.session_id());
+        let is_stalled =
+            if agent.info.state == crate::records::State::Running && agent.info.turn_active {
+                // Find the log once the session id has appeared.
+                if log.is_none() {
+                    if let Some(dir) = spawn::sessions_dir(&route.id) {
+                        log = spawn::session_path_of(dir, agent.session_id());
+                    }
                 }
-            }
-            // The log's mtime is the "still working" oracle: the agent writes
-            // its transcript directly, independent of the ACP channel. `None`
-            // (no log found) means the daemon watches the ACP channel alone.
-            let mtime = log.as_ref().and_then(|p| log_mtime(p));
-            stalled(
-                agent.info.turn_active,
-                Instant::now(),
-                last_acp,
-                mtime,
-                stall_limit,
-            )
-        } else {
-            false
-        };
+                // The log's mtime is the "still working" oracle: the agent writes
+                // its transcript directly, independent of the ACP channel. `None`
+                // (no log found) means the daemon watches the ACP channel alone.
+                let mtime = log.as_ref().and_then(|p| log_mtime(p));
+                stalled(
+                    agent.info.turn_active,
+                    Instant::now(),
+                    last_acp,
+                    mtime,
+                    stall_limit,
+                )
+            } else {
+                false
+            };
         if is_stalled {
-            agent.dlog(
-                "the agent went silent mid-turn (no ACP, no log growth): ending it",
-            );
+            agent.dlog("the agent went silent mid-turn (no ACP, no log growth): ending it");
             // Signal the agent's own pid (never the group — the group is the
             // daemon's). `finish` escalates to SIGKILL after the grace if it
             // has not ended.
@@ -991,11 +989,23 @@ mod tests {
         // The ACP went quiet long ago; the log is checked against it.
         let last_acp = t0;
         // Idle: a turn not active is never stalled, even when everything is quiet.
-        assert!(!stalled(false, t0 + limit + Duration::from_secs(1), last_acp, None, limit));
+        assert!(!stalled(
+            false,
+            t0 + limit + Duration::from_secs(1),
+            last_acp,
+            None,
+            limit
+        ));
         // Active, quiet, no log oracle: the channel alone decides — stalled once
         // the limit is past, not before.
         assert!(!stalled(true, t0 + limit, last_acp, None, limit));
-        assert!(stalled(true, t0 + limit + Duration::from_secs(1), last_acp, None, limit));
+        assert!(stalled(
+            true,
+            t0 + limit + Duration::from_secs(1),
+            last_acp,
+            None,
+            limit
+        ));
         // Active, ACP quiet, but the log grew recently: live.
         let fresh_log = t0 + limit + Duration::from_secs(1) - Duration::from_secs(10);
         assert!(!stalled(
