@@ -12,21 +12,14 @@ const _main = '/work/proj';
 
 void _repo(FakeFs fs, List<String> names) => fs.addRepo(_main, names);
 
-PathFinder _finder(
-  FakeFs fs, {
-  DateTime Function()? now,
-  int maxWorktrees = 12,
-  Duration? budget,
-  int maxFolders = 400,
-  Duration? search,
-}) => PathFinder(
-  RemoteFiles(FakeTransport()..fs = fs),
-  now: now,
-  maxWorktrees: maxWorktrees,
-  worktreeBudget: budget ?? const Duration(seconds: 3),
-  searchBudget: search ?? const Duration(seconds: 2),
-  maxFolders: maxFolders,
-);
+PathFinder _finder(FakeFs fs, {DateTime Function()? now, int maxWorktrees = 12, Duration? budget, Duration? search}) =>
+    PathFinder(
+      RemoteFiles(FakeTransport()..fs = fs),
+      now: now,
+      maxWorktrees: maxWorktrees,
+      worktreeBudget: budget ?? const Duration(seconds: 3),
+      searchBudget: search ?? const Duration(seconds: 2),
+    );
 
 Future<PathFindReport> _inWorktrees(PathFinder f, String rel, {String cwd = _main, SearchCancel? cancel}) =>
     f.inWorktrees([rel], cwd, cancel ?? SearchCancel());
@@ -263,36 +256,62 @@ void main() {
       expect(fs.calls.where((c) => c.contains('node_modules') || c.contains('.git') || c.contains('/out')), isEmpty);
     });
 
-    test('goes six folders deep and no further', () async {
+    test('finds a file far below the root: the machine walks, not six folders of the phone', () async {
       final fs = FakeFs()..addDir('/w');
-      fs.addFile('/w/a/b/c/d/e/f/deep.md', 'x');
-      fs.addFile('/w/a/b/c/d/e/f/g/too-deep.md', 'x');
+      fs.addFile('/w/a/b/c/d/e/f/g/h/deep.md', 'x');
+
+      final r = await _finder(fs).byName('deep.md', '/w', SearchCancel());
+
+      expect(r.candidates.single.relative, 'a/b/c/d/e/f/g/h/deep.md');
+    });
+
+    test('only the exact name is a hit, not a longer name that contains it', () async {
+      final fs = FakeFs()..addDir('/w');
+      for (final n in ['target.md', 'my-target.md', 'target.md.bak', 'TARGET.md']) {
+        fs.addFile('/w/$n', 'x');
+      }
+
+      final r = await _finder(fs).byName('target.md', '/w', SearchCancel());
+
+      expect(r.candidates.map((c) => c.path), ['/w/target.md']);
+    });
+
+    test('a file that ends with the tapped path is the answer over other files of that name', () async {
+      final fs = FakeFs()..addDir('/w');
+      fs.addFile('/w/app/lib/ui/core/motion.dart', 'x');
+      fs.addFile('/w/app/lib/data/motion.dart', 'x');
+
+      final r = await _finder(fs).byName('motion.dart', '/w', SearchCancel(), tails: ['ui/core/motion.dart']);
+
+      expect(r.candidates.map((c) => c.relative), ['app/lib/ui/core/motion.dart']);
+    });
+
+    test('when none ends with the tapped path, every file of that name is the answer', () async {
+      final fs = FakeFs()..addDir('/w');
+      fs.addFile('/w/app/README.md', 'x');
+
+      final r = await _finder(fs).byName('README.md', '/w', SearchCancel(), tails: ['docs/README.md']);
+
+      expect(r.candidates.map((c) => c.relative), ['app/README.md']);
+    });
+
+    test('hidden folders are entered only when the tapped path is itself hidden', () async {
+      final fs = FakeFs()..addDir('/w');
+      fs.addFile('/w/.agents/skills/review.md', 'x');
 
       final f = _finder(fs);
-      expect((await f.byName('deep.md', '/w', SearchCancel())).candidates, hasLength(1));
-      expect((await f.byName('too-deep.md', '/w', SearchCancel())).candidates, isEmpty);
+      expect((await f.byName('review.md', '/w', SearchCancel())).candidates, isEmpty);
+      expect((await f.byName('review.md', '/w', SearchCancel(), hidden: true)).candidates, hasLength(1));
     });
 
-    test('lists at most the folder cap', () async {
+    test('a folder the tapped path names is entered even though searches skip it', () async {
       final fs = FakeFs()..addDir('/w');
-      for (var i = 0; i < 50; i++) {
-        fs.addDir('/w/d$i');
-      }
-      fs.addFile('/w/d49/lost.md', 'x');
+      fs.addFile('/w/pkg/build/outputs/report.html', 'x');
 
-      final r = await _finder(fs, maxFolders: 20).byName('lost.md', '/w', SearchCancel());
-
-      expect(fs.calls.where((c) => c.startsWith('list ')).length, 20);
-      expect(r.candidates, isEmpty);
-    });
-
-    test('never more than 4 folders listed at once', () async {
-      final fs = FakeFs()..latency = const Duration(milliseconds: 10);
-      for (var i = 0; i < 30; i++) {
-        fs.addDir('/w/d$i');
-      }
-      await _finder(fs).byName('nope.md', '/w', SearchCancel());
-      expect(fs.maxInFlight, lessThanOrEqualTo(4));
+      final f = _finder(fs);
+      expect((await f.byName('report.html', '/w', SearchCancel())).candidates, isEmpty);
+      final named = await f.byName('report.html', '/w', SearchCancel(), tails: ['build/outputs/report.html']);
+      expect(named.candidates, hasLength(1));
     });
 
     test('the budget and a cancel both stop it', () async {
@@ -317,6 +336,51 @@ void main() {
       final dir = await f.byName('notes', '/w', SearchCancel());
       expect(dir.candidates.single.stat.isDirectory, isTrue);
       expect((await f.byName('ghost', '/w', SearchCancel())).candidates, isEmpty);
+    });
+  });
+
+  group('search by name elsewhere', () {
+    FakeFs repo() {
+      final fs = FakeFs()..addDir('$_main/app');
+      _repo(fs, ['a']);
+      return fs;
+    }
+
+    test('a file above the session folder is found in the repository root', () async {
+      final fs = repo()..addFile('$_main/docs/GUIDE_ONE.md', 'x');
+
+      final r = await _finder(fs).byNameElsewhere('GUIDE_ONE.md', '$_main/app', SearchCancel());
+
+      expect(r.candidates.single.path, '$_main/docs/GUIDE_ONE.md');
+      expect(r.candidates.single.source, CandidateSource.search);
+    });
+
+    test('the root wins over a copy in another checkout made from the same commit', () async {
+      final fs = repo()
+        ..addFile('$_main/docs/GUIDE_ONE.md', 'x')
+        ..addFile('/work/a/docs/GUIDE_ONE.md', 'x', modified: DateTime.utc(2030));
+
+      final r = await _finder(fs).byNameElsewhere('GUIDE_ONE.md', '$_main/app', SearchCancel());
+
+      expect(r.candidates.map((c) => c.path), ['$_main/docs/GUIDE_ONE.md']);
+    });
+
+    test('a file only another checkout has, at any path, is found there and says whose', () async {
+      final fs = repo()..addFile('/work/a/lib/x/GUIDE_TWO.md', 'x');
+
+      final r = await _finder(fs).byNameElsewhere('GUIDE_TWO.md', '$_main/app', SearchCancel());
+
+      expect(r.candidates.single.rootName, 'a');
+      expect(r.candidates.single.source, CandidateSource.worktree);
+      expect(r.candidates.single.folder, 'lib/x');
+    });
+
+    test('outside a repository there is nowhere else to look', () async {
+      final fs = FakeFs()..addFile('/scratch/GUIDE_ONE.md', 'x');
+
+      final r = await _finder(fs).byNameElsewhere('GUIDE_ONE.md', '/scratch/sub', SearchCancel());
+
+      expect(r.candidates, isEmpty);
     });
   });
 

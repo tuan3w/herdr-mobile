@@ -81,8 +81,8 @@ class DelayedSkeleton extends StatefulWidget {
   final bool rows;
   final Duration delay;
 
-  /// What the wait is for when it is more than one read ("Looking in other
-  /// checkouts…"), drawn above the placeholder.
+  /// What the wait is for when it is more than one read ("Looking for
+  /// plan.md…"), drawn above the placeholder.
   final String? note;
 
   @override

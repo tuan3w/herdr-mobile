@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import '../models/remote_file.dart';
+import '../models/remote_search.dart';
 import '../services/remote_files.dart';
 
 /// Lets the screen that asked stop a search when it goes away: after
@@ -103,14 +104,17 @@ class PathNotFound extends RemoteFileException {
 
 /// Finds a file an agent named when it is not where the session runs: in the
 /// other worktrees of the same repository (agents hand work to subagents that
-/// write in sibling checkouts), or by name below the session folder.
+/// write in sibling checkouts), or by name below a folder.
 ///
-/// SFTP only, through [RemoteFiles]: `stat`, `list` and short `read`s of the
-/// `gitdir` files git keeps. Nothing is asked of a shell and nothing is
-/// followed beyond what `stat` reports. Every search is bounded (calls in
-/// flight, folders listed, time) and stops asking once its [SearchCancel] is
-/// cancelled. One finder per machine ([of]); it remembers the worktrees of a
-/// folder for [cacheFor].
+/// Through [RemoteFiles]: `stat`, short `read`s of the `gitdir` files git
+/// keeps, and [RemoteFiles.search] for names. The agent helper walks the
+/// folders where they are (one request, shallow matches first); a machine
+/// without it is walked over SFTP by the same call, with tighter limits.
+/// Nothing is asked of a shell and nothing is followed beyond what `stat`
+/// reports. Every search is bounded (time, matches, calls in flight) and stops
+/// asking once its [SearchCancel] is cancelled; cancelling a name search ends
+/// the walk on the machine. One finder per machine ([of]); it remembers the
+/// worktrees of a folder for [cacheFor].
 class PathFinder {
   PathFinder(
     this.files, {
@@ -118,9 +122,8 @@ class PathFinder {
     this.parallel = 4,
     this.worktreeBudget = const Duration(seconds: 3),
     this.searchBudget = const Duration(seconds: 2),
-    this.maxFolders = 400,
-    this.maxDepth = 6,
-    this.maxMatches = 12,
+    this.searchMatches = 100,
+    this.searchRoots = 6,
     this.cacheFor = const Duration(seconds: 60),
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
@@ -133,20 +136,24 @@ class PathFinder {
   final RemoteFiles files;
   final int maxWorktrees;
 
-  /// Calls in flight at once.
+  /// Calls in flight at once while the worktrees are listed.
   final int parallel;
   final Duration worktreeBudget;
   final Duration searchBudget;
-  final int maxFolders;
-  final int maxDepth;
-  final int maxMatches;
+
+  /// Matches a name search asks the machine for (it stops walking there).
+  final int searchMatches;
+
+  /// Checkouts a name search of the other worktrees looks in, at once.
+  final int searchRoots;
   final Duration cacheFor;
   final DateTime Function() _now;
 
   final _cache = <String, ({DateTime at, Checkouts value})>{};
 
-  /// Folders a name search does not enter (besides hidden ones).
-  static const skipFolders = {'node_modules', 'build', '.dart_tool', 'target', 'dist', '.venv'};
+  /// Folders a name search does not enter: what the helper skips by default,
+  /// and the build folders of Dart, Flutter and web projects.
+  static const searchIgnore = [...FileSearchSpec.defaultIgnore, '.dart_tool', 'dist'];
 
   static const _commonStems = {
     'readme',
@@ -248,50 +255,95 @@ class PathFinder {
     return PathFindReport(candidates: _newestFirst(hits), worktreesLooked: looked);
   }
 
-  /// Looks below [cwd] for [name] (an exact match), breadth first: at most
-  /// [maxDepth] levels and [maxFolders] folders listed, never entering hidden
-  /// folders, [skipFolders] or links.
-  Future<PathFindReport> byName(String name, String cwd, SearchCancel cancel) async {
+  /// Looks below [root] for [name] (an exact match, a file or a folder) with
+  /// the machine's own search, shallow matches first. When some hits also end
+  /// with one of [tails] (`ui/core/motion.dart`: what the tapped path says
+  /// above its name) only those are the answer; when none does, every file of
+  /// that name is (the agent wrote `docs/X.md`, the file is `app/X.md`). Names
+  /// that start with a dot are looked at only when [hidden], and a folder the
+  /// tapped path itself names is entered even when it is one of
+  /// [searchIgnore]. [source] labels the hits.
+  Future<PathFindReport> byName(
+    String name,
+    String root,
+    SearchCancel cancel, {
+    List<String> tails = const [],
+    bool hidden = false,
+    CandidateSource source = CandidateSource.search,
+  }) async {
+    if (cancel.isCancelled) return const PathFindReport();
     final budget = _Budget(searchBudget, cancel);
+    final named = {name, for (final t in tails) ...t.split('/')};
+    final spec = FileSearchSpec(
+      root: root,
+      query: name,
+      maxResults: searchMatches,
+      hidden: hidden,
+      ignore: [
+        for (final i in searchIgnore)
+          if (!named.contains(i)) i,
+      ],
+    );
     final hits = <PathCandidate>[];
-    var level = <String>[cwd];
-    var listed = 0;
-    for (var depth = 0; depth <= maxDepth && level.isNotEmpty; depth++) {
-      final next = <String>[];
-      final room = maxFolders - listed;
-      if (room <= 0) break;
-      final batch = level.length > room ? level.sublist(0, room) : level;
-      listed += batch.length;
-      final children = List<List<String>>.filled(batch.length, const []);
-      await _pool(List<int>.generate(batch.length, (i) => i), budget, (i) async {
-        final entries = await budget.attempt(() => files.list(batch[i]));
-        if (entries == null) return;
-        final down = <String>[];
-        for (final e in entries) {
-          if (e.name == name) {
-            final kind = e.resolvedKind;
-            if (kind == RemoteEntryKind.file || kind == RemoteEntryKind.dir) {
-              hits.add(
-                PathCandidate(
-                  stat: RemoteStat(path: e.path, kind: kind!, size: e.size, modified: e.modified, mode: e.mode),
-                  root: cwd,
-                  source: CandidateSource.search,
-                ),
+    final preferred = <PathCandidate>[];
+    final done = Completer<void>();
+    final sub = files
+        .search(spec)
+        .listen(
+          (event) {
+            if (event is! FileSearchBatch) return;
+            for (final e in event.entries) {
+              final kind = e.resolvedKind;
+              if (e.name != name || (kind != RemoteEntryKind.file && kind != RemoteEntryKind.dir)) continue;
+              final hit = PathCandidate(
+                stat: RemoteStat(path: e.path, kind: kind!, size: e.size, modified: e.modified, mode: e.mode),
+                root: root,
+                source: source,
               );
+              hits.add(hit);
+              if (tails.any((t) => e.path.endsWith('/$t'))) preferred.add(hit);
             }
-          }
-          if (e.kind == RemoteEntryKind.dir && !e.isHidden && !skipFolders.contains(e.name)) down.add(e.path);
-        }
-        children[i] = down;
-      });
-      if (budget.spent || hits.length >= maxMatches) break;
-      for (final c in children) {
-        next.addAll(c);
-      }
-      level = next;
-    }
-    final trimmed = hits.length > maxMatches ? hits.sublist(0, maxMatches) : hits;
-    return PathFindReport(candidates: _newestFirst(trimmed), searched: true);
+          },
+          onError: (Object e) {
+            if (!done.isCompleted) done.completeError(e);
+          },
+          onDone: () {
+            if (!done.isCompleted) done.complete();
+          },
+        );
+    // What arrived before the budget ran out still counts; the walk on the machine stops with the subscription.
+    await budget.attempt(() => done.future);
+    // The answer is in hand: nothing waits for the machine to acknowledge the stop.
+    unawaited(sub.cancel());
+    return PathFindReport(candidates: _newestFirst(preferred.isNotEmpty ? preferred : hits), searched: true);
+  }
+
+  /// [byName] where the session folder is not. The repository's own root comes
+  /// first (the agent named a file above where the session runs, and a
+  /// worktree made from the same commit holds a copy of it): when that has the
+  /// name it is the answer, else the other checkouts are, newest first. All the
+  /// requests are sent at once.
+  Future<PathFindReport> byNameElsewhere(
+    String name,
+    String cwd,
+    SearchCancel cancel, {
+    List<String> tails = const [],
+    bool hidden = false,
+  }) async {
+    final found = await checkouts(cwd, cancel);
+    if (found == null) return const PathFindReport();
+    final top = found.top;
+    final (own, theirs) = await (
+      top != null && top != cwd
+          ? byName(name, top, cancel, tails: tails, hidden: hidden)
+          : Future.value(const PathFindReport()),
+      Future.wait([
+        for (final r in found.others.take(searchRoots))
+          byName(name, r, cancel, tails: tails, hidden: hidden, source: CandidateSource.worktree),
+      ]),
+    ).wait;
+    if (own.candidates.isNotEmpty) return own;
+    return PathFindReport(candidates: _newestFirst([for (final r in theirs) ...r.candidates]), searched: true);
   }
 
   Future<Checkouts> _discover(String cwd, _Budget budget) async {

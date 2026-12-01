@@ -6,11 +6,15 @@ release.
 
 ## [Unreleased]
 
-- Tapping a file name an agent wrote finds it more often. A name is now looked
-  for where the agent worked (the folder its commands ran in, the files it
-  touched, the folder of those) before herdr searches your project, so
-  `theme.dart` in a message that also names `motion.dart` opens the one beside
-  it. The name search also goes deeper than three folders. Not run on a phone.
+- Tapping a file name an agent wrote finds it more often, and sooner. A name is
+  looked for where the agent worked (the folder its commands ran in, the files
+  it touched, the folder of those) first, then by your machine searching your
+  project in one request instead of the phone opening folder after folder. That
+  finds files deep in a project, files above the folder the session started
+  in, and files only another checkout has. A message that writes
+  `ui/core/motion.dart` now opens that file, not another `motion.dart`; a name
+  that is only inside your project opens at once, even when other checkouts hold
+  copies. Measured on a desktop against a real helper, not on a phone.
 - A file the agent used and that is gone (a `/tmp` log, a deleted draft) now
   says `isn’t there any more (the agent used it earlier)` instead of blaming the
   folder.
