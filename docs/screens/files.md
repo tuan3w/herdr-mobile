@@ -37,24 +37,30 @@ browser is built to be reached fast, scanned and not lost in.
      touched that ends with the name; the name against the folder of a touched
      file (a message that names `theme.dart` and `motion.dart` means one
      folder). Only the newest 400 calls are read; each hint step asks at most
-     12 to 24 places, and all the places go out together (24 in flight: the
-     agent helper carries them on its one channel, so they cost about one
-     round trip, not one each). The steps' order still decides the winner.
-     A place that fails is skipped.
+     12 to 24 places, and all the places go out together, up to 24 at a time
+     besides the few plain attempts (the agent helper carries them on its one
+     channel, so a few round trips cover what was one each; 48 places need two
+     waves). The steps' order still decides the winner. A place that fails is
+     skipped. A `./x` or `../x` path is taken against the session folder only,
+     so the folders above it are still asked here.
   3. **A search by name below the session folder, run by the machine.** For a
      distinctive name (not `README.md`/`main.dart`) or after the Search button.
      `PathFinder.byName` sends one `fs.search` (`docs/HOST_PROTOCOL.md`: the
      helper walks the folders where they are, shallow matches first, at most
-     100 matches, 2 s here; an older helper or SFTP is walked from the phone by
-     the same call with tighter limits, `file_walk_search.dart`) and keeps the
-     exact name. Hits that also end with what the tapped path says above the
-     name (`ui/core/motion.dart`) are the answer when there are any, else every
+     500 matches, depth 12; the phone stops waiting after 2 s) and keeps the
+     exact name. A machine without the helper, or with an older one, is walked
+     from the phone by the same call (`file_walk_search.dart`: 4 folders at a
+     time, 3,000 entries; folder by folder it reaches a quarter as far). Hits
+     that also end with what the tapped path says above the name
+     (`ui/core/motion.dart`) are the answer when there are any, else every
      file of that name is (`docs/X.md` written, `app/X.md` on disk). Hidden
      folders are entered only for a hidden path, and `node_modules`, `build`,
      `.dart_tool`, `target`, `dist` and the like are skipped unless the path
-     names them. An answer here is final: the tap does not wait for stage 4's
-     checks. This replaced a phone-side walk (a `list` per folder, 400 folders,
-     6 deep): on a real helper and a repository with a worktree it asked 68
+     names them. A search that could not run (a root that cannot be read, a
+     lost link) is not reported as "searched by name", and the Search button
+     stays. An answer here is final: the tap does not wait for stage 4's
+     checks. This replaced a phone-side walk (a `list` per folder, 400
+     folders): on a real helper and a repository with a worktree it asked 68
      listings for one nested name, found none of the names that were above the
      session folder or only in another worktree, and opened `data/motion.dart`
      for `ui/core/motion.dart` because it matched the name alone.
@@ -73,10 +79,15 @@ browser is built to be reached fast, scanned and not lost in.
   screen cancels (no call after, and a search stops on the machine). One hit
   opens with a toast naming its source (`From worktree herdr-mobile-ux`,
   `Found in app/lib/ui/core`); several open `showPathChoices` (path below its
-  root, root name, modified; what the session's tool calls touched first in
-  the order the agent touched it, then what is inside the session folder, then
-  the rest, newest first; dismissing goes back). The wait is the viewer's
-  skeleton with a line (`Looking for plan.md…`). A miss is the Not found page
+  root, root name, modified; the most likely first, `Most likely first`: what
+  the session's tool calls touched in the order the agent touched it, then
+  what is inside the session folder, then the rest, newest first; at most 12,
+  the title says `12+ places` when there were more; copies in other checkouts
+  the agent worked in are listed below their common folder, so
+  `wt-old/app/lib/x.dart` and `wt-new/app/lib/x.dart` differ; dismissing goes
+  back). The wait is the viewer's skeleton with a line (`Looking for
+  plan.md…`, from the moment the plain attempt missed). A miss is the Not
+  found page
   and names the path and where it looked: `docs/X.md isn't in herdr-mobile
   (also looked in 3 worktrees and searched by name)` (path cut in the middle;
   Search offered only when the name search did not run). When a tool call of

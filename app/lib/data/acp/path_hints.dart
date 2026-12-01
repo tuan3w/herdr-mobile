@@ -127,16 +127,19 @@ List<String> _variants(String text) {
 
 /// The places [hints] suggest for a tapped relative [text], cheapest first:
 /// the agent's folders, the paths its calls touched, the folders of those.
-/// Places the plain lookup against [cwd] and the two folders above it has
-/// tried are left out. Empty for an absolute path, a `~/` path and an empty text.
+/// Places the plain lookup has tried are left out: [cwd], and, for a text that
+/// names no place of its own (not `./x` or `../x`), the two folders above it
+/// (`lookupAttempts` asks exactly those). Empty for an absolute path, a `~/`
+/// path and an empty text.
 List<HintStep> hintSteps(String text, PathHints hints, {String? cwd}) {
   final t = text.trim();
   if (t.isEmpty || RemotePath.isAbsolute(t) || RemotePath.usesHome(t) || hints.isEmpty) return const [];
   final variants = _variants(t);
   final seen = <String>{};
   if (cwd != null && RemotePath.isAbsolute(cwd)) {
+    final explicit = t.startsWith('./') || t.startsWith('../') || t == '.' || t == '..';
     var dir = cwd;
-    for (var i = 0; i < 3 && dir != '/'; i++) {
+    for (var i = 0; i < (explicit ? 1 : 3) && dir != '/'; i++) {
       for (final v in variants) {
         seen.add(RemotePath.normalize('$dir/$v'));
       }

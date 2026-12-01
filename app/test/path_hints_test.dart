@@ -114,6 +114,13 @@ void main() {
       expect(steps, isEmpty);
     });
 
+    test('a ./ path is taken against the session folder only, so the folders above are still asked', () {
+      const root = PathHints(folders: [_cwd]);
+
+      expect(hintSteps('./scripts/run.sh', root, cwd: '$_cwd/app').single.paths, ['$_cwd/scripts/run.sh']);
+      expect(hintSteps('scripts/run.sh', root, cwd: '$_cwd/app'), isEmpty, reason: 'the plain lookup asks the parents');
+    });
+
     test('absolute and home paths take no hints', () {
       expect(hintSteps('/tmp/run/out.log', hints, cwd: _cwd), isEmpty);
       expect(hintSteps('~/out.log', hints, cwd: _cwd), isEmpty);
@@ -233,6 +240,20 @@ void main() {
       );
 
       expect((r as PathFound).stat.path, '/ok/notes.txt');
+    });
+
+    test('a ./ path written from the project root opens it when the session sits in a subfolder', () async {
+      final fs = _fs()
+        ..addDir('$_cwd/app')
+        ..addFile('$_cwd/scripts/run.sh', 'x');
+      final r = await resolveRemotePath(
+        machineWithFiles(fs),
+        './scripts/run.sh',
+        cwd: '$_cwd/app',
+        hints: const PathHints(folders: [_cwd]),
+      );
+
+      expect(r, isA<PathFound>().having((f) => f.stat.path, 'path', '$_cwd/scripts/run.sh'));
     });
 
     test('with no hints the answer is what it was: one stat for a file that is there', () async {

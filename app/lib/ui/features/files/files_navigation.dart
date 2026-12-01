@@ -103,12 +103,15 @@ class PathFound extends PathResolution {
 }
 
 class PathChoices extends PathResolution {
-  const PathChoices(this.candidates, int? line) : super(line);
+  const PathChoices(this.candidates, int? line, {this.more = 0}) : super(line);
 
   /// Two or more, most likely first: what the session's own tool calls touched
   /// (in the order the agent reached them, newest first), then what is inside
   /// the session folder, then the rest; newest changed first among equals.
   final List<PathCandidate> candidates;
+
+  /// How many more there were than [candidates] lists.
+  final int more;
 }
 
 /// Longest tapped path a message quotes whole.
@@ -216,6 +219,8 @@ Future<PathResolution> resolveRemotePath(
   var firstAbs = head.abs;
 
   if (!token.isCancelled) {
+    final looking = RemotePath.basename(loc.path);
+    if (looking.isNotEmpty) onLooking?.call('Looking for $looking…');
     final rest = attempts.skip(1).toList();
     final (probes, stepHits) = await (
       Future.wait([for (final a in rest) _probe(files, a)]),
@@ -251,10 +256,9 @@ Future<PathResolution> resolveRemotePath(
     final hidden = text.split('/').any((s) => s.startsWith('.') && s != '.' && s != '..');
     final byName = search || PathFinder.isDistinctive(name);
 
-    onLooking?.call('Looking for $name…');
-    searched = byName;
     if (byName) {
       final named = await finder.byName(name, cwd!, token, tails: tails, hidden: hidden);
+      searched = named.searched;
       if (named.candidates.isNotEmpty) return _choose(_ranked(named.candidates, hints, cwd), line ?? loc.line);
     }
     final others = await finder.inWorktrees(variants, cwd!, token);
@@ -302,17 +306,41 @@ Future<List<List<PathCandidate>>> _statSteps(
     for (final step in steps)
       () {
         final seen = <String>{};
-        return [
+        final found = [
           for (final p in step.paths)
-            if (byPath[p] case final s? when seen.add(s.path))
-              PathCandidate(
-                stat: s,
-                root: _belowCwd(s.path, cwd) != null ? cwd! : RemotePath.parent(s.path),
-                source: CandidateSource.agent,
-              ),
+            if (byPath[p] case final s? when seen.add(s.path)) s,
+        ];
+        // Copies outside the session folder (another checkout the agent worked
+        // in) are told apart by where they part: their common folder is the root.
+        final outside = [
+          for (final s in found)
+            if (_belowCwd(s.path, cwd) == null) s.path,
+        ];
+        final common = outside.length > 1 ? _commonFolder(outside) : null;
+        return [
+          for (final s in found)
+            PathCandidate(
+              stat: s,
+              root: _belowCwd(s.path, cwd) != null ? cwd! : common ?? RemotePath.parent(s.path),
+              source: CandidateSource.agent,
+            ),
         ];
       }(),
   ];
+}
+
+/// The deepest folder every one of [paths] is below.
+String _commonFolder(List<String> paths) {
+  final parts = [for (final p in paths) RemotePath.parent(p).split('/').where((s) => s.isNotEmpty).toList()];
+  var n = parts.first.length;
+  for (final p in parts.skip(1)) {
+    var i = 0;
+    while (i < n && i < p.length && p[i] == parts.first[i]) {
+      i++;
+    }
+    n = i;
+  }
+  return '/${parts.first.take(n).join('/')}';
 }
 
 /// [found] in the order a person most likely meant: what the session's own
@@ -333,8 +361,15 @@ List<PathCandidate> _ranked(Iterable<PathCandidate> found, PathHints hints, Stri
   });
 }
 
+/// Most choices the sheet lists; a broad name (`README.md` after Search) can
+/// have dozens, and the person needs the likely ones, not a scroll.
+const _maxChoices = 12;
+
 PathResolution _choose(List<PathCandidate> found, int? line) {
-  if (found.length > 1) return PathChoices(found, line);
+  if (found.length > 1) {
+    final shown = found.length > _maxChoices ? found.sublist(0, _maxChoices) : found;
+    return PathChoices(shown, line, more: found.length - shown.length);
+  }
   final one = found.single;
   return PathFound(one.stat, line, from: _foundNote(one));
 }
@@ -516,9 +551,9 @@ class _OpenPathScreenState extends State<_OpenPathScreen> {
       switch (found) {
         case PathFound():
           open(found, found.from);
-        case PathChoices(:final candidates, :final line):
+        case PathChoices(:final candidates, :final line, :final more):
           final name = RemotePath.basename(RemotePath.splitLocation(widget.path).path);
-          final picked = await showPathChoices(context, name, candidates);
+          final picked = await showPathChoices(context, name, candidates, more: more);
           if (!mounted || epoch != _epoch) return;
           if (picked == null) {
             unawaited(Navigator.of(context).maybePop());

@@ -51,8 +51,10 @@ class PathCandidate {
   DateTime? get modified => stat.modified;
 
   /// [path] below [root], without a leading slash.
-  String get relative =>
-      path.length > root.length && path.startsWith(root) ? path.substring(root.length).replaceFirst('/', '') : path;
+  String get relative {
+    if (path.length <= root.length || !path.startsWith(root)) return path;
+    return path.substring(root.endsWith('/') ? root.length : root.length + 1);
+  }
 
   /// The last part of [root]: the name of the worktree folder.
   String get rootName => RemotePath.basename(root);
@@ -122,7 +124,7 @@ class PathFinder {
     this.parallel = 4,
     this.worktreeBudget = const Duration(seconds: 3),
     this.searchBudget = const Duration(seconds: 2),
-    this.searchMatches = 100,
+    this.searchMatches = FileSearchSpec.defaultMaxResults,
     this.searchRoots = 6,
     this.cacheFor = const Duration(seconds: 60),
     DateTime Function()? now,
@@ -286,6 +288,7 @@ class PathFinder {
     );
     final hits = <PathCandidate>[];
     final preferred = <PathCandidate>[];
+    var failed = false;
     final done = Completer<void>();
     final sub = files
         .search(spec)
@@ -305,6 +308,7 @@ class PathFinder {
             }
           },
           onError: (Object e) {
+            failed = true;
             if (!done.isCompleted) done.completeError(e);
           },
           onDone: () {
@@ -315,7 +319,8 @@ class PathFinder {
     await budget.attempt(() => done.future);
     // The answer is in hand: nothing waits for the machine to acknowledge the stop.
     unawaited(sub.cancel());
-    return PathFindReport(candidates: _newestFirst(preferred.isNotEmpty ? preferred : hits), searched: true);
+    // A search that failed (a root that cannot be read, a lost link) did not look: the page must not say it did.
+    return PathFindReport(candidates: _newestFirst(preferred.isNotEmpty ? preferred : hits), searched: !failed);
   }
 
   /// [byName] where the session folder is not. The repository's own root comes

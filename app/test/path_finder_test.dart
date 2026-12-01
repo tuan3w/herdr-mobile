@@ -337,6 +337,24 @@ void main() {
       expect(dir.candidates.single.stat.isDirectory, isTrue);
       expect((await f.byName('ghost', '/w', SearchCancel())).candidates, isEmpty);
     });
+
+    test('a search that could not run says it did not look', () async {
+      final fs = FakeFs()..addDir('/w');
+      fs.deny.add('/w');
+
+      final r = await _finder(fs).byName('x.md', '/w', SearchCancel());
+
+      expect(r.candidates, isEmpty);
+      expect(r.searched, isFalse);
+    });
+
+    test('below the filesystem root a hit keeps its folders', () async {
+      final fs = FakeFs()..addFile('/a/b/x.md', 'x');
+
+      final r = await _finder(fs).byName('x.md', '/', SearchCancel());
+
+      expect(r.candidates.single.relative, 'a/b/x.md');
+    });
   });
 
   group('search by name elsewhere', () {

@@ -13,13 +13,16 @@ const walkSearchBudget = Duration(seconds: 4);
 /// Matches in a batch, at most (the host's `fs.search` sends the same).
 const _batchSize = 100;
 
+/// Folders a walking search lists at once.
+const walkSearchParallel = 4;
+
 /// A search for a machine that has no `fs.search` (SFTP, or an older agent
-/// helper): a breadth-first walk over [list], one folder at a time, so the
-/// shallow matches come first. It never enters a link, skips [FileSearchSpec.ignore]
-/// names and (unless asked) names that start with a dot, and stops at
-/// [maxScanned] entries looked at or after [budget], saying so in
-/// [FileSearchDone.truncated]: SFTP lists one folder per round trip, so an
-/// unbounded walk of a big tree would hold the radio for minutes.
+/// helper): a breadth-first walk over [list], [walkSearchParallel] folders at a
+/// time, so the shallow matches come first. It never enters a link, skips
+/// [FileSearchSpec.ignore] names and (unless asked) names that start with a
+/// dot, and stops at [maxScanned] entries looked at or after [budget], saying
+/// so in [FileSearchDone.truncated]: SFTP lists one folder per round trip, so
+/// an unbounded walk of a big tree would hold the radio for minutes.
 ///
 /// A folder that cannot be listed (permission, gone meanwhile) is skipped and
 /// counted; the first listing, of the root, fails the search with its error,
@@ -68,48 +71,69 @@ Stream<FileSearchEvent> walkSearch(
       return true;
     }
 
+    walk:
     while (queue.isNotEmpty && !cancelled) {
       if (clock().difference(started) >= budget) {
         truncated = true;
         break;
       }
-      final (dir, depth) = queue.removeFirst();
-      final List<RemoteEntry> entries;
-      try {
-        entries = await list(dir);
-      } on RemoteFileException catch (e) {
-        if (first || e.kind == RemoteFileErrorKind.network || e.kind == RemoteFileErrorKind.unsupported) rethrow;
-        skipped++;
-        continue;
+      // The nearest folders of the queue (it is breadth first) are listed at
+      // once, and looked at in queue order: SFTP answers one folder per round
+      // trip, so listing them one by one reached a quarter of what four reach
+      // in the same time. The first group is the root alone.
+      final group = <(String, int)>[];
+      while (queue.isNotEmpty && group.length < walkSearchParallel) {
+        group.add(queue.removeFirst());
       }
-      first = false;
+      final listed = await Future.wait([
+        for (final (dir, _) in group)
+          () async {
+            try {
+              return (entries: await list(dir), error: null as RemoteFileException?);
+            } on RemoteFileException catch (e) {
+              return (entries: null as List<RemoteEntry>?, error: e);
+            }
+          }(),
+      ]);
       if (cancelled) return;
-      final batch = <RemoteEntry>[];
-      for (final e in entries) {
-        // `ignore` names folders (and links); a file called `build` is a file.
-        final skippable = e.kind == RemoteEntryKind.dir || e.kind == RemoteEntryKind.link;
-        if ((skippable && ignore.contains(e.name)) || (!spec.hidden && e.isHidden)) continue;
-        scanned++;
-        if (matches(e)) {
-          if (found >= spec.maxResults) {
+      for (var g = 0; g < group.length; g++) {
+        final depth = group[g].$2;
+        final (:entries, :error) = listed[g];
+        if (error != null) {
+          if (first || error.kind == RemoteFileErrorKind.network || error.kind == RemoteFileErrorKind.unsupported) {
+            throw error;
+          }
+          skipped++;
+          continue;
+        }
+        first = false;
+        final batch = <RemoteEntry>[];
+        for (final e in entries!) {
+          // `ignore` names folders (and links); a file called `build` is a file.
+          final skippable = e.kind == RemoteEntryKind.dir || e.kind == RemoteEntryKind.link;
+          if ((skippable && ignore.contains(e.name)) || (!spec.hidden && e.isHidden)) continue;
+          scanned++;
+          if (matches(e)) {
+            if (found >= spec.maxResults) {
+              truncated = true;
+              break;
+            }
+            found++;
+            batch.add(e);
+          }
+          // A link is reported but never entered: it may lead back up the tree.
+          // (The entries of the root are depth 1, as on the host.)
+          if (e.kind == RemoteEntryKind.dir && depth + 1 < spec.maxDepth) queue.add((e.path, depth + 1));
+          if (scanned >= maxScanned) {
             truncated = true;
             break;
           }
-          found++;
-          batch.add(e);
         }
-        // A link is reported but never entered: it may lead back up the tree.
-        // (The entries of the root are depth 1, as on the host.)
-        if (e.kind == RemoteEntryKind.dir && depth + 1 < spec.maxDepth) queue.add((e.path, depth + 1));
-        if (scanned >= maxScanned) {
-          truncated = true;
-          break;
+        for (var i = 0; i < batch.length; i += _batchSize) {
+          out.add(FileSearchBatch(batch.sublist(i, i + _batchSize < batch.length ? i + _batchSize : batch.length)));
         }
+        if (truncated) break walk;
       }
-      for (var i = 0; i < batch.length; i += _batchSize) {
-        out.add(FileSearchBatch(batch.sublist(i, i + _batchSize < batch.length ? i + _batchSize : batch.length)));
-      }
-      if (truncated) break;
     }
     if (cancelled) return;
     out.add(FileSearchDone(scanned: scanned, truncated: truncated, skippedDirs: skipped));

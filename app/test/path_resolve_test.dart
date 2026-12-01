@@ -306,6 +306,37 @@ void main() {
       expect(fs.maxInFlight, greaterThanOrEqualTo(8));
     });
 
+    test('two copies in other checkouts the agent worked in are told apart in the sheet', () async {
+      final fs = _fs()
+        ..addFile('/work/wt-old/app/lib/viewer_x.dart', '1')
+        ..addFile('/work/wt-new/app/lib/viewer_x.dart', '2');
+      final r = await resolveRemotePath(
+        machineWithFiles(fs),
+        'viewer_x.dart',
+        cwd: _cwd,
+        hints: const PathHints(touched: ['/work/wt-old/app/lib/viewer_x.dart', '/work/wt-new/app/lib/viewer_x.dart']),
+      );
+
+      expect(r, isA<PathChoices>());
+      r as PathChoices;
+      expect(r.candidates.map((c) => c.relative), ['wt-old/app/lib/viewer_x.dart', 'wt-new/app/lib/viewer_x.dart']);
+      expect(r.candidates.map((c) => c.rootName), ['work', 'work']);
+    });
+
+    test('a broad name lists the likely few and says how many more there are', () async {
+      final fs = _fs();
+      for (var i = 0; i < 15; i++) {
+        fs.addFile('$_cwd/d$i/BROAD_NAME.txt', 'x', modified: DateTime.utc(2026, 1, 1 + i));
+      }
+      final r = await resolveRemotePath(machineWithFiles(fs), 'BROAD_NAME.txt', cwd: _cwd);
+
+      expect(r, isA<PathChoices>());
+      r as PathChoices;
+      expect(r.candidates, hasLength(12));
+      expect(r.more, 3);
+      expect(r.candidates.first.folder, 'd14', reason: 'the newest first');
+    });
+
     test('not found throws a PathNotFound that a plain not-found handler still sees', () async {
       final fs = _fs();
       await expectLater(
