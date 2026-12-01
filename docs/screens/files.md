@@ -19,28 +19,83 @@ browser is built to be reached fast, scanned and not lost in.
   while it is being found (`_opening`). Entry points: the pane bar's Files
   (pane's cwd), the machine screen (home), a path in output or chat, and
   Session options > Files (the agent session's folder).
-- **A path the agent names is found where its work is.** Agents hand work to
-  subagents that write in sibling git worktrees, so `docs/X.md` is often not
-  in the session folder. After the first attempts (folder, two parents, git's
-  `a/` `b/`; one `stat`, unchanged) `resolveRemotePath` asks `PathFinder`
-  (`data/repositories/path_finder.dart`, file service only: `stat`, `list`, 4 KB reads
-  of `gitdir` files, no shell, links never entered): (a) the same relative
-  path in the other worktrees of the session's repository (`.git/worktrees/*/
-  gitdir`, or the main repo's list when the folder is itself a worktree; at
-  most 12, 4 calls at a time, 3 s, lists remembered 60 s per machine and
-  folder); (b) for a distinctive name (not `README.md`/`main.dart`) or after
-  the Search button, an exact-name search below the folder (breadth first,
-  depth 3, 400 folders, 2 s, no hidden/`node_modules`/`build`/`.dart_tool`/
-  `target`/`dist`). Malformed `gitdir` files and permission errors are
-  ignored; leaving the screen cancels (no call after). One hit opens with a
-  toast naming its source (`From worktree herdr-mobile-ux`); several open
-  `showPathChoices` (path below its root, root name, modified, newest first;
-  dismissing goes back). The wait is the viewer's skeleton with a line
-  (`Looking in other checkouts…`). A miss is the Not found page and names the
-  path and where it looked: `docs/X.md isn't in herdr-mobile (also looked in
-  3 worktrees and searched by name)` (path cut in the middle; Search offered
-  only when the name search did not run). Terminal links, Markdown paths and
-  chat content links all go through `openRemoteFile`, so all get it.
+- **A path the agent names is found where its work is.** An agent names a file
+  from the folder it works in, not from the folder the session started in
+  (52% of the names in 140 of the owner's own sessions were written while the
+  two differed), and it hands work to subagents that write in sibling git
+  worktrees. `resolveRemotePath` (`files_navigation.dart`) goes in stages,
+  cheapest first, each stage as few round trips as it can be, and the first
+  with an answer wins:
+  1. **The plain attempt, alone** (folder, `~`, absolute: one `stat`). A file
+     that is where the text says costs one request, as it always did; a
+     permission error here is shown as it is, never turned into a search.
+  2. **Every other cheap guess at once.** The folders above the session folder,
+     git's `a/` `b/`, and what the session's own tool calls say (`PathHints`,
+     `data/acp/path_hints.dart`, read from the transcript when the path is
+     looked up, never kept, nothing asked of the host to build it): the name
+     against a folder a call ran in (its `cwd`, or a `cd`); a path a call
+     touched that ends with the name; the name against the folder of a touched
+     file (a message that names `theme.dart` and `motion.dart` means one
+     folder). Only the newest 400 calls are read; each hint step asks at most
+     12 to 24 places, and all the places go out together, up to 24 at a time
+     besides the few plain attempts (the agent helper carries them on its one
+     channel, so a few round trips cover what was one each; 48 places need two
+     waves). The steps' order still decides the winner. A place that fails is
+     skipped. A `./x` or `../x` path is taken against the session folder only,
+     so the folders above it are still asked here.
+  3. **A search by name below the session folder, run by the machine.** For a
+     distinctive name (not `README.md`/`main.dart`) or after the Search button.
+     `PathFinder.byName` sends one `fs.search` (`docs/HOST_PROTOCOL.md`: the
+     helper walks the folders where they are, shallow matches first, at most
+     500 matches, depth 12; the phone stops waiting after 2 s) and keeps the
+     exact name. A machine without the helper, or with an older one, is walked
+     from the phone by the same call (`file_walk_search.dart`: 4 folders at a
+     time, 3,000 entries; folder by folder it reaches a quarter as far). Hits
+     that also end with what the tapped path says above the name
+     (`ui/core/motion.dart`) are the answer when there are any, else every
+     file of that name is (`docs/X.md` written, `app/X.md` on disk). Hidden
+     folders are entered only for a hidden path, and `node_modules`, `build`,
+     `.dart_tool`, `target`, `dist` and the like are skipped unless the path
+     names them. A search that could not run (a root that cannot be read, a
+     lost link) is not reported as "searched by name", and the Search button
+     stays. An answer here is final: the tap does not wait for stage 4's
+     checks. This replaced a phone-side walk (a `list` per folder, 400
+     folders): on a real helper and a repository with a worktree it asked 68
+     listings for one nested name, found none of the names that were above the
+     session folder or only in another worktree, and opened `data/motion.dart`
+     for `ui/core/motion.dart` because it matched the name alone.
+  4. **Other checkouts** (`PathFinder`, `data/repositories/path_finder.dart`):
+     the same relative path in the other worktrees of the session's repository
+     (`.git/worktrees/*/gitdir`, or the main repo's list when the folder is
+     itself a worktree; at most 12, 4 calls at a time, 3 s, lists remembered
+     60 s per machine and folder). Then, for a name stage 3 ran for, the name
+     in the repository's own root (the agent named a file above the session
+     folder), and only if that has none, in the other worktrees (one search
+     each, at most 6, at once). A worktree made from the same commit holds a
+     copy of everything, so the root wins outright and never shows up beside
+     its copies.
+
+  Malformed `gitdir` files and permission errors are ignored; leaving the
+  screen cancels (no call after, and a search stops on the machine). One hit
+  opens with a toast naming its source (`From worktree herdr-mobile-ux`,
+  `Found in app/lib/ui/core`); several open `showPathChoices` (path below its
+  root, root name, modified; the most likely first, `Most likely first`: what
+  the session's tool calls touched in the order the agent touched it, then
+  what is inside the session folder, then the rest, newest first; at most 12,
+  the title says `12+ places` when there were more; copies in other checkouts
+  the agent worked in are listed below their common folder, so
+  `wt-old/app/lib/x.dart` and `wt-new/app/lib/x.dart` differ; dismissing goes
+  back). The wait is the viewer's skeleton with a line (`Looking for
+  plan.md…`, from the moment the plain attempt missed). A miss is the Not
+  found page
+  and names the path and where it looked: `docs/X.md isn't in herdr-mobile
+  (also looked in 3 worktrees and searched by name)` (path cut in the middle;
+  Search offered only when the name search did not run). When a tool call of
+  the session used the file and it is not there, the page says that instead:
+  `/tmp/run/out.log isn't there any more (the agent used it earlier)`, because
+  "isn't in herdr-mobile" would blame the wrong place. Terminal links, Markdown
+  paths and chat content links all go through `openRemoteFile`, so all get the
+  stages (the transcript guesses only where a session is known).
 - **One stack, never deeper than the folder.** A walk down is one route per
   folder, all sharing one `FileBrowserSession`. A breadcrumb POPS to the
   ancestor that is on the stack (it keeps its listing and scroll; nothing is

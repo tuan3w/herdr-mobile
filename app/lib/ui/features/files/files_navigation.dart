@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../data/acp/path_hints.dart';
 import '../../../data/models/remote_file.dart';
 import '../../../data/repositories/machine_connection.dart';
 import '../../../data/repositories/path_finder.dart';
+import '../../../data/services/remote_files.dart';
 import '../../../data/words/plural.dart';
 
 import 'package:herdr_mobile/ui/core/kit.dart';
@@ -23,6 +26,10 @@ bool machineSupportsFiles(MachineConnection machine) => machine.files.supported;
 /// [literal] attempt keeps the `:2024` the text ended with (a file really named
 /// `notes:2024`), so its line is the caller's, not the suffix's.
 typedef LookupAttempt = ({String text, String? cwd, bool literal});
+
+/// What the session's own tool calls say about where its work happened. Read
+/// when the path is looked up (inside the page the tap pushed), not on the tap.
+typedef PathHintsOf = PathHints Function();
 
 /// Where to look for a tapped [path], in order. First the path without its
 /// `:line:col` against [cwd] (and, when it had a suffix, the whole text:
@@ -96,10 +103,15 @@ class PathFound extends PathResolution {
 }
 
 class PathChoices extends PathResolution {
-  const PathChoices(this.candidates, int? line) : super(line);
+  const PathChoices(this.candidates, int? line, {this.more = 0}) : super(line);
 
-  /// Two or more, newest first.
+  /// Two or more, most likely first: what the session's own tool calls touched
+  /// (in the order the agent reached them, newest first), then what is inside
+  /// the session folder, then the rest; newest changed first among equals.
   final List<PathCandidate> candidates;
+
+  /// How many more there were than [candidates] lists.
+  final int more;
 }
 
 /// Longest tapped path a message quotes whole.
@@ -114,8 +126,17 @@ String cutMiddle(String text, [int max = _quotedPath]) {
   return '${text.substring(0, head)}…${text.substring(text.length - tail)}';
 }
 
-/// "docs/a.md isn’t in herdr-mobile (also looked in 3 worktrees)".
-String pathNotFoundMessage(String shown, {String? folder, int worktrees = 0, bool searched = false}) {
+/// "docs/a.md isn’t in herdr-mobile (also looked in 3 worktrees)". A path the
+/// agent's own tool calls used ([gone]) says it is not there any more instead:
+/// the agent saw it, so "isn’t in the folder" would blame the wrong place.
+String pathNotFoundMessage(
+  String shown, {
+  String? folder,
+  int worktrees = 0,
+  bool searched = false,
+  bool gone = false,
+}) {
+  if (gone) return '${cutMiddle(shown)} isn’t there any more (the agent used it earlier)';
   final also = [if (worktrees > 0) 'looked in ${countOf(worktrees, 'worktree')}', if (searched) 'searched by name'];
   final where = folder == null ? 'isn’t on this machine' : 'isn’t in $folder';
   return '${cutMiddle(shown)} $where${also.isEmpty ? '' : ' (also ${also.join(' and ')})'}';
@@ -130,75 +151,234 @@ String? _belowCwd(String? abs, String? cwd) {
   return rest.isEmpty ? null : rest;
 }
 
+/// One of the plain attempts, asked: where it points, and what is there or why
+/// nothing is.
+typedef _Probe = ({String? abs, RemoteStat? stat, RemoteFileException? error});
+
+Future<_Probe> _probe(RemoteFiles files, LookupAttempt attempt) async {
+  String? abs;
+  try {
+    abs = await files.resolve(attempt.text, cwd: attempt.cwd);
+    return (abs: abs, stat: await files.stat(abs), error: null);
+  } on RemoteFileException catch (e) {
+    return (abs: abs, stat: null, error: e);
+  }
+}
+
+/// What a probe settles: the file (found), nothing (the next place is asked),
+/// or the failure a person should see (anything but "not found").
+PathFound? _settle(_Probe p, LookupAttempt attempt, int? line, int? suffixLine) {
+  final stat = p.stat;
+  if (stat != null) return PathFound(stat, attempt.literal ? line : line ?? suffixLine);
+  final error = p.error;
+  if (error != null && error.kind != RemoteFileErrorKind.notFound) throw error;
+  return null;
+}
+
 /// Resolves [path] (absolute, `~/...`, or relative to [cwd], then the folders
 /// above it), strips a trailing `:line:col` and stats it. The first place that
-/// exists wins. When none does and the path is below [cwd] (or relative), the
-/// other worktrees of [cwd]'s repository are asked for the same path, and
-/// then, for a name that says enough (or when [search] is true), the folders
-/// below [cwd] for a file of that name ([PathFinder]); [onLooking] is told
-/// before each. Any other failure comes as it is, and a path found nowhere
-/// throws a [PathNotFound] that says where it looked.
+/// exists wins. The lookup is staged so that the common tap costs one request
+/// and a hard one costs a few, not dozens:
+///
+/// 1. The plain attempt, alone.
+/// 2. Every other cheap guess at once (the helper's one channel carries them
+///    together): the folders above [cwd], git's `a/` `b/`, and what [hints]
+///    (the session's own tool calls) point to: a folder the agent ran in, a file
+///    a call touched, the folder of one ([hintSteps]), the first step with an
+///    answer winning.
+/// 3. When the path is below [cwd] (or relative) and the name says enough (or
+///    [search] is true): a search by name below [cwd] that the machine runs
+///    ([PathFinder.byName]); an answer there is final, so the common tap
+///    never waits for what follows. Then the same relative path in the
+///    repository's other worktrees.
+/// 4. Only when those found nothing: the name in the repository's own root,
+///    else in its other worktrees ([PathFinder.byNameElsewhere]).
+///
+/// [onLooking] is told when the plain attempt missed (before stage 2). More than one answer goes to the person
+/// ranked ([_ranked]), one answer opens. Any other failure comes as it is, and
+/// a path found nowhere throws a [PathNotFound] that says where it looked, or
+/// that the agent used it and it is gone.
 Future<PathResolution> resolveRemotePath(
   MachineConnection machine,
   String path, {
   String? cwd,
   int? line,
   bool search = false,
+  PathHints hints = PathHints.none,
   SearchCancel? cancel,
   void Function(String what)? onLooking,
 }) async {
+  final files = machine.files;
   final loc = RemotePath.splitLocation(path);
-  String? firstAbs;
-  for (final attempt in lookupAttempts(path, cwd: cwd)) {
-    try {
-      final abs = await machine.files.resolve(attempt.text, cwd: attempt.cwd);
-      firstAbs ??= abs;
-      final stat = await machine.files.stat(abs);
-      return PathFound(stat, attempt.literal ? line : line ?? loc.line);
-    } on RemoteFileException catch (e) {
-      if (e.kind != RemoteFileErrorKind.notFound) rethrow;
+  final token = cancel ?? SearchCancel();
+  final attempts = lookupAttempts(path, cwd: cwd);
+
+  final head = await _probe(files, attempts.first);
+  final done = _settle(head, attempts.first, line, loc.line);
+  if (done != null) return done;
+  var firstAbs = head.abs;
+
+  if (!token.isCancelled) {
+    final looking = RemotePath.basename(loc.path);
+    if (looking.isNotEmpty) onLooking?.call('Looking for $looking…');
+    final rest = attempts.skip(1).toList();
+    final (probes, stepHits) = await (
+      Future.wait([for (final a in rest) _probe(files, a)]),
+      _statSteps(files, hintSteps(loc.path, hints, cwd: cwd), cwd, token),
+    ).wait;
+    for (var i = 0; i < rest.length; i++) {
+      firstAbs ??= probes[i].abs;
+      final found = _settle(probes[i], rest[i], line, loc.line);
+      if (found != null) return found;
+    }
+    for (final hits in stepHits) {
+      if (hits.isNotEmpty) return _choose(_ranked(hits, hints, cwd), line ?? loc.line);
     }
   }
 
+  final gone = wasTouched(loc.path, hints);
   final rel = _belowCwd(firstAbs, cwd);
   final folder = rel == null ? null : RemotePath.basename(cwd!);
-  final token = cancel ?? SearchCancel();
   var worktrees = 0;
   var searched = false;
   if (rel != null && !token.isCancelled) {
-    final finder = PathFinder.of(machine.files);
+    final finder = PathFinder.of(files);
     final text = loc.path;
     final stripped = !RemotePath.isAbsolute(text) && text.length > 2 && (text.startsWith('a/') || text.startsWith('b/'))
         ? text.substring(2)
         : null;
-    onLooking?.call('Looking in other checkouts…');
-    final others = await finder.inWorktrees([rel, ?stripped], cwd!, token);
-    worktrees = others.worktreesLooked;
-    if (others.candidates.isNotEmpty) return _choose(others.candidates, line ?? loc.line);
+    final variants = [rel, ?stripped];
     final name = RemotePath.basename(rel);
-    if (!token.isCancelled && (search || PathFinder.isDistinctive(name))) {
-      onLooking?.call('Searching $folder for $name…');
-      final named = await finder.byName(name, cwd, token);
-      searched = true;
-      if (named.candidates.isNotEmpty) return _choose(named.candidates, line ?? loc.line);
+    // What the tapped path says above its name; none when one reading is the bare name.
+    final tails = variants.every((v) => v.contains('/'))
+        ? [for (final v in variants) RemotePath.normalize(v)]
+        : <String>[];
+    final hidden = text.split('/').any((s) => s.startsWith('.') && s != '.' && s != '..');
+    final byName = search || PathFinder.isDistinctive(name);
+
+    if (byName) {
+      final named = await finder.byName(name, cwd!, token, tails: tails, hidden: hidden);
+      searched = named.searched;
+      if (named.candidates.isNotEmpty) return _choose(_ranked(named.candidates, hints, cwd), line ?? loc.line);
+    }
+    final others = await finder.inWorktrees(variants, cwd!, token);
+    worktrees = others.worktreesLooked;
+    if (others.candidates.isNotEmpty) return _choose(_ranked(others.candidates, hints, cwd), line ?? loc.line);
+
+    if (byName && !token.isCancelled) {
+      final elsewhere = await finder.byNameElsewhere(name, cwd, token, tails: tails, hidden: hidden);
+      if (elsewhere.candidates.isNotEmpty) return _choose(_ranked(elsewhere.candidates, hints, cwd), line ?? loc.line);
     }
   }
   throw PathNotFound(
-    pathNotFoundMessage(loc.path, folder: folder, worktrees: worktrees, searched: searched),
+    pathNotFoundMessage(loc.path, folder: folder, worktrees: worktrees, searched: searched, gone: gone),
     path: loc.path,
     canSearch: rel != null && !searched,
   );
 }
 
-PathResolution _choose(List<PathCandidate> found, int? line) {
-  if (found.length > 1) return PathChoices(found, line);
-  final one = found.single;
-  final from = switch (one.source) {
-    CandidateSource.worktree => 'From worktree ${one.rootName}',
-    CandidateSource.search => 'Found in ${one.folder == '.' ? one.rootName : one.folder}',
-  };
-  return PathFound(one.stat, line, from: from);
+/// Calls in flight at once while the guesses of [hintSteps] are asked.
+const _guessParallel = 24;
+
+/// For each of [steps], the places of it that exist, in the step's order. All
+/// the places are asked together (a few dozen small requests share one channel
+/// to the helper). A place that fails for any reason is not an answer: the
+/// plain lookup before this has already raised what a person should see.
+Future<List<List<PathCandidate>>> _statSteps(
+  RemoteFiles files,
+  List<HintStep> steps,
+  String? cwd,
+  SearchCancel cancel,
+) async {
+  final unique = {for (final s in steps) ...s.paths}.toList();
+  final stats = List<RemoteStat?>.filled(unique.length, null);
+  var next = 0;
+  Future<void> worker() async {
+    while (!cancel.isCancelled && next < unique.length) {
+      final i = next++;
+      stats[i] = await files.stat(unique[i]).then<RemoteStat?>((s) => s, onError: (Object _) => null);
+    }
+  }
+
+  await Future.wait([for (var w = 0; w < math.min(_guessParallel, unique.length); w++) worker()]);
+  final byPath = {for (var i = 0; i < unique.length; i++) unique[i]: stats[i]};
+  return [
+    for (final step in steps)
+      () {
+        final seen = <String>{};
+        final found = [
+          for (final p in step.paths)
+            if (byPath[p] case final s? when seen.add(s.path)) s,
+        ];
+        // Copies outside the session folder (another checkout the agent worked
+        // in) are told apart by where they part: their common folder is the root.
+        final outside = [
+          for (final s in found)
+            if (_belowCwd(s.path, cwd) == null) s.path,
+        ];
+        final common = outside.length > 1 ? _commonFolder(outside) : null;
+        return [
+          for (final s in found)
+            PathCandidate(
+              stat: s,
+              root: _belowCwd(s.path, cwd) != null ? cwd! : common ?? RemotePath.parent(s.path),
+              source: CandidateSource.agent,
+            ),
+        ];
+      }(),
+  ];
 }
+
+/// The deepest folder every one of [paths] is below.
+String _commonFolder(List<String> paths) {
+  final parts = [for (final p in paths) RemotePath.parent(p).split('/').where((s) => s.isNotEmpty).toList()];
+  var n = parts.first.length;
+  for (final p in parts.skip(1)) {
+    var i = 0;
+    while (i < n && i < p.length && p[i] == parts.first[i]) {
+      i++;
+    }
+    n = i;
+  }
+  return '/${parts.first.take(n).join('/')}';
+}
+
+/// [found] in the order a person most likely meant: what the session's own
+/// tool calls touched (the newest first), then what is inside the session
+/// folder, then the rest; newest changed first among equals. One of them, the
+/// first, is what a tap opens when it is the only one.
+List<PathCandidate> _ranked(Iterable<PathCandidate> found, PathHints hints, String? cwd) {
+  final touched = {for (var i = 0; i < hints.touched.length; i++) hints.touched[i]: i};
+  int tier(PathCandidate c) => touched.containsKey(c.path) ? 0 : (_belowCwd(c.path, cwd) != null ? 1 : 2);
+  return found.toList()..sort((a, b) {
+    final t = tier(a).compareTo(tier(b));
+    if (t != 0) return t;
+    if (tier(a) == 0) return touched[a.path]!.compareTo(touched[b.path]!);
+    final am = a.modified, bm = b.modified;
+    if (am != null && bm != null && am != bm) return bm.compareTo(am);
+    if ((am == null) != (bm == null)) return am == null ? 1 : -1;
+    return a.path.compareTo(b.path);
+  });
+}
+
+/// Most choices the sheet lists; a broad name (`README.md` after Search) can
+/// have dozens, and the person needs the likely ones, not a scroll.
+const _maxChoices = 12;
+
+PathResolution _choose(List<PathCandidate> found, int? line) {
+  if (found.length > 1) {
+    final shown = found.length > _maxChoices ? found.sublist(0, _maxChoices) : found;
+    return PathChoices(shown, line, more: found.length - shown.length);
+  }
+  final one = found.single;
+  return PathFound(one.stat, line, from: _foundNote(one));
+}
+
+/// Said once when a file opens from somewhere the person did not look.
+String _foundNote(PathCandidate c) => switch (c.source) {
+  CandidateSource.worktree => 'From worktree ${c.rootName}',
+  CandidateSource.search || CandidateSource.agent => 'Found in ${c.folder == '.' ? c.rootName : c.folder}',
+};
 
 /// Opens [path]: the file viewer, or the browser for a folder. The screen is
 /// pushed AT ONCE with the name and (after a moment) a skeleton, and the path
@@ -215,6 +395,7 @@ Future<void> openRemoteFile(
   String path, {
   String? cwd,
   int? line,
+  PathHintsOf? hints,
 }) async {
   final navigator = Navigator.of(context);
   if (!machineSupportsFiles(machine)) {
@@ -228,8 +409,14 @@ Future<void> openRemoteFile(
   try {
     await navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            _OpenPathScreen(machine: machine, path: path, cwd: cwd, line: line, onResolved: () => _opening.remove(key)),
+        builder: (_) => _OpenPathScreen(
+          machine: machine,
+          path: path,
+          cwd: cwd,
+          line: line,
+          hints: hints,
+          onResolved: () => _opening.remove(key),
+        ),
       ),
     );
   } finally {
@@ -290,6 +477,7 @@ class _OpenPathScreen extends StatefulWidget {
     required this.path,
     required this.cwd,
     required this.line,
+    required this.hints,
     required this.onResolved,
   });
 
@@ -297,6 +485,7 @@ class _OpenPathScreen extends StatefulWidget {
   final String path;
   final String? cwd;
   final int? line;
+  final PathHintsOf? hints;
   final VoidCallback onResolved;
 
   @override
@@ -338,6 +527,7 @@ class _OpenPathScreenState extends State<_OpenPathScreen> {
         widget.machine,
         widget.path,
         cwd: widget.cwd,
+        hints: widget.hints?.call() ?? PathHints.none,
         line: widget.line,
         search: search,
         cancel: cancel,
@@ -361,20 +551,15 @@ class _OpenPathScreenState extends State<_OpenPathScreen> {
       switch (found) {
         case PathFound():
           open(found, found.from);
-        case PathChoices(:final candidates, :final line):
+        case PathChoices(:final candidates, :final line, :final more):
           final name = RemotePath.basename(RemotePath.splitLocation(widget.path).path);
-          final picked = await showPathChoices(context, name, candidates);
+          final picked = await showPathChoices(context, name, candidates, more: more);
           if (!mounted || epoch != _epoch) return;
           if (picked == null) {
             unawaited(Navigator.of(context).maybePop());
             return;
           }
-          open(
-            PathFound(picked.stat, line, from: null),
-            picked.source == CandidateSource.worktree
-                ? 'From worktree ${picked.rootName}'
-                : 'Found in ${picked.folder}',
-          );
+          open(PathFound(picked.stat, line, from: null), _foundNote(picked));
       }
     } on RemoteFileException catch (e) {
       if (!mounted || epoch != _epoch) return;

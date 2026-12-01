@@ -252,7 +252,7 @@ class FileResolvingPage extends StatelessWidget {
   /// What was asked for, offered to copy when it failed.
   final String? path;
 
-  /// What the wait is for, shown with the skeleton ("Looking in other checkouts…").
+  /// What the wait is for, shown with the skeleton ("Looking for plan.md…").
   final String? note;
 
   /// Looks for the name below the session folder; offered next to Retry when
