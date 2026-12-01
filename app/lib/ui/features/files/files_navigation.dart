@@ -194,7 +194,7 @@ PathFound? _settle(_Probe p, LookupAttempt attempt, int? line, int? suffixLine) 
 /// 4. Only when those found nothing: the name in the repository's own root,
 ///    else in its other worktrees ([PathFinder.byNameElsewhere]).
 ///
-/// [onLooking] is told before stage 3. More than one answer goes to the person
+/// [onLooking] is told when the plain attempt missed (before stage 2). More than one answer goes to the person
 /// ranked ([_ranked]), one answer opens. Any other failure comes as it is, and
 /// a path found nowhere throws a [PathNotFound] that says where it looked, or
 /// that the agent used it and it is gone.
