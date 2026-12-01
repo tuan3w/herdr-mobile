@@ -631,6 +631,45 @@ void main() {
       });
     });
 
+    test('a warm the board lets go keeps the replay, so a later cold open is not blank', () {
+      fakeAsync((async) {
+        final cache = MemoryTranscriptCache();
+        final h = _Fleet(async, recentAttached: 0, cache: cache);
+        addTearDown(h.dispose);
+        h.addMachine('a');
+        final host = h.host('a')..add(id: 'k1', sessionId: 's1');
+        _talk(host.keepers['k1']!, 3);
+        h.refresh();
+        final s = h.repo.byKey('a/k1')! as AcpAgentSession;
+
+        // The board's preload: a hold the person never opens.
+        final hold = h.repo.preconnect('a/k1');
+        async.elapse(const Duration(milliseconds: 100));
+        expect(s.attached, isTrue, reason: 'the warm attached and replayed');
+        expect(s.state.items, isNotEmpty, reason: 'the replay is whole');
+        expect(cache.stored['a/k1'], isNull, reason: 'a warm alone has saved nothing');
+
+        // The board went covered: the hold is let go, the screen never opened.
+        hold.cancel();
+        async.elapse(const Duration(milliseconds: 100));
+        expect(cache.stored['a/k1'], isNotNull, reason: 'the replay the warm made is kept');
+
+        // The restart: a new repository over the same cache, the machine back.
+        h.repo.dispose();
+        final again = _Fleet(async, recentAttached: 0, cache: cache);
+        addTearDown(again.dispose);
+        again._hosts['a'] = host;
+        again.addMachine('a');
+        host.attachGate = Completer<void>();
+        again.refresh();
+        final fresh = again.repo.byKey('a/k1')! as AcpAgentSession;
+        fresh.acquire(); // the screen opens it, the keeper is slow
+        async.elapse(const Duration(milliseconds: 50));
+        expect(fresh.state.items, isNotEmpty, reason: 'the cold open lands on the kept transcript, not blank');
+        expect(fresh.cachedAsOf, isNotNull, reason: 'honest: it is the saved copy until the keeper answers');
+      });
+    });
+
     test('a tap: the screen takes its own hold, then the finger-down hold goes; the attach is never redone', () {
       fakeAsync((async) {
         final h = _Fleet(async, recentAttached: 0);

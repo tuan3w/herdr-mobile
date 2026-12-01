@@ -10,6 +10,7 @@ import 'package:herdr_mobile/ui/core/kit.dart';
 import 'file_format.dart';
 import 'file_thumb.dart';
 import 'file_widgets.dart';
+import 'match_ellipsis.dart';
 import 'middle_ellipsis.dart';
 
 /// One entry of a folder: a glyph (a small picture for a small image), the
@@ -31,6 +32,9 @@ class FileRow extends StatelessWidget {
     this.thumbs,
     this.trailing,
     this.selected,
+    this.detail,
+    this.detailSuffix,
+    this.match,
   });
 
   final RemoteEntry entry;
@@ -50,6 +54,17 @@ class FileRow extends StatelessWidget {
   /// has no selection at all.
   final bool? selected;
 
+  /// Replaces the muted line (size and time) with this text, cut in the
+  /// middle: a search result says which folder it is in.
+  final String? detail;
+
+  /// Words kept whole after [detail] on its line (`3m ago`).
+  final String? detailSuffix;
+
+  /// What a search typed: the part of the name it matched stays in view when
+  /// the name is cut, and is marked.
+  final String? match;
+
   /// `12 KB · 3 min ago`, `Link → target`, `No permission`.
   String subtitle() {
     final e = entry;
@@ -68,7 +83,9 @@ class FileRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final ds = context.ds;
     final e = entry;
-    final sub = subtitle();
+    final sub = detail ?? subtitle();
+    final span = match == null ? null : matchSpan(e.name, match!);
+    final nameStyle = Type.row.copyWith(color: ds.text);
     final indent = Gap.gutter + 32 + Gap.md;
     Widget row = Column(
       mainAxisSize: MainAxisSize.min,
@@ -91,17 +108,39 @@ class FileRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    MiddleEllipsisText(e.name, style: Type.row.copyWith(color: ds.text)),
+                    span == null
+                        ? MiddleEllipsisText(e.name, style: nameStyle)
+                        : MatchedNameText(e.name, span: span, style: nameStyle),
                     if (sub.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: Gap.hair),
-                        child: Text(
-                          sub,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          // The one muted line: size and time.
-                          style: Type.secondary.copyWith(color: ds.textSecondary),
-                        ),
+                        child: detail != null
+                            // A folder path keeps its root and its last folder; what comes
+                            // after it (when it changed) is never the part that is cut.
+                            ? Row(
+                                children: [
+                                  Flexible(
+                                    child: MiddleEllipsisText(
+                                      sub,
+                                      style: Type.secondary.copyWith(color: ds.textSecondary),
+                                    ),
+                                  ),
+                                  if (detailSuffix != null)
+                                    Text(
+                                      ' · $detailSuffix',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: Type.secondary.copyWith(color: ds.textMuted),
+                                    ),
+                                ],
+                              )
+                            : Text(
+                                sub,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                // The one muted line: size and time.
+                                style: Type.secondary.copyWith(color: ds.textSecondary),
+                              ),
                       ),
                   ],
                 ),

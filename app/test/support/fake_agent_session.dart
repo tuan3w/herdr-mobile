@@ -618,7 +618,7 @@ class FakeAgentSessions extends ChangeNotifier implements AgentSessions {
   var openPreconnects = 0;
 
   @override
-  Preconnect preconnect(String sessionKey) {
+  Preconnect preconnect(String sessionKey, {bool untilCancelled = false}) {
     preconnected.add(sessionKey);
     openPreconnects++;
     return _FakePreconnect(() => openPreconnects--);

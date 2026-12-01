@@ -8,8 +8,15 @@ import 'package:provider/provider.dart';
 
 import '../../../data/models/herdr_models.dart';
 import '../../../data/repositories/fleet_repository.dart';
+import '../../../data/repositories/batch_actions.dart' show BatchAction;
 import '../../../data/repositories/machine_connection.dart';
+import '../../../data/repositories/pane_previews.dart';
+import '../../../data/repositories/pane_tails.dart';
+import '../../../data/repositories/chat_preload.dart';
+import '../../../data/repositories/observed_sessions.dart';
+import '../../../data/repositories/terminal_settings.dart';
 import '../../../data/repositories/agent_session.dart';
+import '../../../data/repositories/agent_screens.dart' show PaneAgent;
 import '../../../data/words/elapsed.dart';
 import '../../../data/words/plural.dart';
 import '../../../data/repositories/attention_set.dart';
@@ -23,6 +30,7 @@ import '../../support/tap_guard.dart';
 import '../create/new_agent_session_screen.dart';
 import '../machines/machine_form_screen.dart';
 import 'agent_card.dart';
+import 'agent_navigation.dart' show opensAsChat;
 import 'agent_more_row.dart';
 import 'agent_session_rows.dart';
 import 'agents_grouping.dart';
@@ -79,6 +87,11 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
   late final AppLifecycleListener _lifecycle;
   bool? _reportedVisible;
   AgentSessions? _sessions;
+  PaneTails? _tails;
+  ChatPreload? _preload;
+  // The machines the strip last spoke of: it keeps saying them while it closes
+  // (the list is empty by then), so the strip folds away with its words.
+  List<TroubledMachine> _stripFor = const [];
 
   // Folded sections, by status name, one per line, so the set survives the
   // process being reclaimed. Needs you never folds; a name this version does
@@ -98,6 +111,11 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
   Set<String> _liveRefs = const {};
   bool _retainQueued = false;
   bool _wasSelecting = false;
+
+  // A message that did not reach every agent it was typed for, kept for the
+  // next Message sheet while the agents that missed it stay picked. Gone when
+  // picking ends (Cancel, Back, or a batch that reached everyone).
+  String _unsent = '';
 
   // Answers on cards move when a card above them comes or goes: the gate
   // closes for a moment so a tap aimed at the old place cannot answer for
@@ -135,6 +153,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
     final active = _selection.active;
     if (active == _wasSelecting) return;
     _wasSelecting = active;
+    if (!active) _unsent = '';
     widget.onSelectingChanged?.call(active);
     setState(() {});
   }
@@ -143,6 +162,8 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
   void dispose() {
     _lifecycle.dispose();
     _sessions?.setBoardVisible(false);
+    _tails?.board(inFront: false);
+    _preload?.board(inFront: false);
     _selection
       ..removeListener(_onSelection)
       ..dispose();
@@ -211,12 +232,67 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
     });
   }
 
+  /// Tells the chat preload which chats the board would open, in its order
+  /// (`ChatPreload`: a few, only while the board is in front), so a tap opens
+  /// on messages. A pane that opens as its terminal, or whose agent has no
+  /// log to follow, has none: its tail is warmed instead.
+  void _preloadChats(BoardLayout layout) {
+    final preload = _preload = context.read<ChatPreload?>();
+    if (preload == null) return;
+    final observed = context.read<ObservedSessions?>();
+    preload.board(
+      inFront: true,
+      targets: [
+        for (final item in layout.items)
+          switch (item) {
+            PaneItem(:final row)
+                when !row.stale &&
+                    row.status != AgentStatus.unknown &&
+                    observed != null &&
+                    observed.supports(row.machine, row.paneId) &&
+                    opensAsChat(context, PaneAgent(row.machine.profile.id, row.paneId)) =>
+              PreloadTarget.pane(row.machine, row.paneId, working: row.status == AgentStatus.working),
+            SessionItem(:final session) => PreloadTarget.session(
+              session.machine,
+              session.key,
+              working: boardStatus(session) == AgentStatus.working,
+            ),
+            _ => null,
+          },
+      ].nonNulls.toList(),
+    );
+  }
+
+  /// Tells the pane tails which agents wait on the person while the board is
+  /// in front: the first two cards' tails are kept warm, so a tap opens on
+  /// text (`PaneTails.board`: blocked agents only, nothing once it is
+  /// covered or the app leaves). A pane whose chat is preloaded opens as its
+  /// chat: no tail.
+  void _warmNeedsYou(BoardLayout layout) {
+    final tails = _tails = context.read<PanePreviews?>()?.tails;
+    tails?.board(
+      inFront: true,
+      targets: [
+        for (final item in layout.needsYou)
+          if (item is PaneItem &&
+              !item.row.stale &&
+              !(_preload?.holds(PreloadTarget.pane(item.row.machine, item.row.paneId)) ?? false))
+            (machine: item.row.machine, paneId: item.row.paneId),
+      ],
+      wrap: context.read<TerminalSettings?>()?.wrap ?? false,
+    );
+  }
+
   /// Tells the sessions when the board is on screen (not under a pushed
   /// page): they list their hosts every minute only then.
   void _reportVisible(bool visible) {
     if (_reportedVisible == visible) return;
     if (visible) _seen = {};
     _reportedVisible = visible;
+    if (!visible) {
+      _tails?.board(inFront: false);
+      _preload?.board(inFront: false);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _sessions?.setBoardVisible(_reportedVisible ?? false);
@@ -269,6 +345,8 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
     final sessionList = sessions?.sessions ?? const <AgentSessionView>[];
     final layout = boardLayout(overview.agents, sessionList, attention);
     _askBranches(layout);
+    _preloadChats(layout);
+    _warmNeedsYou(layout);
     final entries = boardEntries(
       layout,
       collapsed: _collapsed,
@@ -281,6 +359,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
     final indexes = entryIndexes(listed);
 
     final troubled = overview.troubled;
+    if (troubled.isNotEmpty) _stripFor = troubled;
     final needYouCount = attention.needsYou.length;
     final working = layout.working;
 
@@ -356,24 +435,25 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
           // Kept as a strip, not folded into the status line: it carries the
           // next step (Retry, Approve, or Machines), which words in a subtitle
           // cannot. It sits right under the header, where the status line is,
-          // and both come back with the top of the list.
-          if (troubled.isNotEmpty)
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: Gap.gutter),
-              sliver: SliverToBoxAdapter(
-                child: _ConnectionStrip(troubled: troubled, onShowMachines: _showMachines),
+          // and both come back with the top of the list. It opens and closes in
+          // its own height ([Collapse]): a machine dropping on a flaky radio
+          // used to move every card down by the strip in one frame, and back
+          // when it recovered, under the thumb.
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: Gap.gutter),
+            sliver: SliverToBoxAdapter(
+              child: Collapse(
+                open: troubled.isNotEmpty,
+                child: _ConnectionStrip(troubled: _stripFor, onShowMachines: _showMachines),
               ),
             ),
+          ),
           if (overview.agents.isEmpty && troubled.isEmpty && sessionList.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
               child: Padding(
                 padding: EdgeInsets.only(bottom: inset),
-                child: const EmptyState(
-                  icon: LucideIcons.moon,
-                  title: 'No agents running',
-                  message: 'Start one in herdr and it shows here.',
-                ),
+                child: const EmptyState(title: 'No agents running', message: 'Start one in herdr and it shows here.'),
               ),
             )
           else ...[
@@ -441,10 +521,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
               left: 0,
               right: 0,
               bottom: 0,
-              child: BatchActionBar(
-                onAction: (action) => unawaited(performBatchAction(context, action, _selection)),
-                onReview: _markReviewed,
-              ),
+              child: BatchActionBar(onAction: (action) => unawaited(_batch(action)), onReview: _markReviewed),
             ),
           ],
         ),
@@ -575,6 +652,14 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
     );
     if (n > 0) Haptics.sent();
     _selection.cancel();
+  }
+
+  /// One action-bar button. A message that failed for some agents comes back
+  /// in the next Message sheet ([performBatchAction]).
+  Future<void> _batch(BatchAction action) async {
+    final message = action == BatchAction.message;
+    final unsent = await performBatchAction(context, action, _selection, text: message ? _unsent : '');
+    if (mounted && message) _unsent = unsent;
   }
 
   void _queueRetain() {

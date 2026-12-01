@@ -24,6 +24,7 @@ import 'data/repositories/sent_phrases.dart';
 import 'data/services/dictation.dart';
 import 'data/repositories/slash_usage.dart';
 import 'data/repositories/observed_sessions.dart';
+import 'data/repositories/chat_preload.dart';
 import 'data/repositories/terminal_settings.dart';
 import 'data/services/herdr_api.dart';
 import 'data/repositories/host_inbox.dart' show InboxJanitor, PrefsInboxCleanupLog;
@@ -195,6 +196,12 @@ class _HerdrMobileAppState extends State<HerdrMobileApp> with WidgetsBindingObse
   /// Live terminal previews for the agent cards and the answer dock.
   late final PanePreviews _previews = widget.previews ?? PanePreviews(changes: _fleet, connection: _fleet.connection);
 
+  /// Gets the board's chats ready while it is in front, so a tap opens on
+  /// messages (null without sessions to hold: tests with their own fleet).
+  late final ChatPreload? _chatPreload = widget.agentSessions == null && widget.observedSessions == null
+      ? null
+      : ChatPreload(sessions: widget.agentSessions, observed: widget.observedSessions, network: widget.network);
+
   /// What needs the person and what is to review, computed once per change
   /// for the board, the triage, the Machines page, the notifier and the cue.
   late final AttentionSet _attentionSet =
@@ -253,6 +260,8 @@ class _HerdrMobileAppState extends State<HerdrMobileApp> with WidgetsBindingObse
     widget.agentSessions?.onLifecycleState(state);
     widget.attention?.onLifecycleState(state);
     widget.update?.onLifecycleState(state);
+    // After the sessions: back in front, its holds find them awake again.
+    _chatPreload?.onLifecycleState(state);
   }
 
   /// Observed sessions stay attached in the background exactly when the
@@ -263,6 +272,7 @@ class _HerdrMobileAppState extends State<HerdrMobileApp> with WidgetsBindingObse
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _chatPreload?.dispose();
     _links.dispose();
     _fleet.removeListener(_syncObserved);
     widget.observedSessions?.dispose();
@@ -293,6 +303,7 @@ class _HerdrMobileAppState extends State<HerdrMobileApp> with WidgetsBindingObse
       if (widget.lastSeen case final seen?) Provider<LastSeen>.value(value: seen),
       Provider<PanePreviews>.value(value: _previews),
       if (widget.observedSessions case final observed?) ListenableProvider<ObservedSessions>.value(value: observed),
+      if (_chatPreload case final preload?) Provider<ChatPreload>.value(value: preload),
       Provider<TransportFactory>.value(value: createSshTransport),
       if (widget.agentSessions case final sessions?) ListenableProvider<AgentSessions>.value(value: sessions),
       ChangeNotifierProvider.value(value: _attentionSet),

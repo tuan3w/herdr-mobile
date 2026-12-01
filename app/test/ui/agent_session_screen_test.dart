@@ -141,7 +141,7 @@ void main() {
       expect(find.text('first'), findsOneWidget);
       expect(find.textContaining('notes.txt', findRichText: true), findsOneWidget);
       expect(find.textContaining('Image', findRichText: true), findsOneWidget);
-      expect(find.textContaining('can’t show', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Can’t show', findRichText: true), findsOneWidget);
       for (final title in ['Read lib/main.dart', 'Run the tests', 'Search for usages', 'Fetch docs']) {
         expect(find.text(title), findsOneWidget);
       }
@@ -774,6 +774,7 @@ void main() {
 
       session.setLink(AgentLink.failed, error: 'No route to host');
       await tester.pump();
+      await tester.pump(Motion.expand); // the one that stays folds in above the transcript
       expect(strip('Couldn’t connect'), findsOneWidget);
       expect(find.textContaining('No route to host', findRichText: true), findsOneWidget);
 

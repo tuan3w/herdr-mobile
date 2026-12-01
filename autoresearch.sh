@@ -21,6 +21,17 @@
 #                          suspension: ms until the board is true, kb
 #   suspended_*, leave_*   notifications off: what is still sent after the
 #                          grace period (should be 0), what leaving costs
+#   preload_*              MODELLED, desktop, unverified on a phone: the board's chat
+#                          preload (ChatPreload) on the 2-machine, 9-agent fleet. Costs
+#                          per chat are constants copied from autoresearch-open.sh
+#   preload_streams_held   chats it holds (N=6, 3 per machine, board order)
+#   preload_kb_on_open     worst case wire KB when the board opens, every hold cold
+#   preload_fg_kb_per_min_off / _on   the board's KB per minute without / with the preload
+#                          (_on adds the steady stream of the held chats that are working)
+#   preload_fg_kb_regression_pct   _on over _off; above 25 the bench fails (cut N, or
+#                          hold only needs-you + working)
+#   preload_background_streams   chats held after the app left (must be 0: bg_* and
+#                          steady_* come from runs with no board and are not touched)
 #
 # Lines starting with `#` say which timers of the app woke the CPU most.
 # BENCH_TRACE=1 prints a line per 5 virtual minutes (link states, event

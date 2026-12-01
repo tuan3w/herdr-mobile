@@ -15,6 +15,213 @@ release.
   says `isn’t there any more (the agent used it earlier)` instead of blaming the
   folder.
 
+## [0.1.75] - 2026-11-29
+
+### A stuck agent is recovered
+
+An agent that goes silent in the middle of a turn is ended by its keeper
+instead of staying stuck, and the phone re-opens the session to resume it —
+the same way it does when an agent ends on its own.
+
+**Fixed**
+
+- A working agent whose ACP channel died (no ACP line and no growth of its
+  session log for 5 minutes, mid-turn) no longer leaves its session stuck as
+  `unknown` with nothing recovering it.
+- A long Markdown file (about 50 KB or more) opened in Files with `Rendered`
+  selected no longer stays on a spinner forever; it shows its text.
+
+## [0.1.73] - 2026-11-29
+
+### The board keeps its chats ready
+
+Open the board and its chats are ready: tap an agent and its messages are
+already there, at the latest one, with the box ready to type in. No
+`Connecting…` and no messages loading in.
+
+- While the board is in front, the first 6 agents in its order (needs you
+  first, then working) keep their chat open, at most 3 per machine and 2 on
+  mobile data; everything is let go 6 s after you leave the board or at once
+  when the app goes to the background.
+- A chat the board warmed up keeps its conversation on the phone, so the next
+  time you open it — even after a restart — it lands on its messages, not on
+  an empty screen.
+- Agents that are waiting for you to review are not attached, because that
+  would clear their `to review` on your other devices; they still open with
+  their saved copy.
+- When a chat does have to connect, `Connecting…`, `Updating…` and
+  `Reconnecting…` now lie over the top of the messages instead of pushing them
+  down, so the thread no longer slides when the line appears or goes.
+- The cost: on the model of watching agents with the app open, data while the
+  board is in front goes up about 20% (404 to 484 KB a minute) with three
+  working chats held; nothing changes in the background. A desktop model, not
+  measured on a phone.
+
+## [0.1.72] - 2026-11-28
+
+[![Watch what's new · 5 changes · 0:21 · 10.1 MB](https://github.com/tuan3w/herdr-mobile/releases/download/v0.1.72/0.1.72-whats-new.jpg)](https://github.com/tuan3w/herdr-mobile/releases/download/v0.1.72/0.1.72-whats-new.mp4)
+
+### Opening an agent is instant
+
+Tap an agent on the board and its screen is already there: a terminal shows
+what it showed when you last looked, marked `stale · 12s`, and the live screen
+replaces it a moment later. Before, it opened empty and the text appeared a
+round trip later.
+
+> [!TIP]
+> Try it: on the board, tap an agent that needs you.
+
+- The read starts as your finger touches the card, not when you lift it, and a
+  scroll that begins on a card cancels it. The two agents that need you first
+  are kept warm while the board is in front; nothing is read in the
+  background.
+- The screen simply appears, with no fade or slide; Back slides out as before.
+  Swiping to the next agent slides the new screen in without fading, so the
+  old text no longer shows through it.
+- The chat of an agent in a terminal starts reading its log when you touch it
+  and shows `Connecting…` until it arrives, then fills in at once. Before, it
+  said `Nothing said yet` while it was still loading.
+- A notification that opens a session no longer says `That agent is no longer
+  on …` while the machine is still listing its agents.
+- On a modelled 80 ms link a terminal's live screen lands about 30 ms after
+  the tap instead of 80 ms, and the first frame has text. Not measured on a
+  phone: how it feels, and real link latency.
+
+![An agent's terminal in the light theme opens on its last saved screen, dimmed and marked stale · 13s, until the live screen arrives.](https://github.com/tuan3w/herdr-mobile/releases/download/v0.1.72/0.1.72-instant-open.png)
+
+### A terminal you can read
+
+A dark terminal keeps its real colours, and text that would be hard to read is
+lightened as it is drawn: a black status line, dim text, the greys from 232 to
+255 and black on black were nearly invisible.
+
+- A light terminal is slightly darker where its dim text was faint.
+- Pressed key caps and the faint secondary text in Files are easier to read.
+- Not checked on a phone: a real terminal with a lot of colour.
+
+![A dark terminal after the fix: every ANSI colour, the black status line, dim text and the grey ramp from 232 to 255 are all readable.](https://github.com/tuan3w/herdr-mobile/releases/download/v0.1.72/0.1.72-readable-terminal.png)
+
+### Answers stay in reach, and every session has its place
+
+On a small phone or with large text, a permission request keeps `Allow once`,
+`Always allow` and `Reject` on screen: only the command and the diff scroll,
+and they open scrolled to the command being approved. Before, the buttons
+could sit below the fold with nothing saying so.
+
+- The board no longer jumps when a machine drops or comes back: the line that
+  names it opens and closes in its own height instead of pushing every card
+  down at once.
+- In Files search, a long name is cut around what matched and the match is
+  marked, so the word you typed stays visible in a long name.
+- A machine whose host key changed offers `Remove` instead of a `Retry` that
+  could never work, and the key on the add-machine screen can be selected and
+  copied.
+- Replying to an agent from the board while the machine is offline says
+  `Offline · reconnecting` and `Not connected` and keeps what you typed, as
+  the chat does. A message to several agents that fails for some gives your
+  text back.
+- Every sheet opens at the same minimum height, so rows arriving no longer
+  move its top edge.
+- In herdr on your computer, each session you start from the phone is its own
+  workspace, named `<agent> · <folder>`. Before, they shared one workspace
+  called `Phone sessions` whose tabs could not be told apart. A session in a
+  linked worktree still opens as a tab in that worktree's workspace, ending a
+  session closes the workspace it made (never one of yours), and sessions
+  already in `Phone sessions` stay there. Not checked on a live herdr yet.
+- Hardware keyboards can press any button or row with Enter or Space; a focus
+  ring shows only for keyboard focus.
+
+![A permission request to edit a file: the command and diff scroll while Allow once, Always allow and Reject stay in view above the message box.](https://github.com/tuan3w/herdr-mobile/releases/download/v0.1.72/0.1.72-answers-in-reach.png)
+
+**Fixed**
+
+- An `Undo` toast keeps its remaining time while the app is in the background.
+- The status mark and counts finish their animation when they change twice in
+  a row instead of starting over.
+- The subagent list no longer checks the machine every 4 s while the app is in
+  the background.
+- Copying code fades to the check mark; `Read earlier messages`,
+  `No subagents yet.` and `Nothing made yet` replace vaguer words, and empty
+  states lose a decorative icon.
+
+## [0.1.71] - 2026-11-28
+
+### Find files and see photos faster
+
+Search in Files finds a file by part of its name, and pictures arrive as small
+previews, so a folder of big photos fills in on mobile data instead of showing
+plain tiles.
+
+> [!TIP]
+> Try it: in Files, tap the magnifier at the top right of a folder, then
+> `Last hour`.
+
+- Search looks in that folder and the ones below it. `Last hour` and `Today`
+  show what changed lately, with the field empty if you like. Matches appear as
+  they are found and stay where they are; the foot says how many items were
+  searched, and `Narrow the search` when it stopped at a limit. Folders such as
+  `.git` and `node_modules` are skipped.
+- On a machine with the helper search scanned 51,000 items in 10-13 ms on the
+  machine itself (a desktop, not the link or a phone). Without it the app looks
+  folder by folder and stops after about 3,000 items or 4 s, and says so.
+- A machine with the helper shrinks each picture to a 256 px preview before
+  sending it: a 4000x3000 3.3 MB photo is 9 KB in a desktop test. A photo
+  scrolled away stops being prepared. JPEG, PNG, WebP and GIF; other formats
+  (HEIC, RAW, SVG) keep a plain tile, and without the helper nothing changes.
+- The `Photos` grid switch moved from the top bar to a `Photos` chip under the
+  title to make room for search.
+- Files open and update faster on a machine with the helper: one round trip per
+  file or folder instead of two, and the viewer hears about a changed file from
+  the machine instead of asking every 15 s.
+- Not measured on a phone: how fast previews and search feel over mobile data.
+
+### Ports, and a Made that checks
+
+`Ports` lists what is listening on a machine, and `Made` says a server is
+running only when the machine itself confirms it.
+
+> [!TIP]
+> Try it: in a pane, open `Pane options`, then `Ports`.
+
+- `Ports` is live while it is open, and a tap opens a web server as a page.
+  Services that are not web pages, such as SSH or a database, are dimmed and say
+  which. Without the helper it says so instead of staying empty.
+- `Made` shows `Running` or `Stopped` for a server only when the machine
+  confirms it, once when the sheet opens and live while it stays open;
+  otherwise it says `Status unknown`. A file the agent made that has since been
+  deleted is dimmed with `File is gone`, not dropped.
+
+### Machines no longer need python
+
+The first time the app connects to a machine it puts one small program there
+(about 1.9 MB, from this version's release; the machine downloads it and checks
+it), and everything goes over one SSH channel instead of one per feature. Linux
+and macOS, x86-64 and arm64.
+
+- A machine that cannot get it (offline, no GitHub, another kind of CPU) still
+  shows your agents through herdr itself, and says
+  `Needs the agent helper on this machine.` where something needs it: agent
+  sessions, attaching a file, `Ports`. Files then read over SFTP, read-only.
+- Uploads and file copies pick up where they stopped. A file you attach to a
+  chat that was cut off by a dropped connection continues from what the machine
+  already has, and the machine checks it arrived whole. A copy of a large file
+  to the phone continues the same way when the file has not changed (not over
+  SFTP). Not tried on a phone.
+- `Needs you` appears the moment herdr says an agent is blocked, then is
+  confirmed by reading the board again: before, it waited for that round trip
+  (about 0.23 s on a modelled 80 ms link, 0 s now; not measured on a phone or
+  with a live herdr). If the board disagrees, the agent goes back and a
+  notification for it is withdrawn.
+- Opening a machine, and waking it after you were away, takes fewer round
+  trips: the first request leaves with the connection. On a modelled 80 ms link
+  the first herdr request goes from 560 to 400 ms; not measured on a phone.
+- Less data while you watch an agent work. The machine drops a repeated update
+  of a pane and sends at most one every 250 ms, and groups what is left into
+  fewer packets. In the model of watching agents with the app open this went
+  from 3.8 MB to 0.56 MB a minute, and a reconnect from 1.4 MB to 0.2 MB; those
+  are desktop models, not measured on a phone, and the battery cost of watching
+  in the background (set by timers, not bytes) did not change.
+
 ## [0.1.70] - 2026-11-24
 
 ### Every link opens in herdr

@@ -698,10 +698,15 @@ class AcpAgentSession extends ChangeNotifier implements AgentSessionView {
     _wantChanged();
   }
 
-  /// The finger left without opening (or the screen has taken its own hold).
+  /// The finger left without opening (or the screen has taken its own hold,
+  /// or the board's preload let go). The last one to leave keeps what the
+  /// attach has seen: a warmed session the person never opens would replay
+  /// fully and lose the copy otherwise, and its first open would land on an
+  /// empty screen and flush.
   void cool() {
     if (_disposed || _warms == 0) return;
     _warms--;
+    if (_warms == 0 && _holds == 0) _saveCache();
     _onDemand?.call();
     _wantChanged();
   }

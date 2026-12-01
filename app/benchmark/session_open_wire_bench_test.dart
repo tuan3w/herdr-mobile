@@ -3,14 +3,15 @@
 //
 //   BENCH_OUT=/tmp/open.txt flutter test benchmark/session_open_wire_bench_test.dart
 //
-// The REAL keeper script (python3, temp HOME, `bench_acp_agent.py` as the agent)
-// is seeded with a session built from the recorded traces
-// (`support/session_workload.dart`, fixed seed), and the REAL
-// `AcpAgentSession.acquire()` opens it through the attach command the app
-// runs (`keeperAttachCommand`, minus SSH). Every byte the keeper writes to
-// stdout is counted before anything reads it, so `wire_kb` is what the SSH
-// channel would carry towards the phone (SSH framing and the requests towards
-// the host, a few hundred bytes, are not counted).
+// The REAL keeper (the `herdr-host` binary, temp HOME, the testkit's
+// `bench-acp-agent` as the agent) is seeded with a session built from the
+// recorded traces (`support/session_workload.dart`, fixed seed), and the REAL
+// `AcpAgentSession.acquire()` opens it the way the app does: `SshAgentHost`
+// over one `HostLink` on a `herdr-host serve` process (`LocalKeeperHost`), a
+// `keeper.attach` stream on it. Every byte the host writes on that stream is
+// counted before anything reads it (frame headers included), so `wire_kb` is
+// what the SSH channel would carry towards the phone (SSH framing and the
+// requests towards the host, a few hundred bytes, are not counted).
 //
 //  * cold: the session is opened with nothing on the phone;
 //  * copy: opened again by a new session object that holds the saved copy of
@@ -19,11 +20,22 @@
 //    matters is what the attach still costs and when the session can be
 //    answered (`live`).
 //
+// Variants: `zip` opens the stream the way the app does (zctx: the host
+// deflates it as one continuous zlib stream, sync-flushed per frame); `plain`
+// opens it without zctx. The names are the old ones, from when the phone asked
+// for a `zipped` attach. `plain` is NOT uncompressed: a stream without zctx
+// still has every frame of 512 bytes or more deflated on its own by the host
+// (`send` in rust/crates/host/src/session.rs), so the comparison is what the
+// stream's shared zlib context saves over per-frame deflate. The uncompressed
+// replay is `load_bytes` of `session_open_bench.dart` (about 1.4 MB here).
+//
 // `rtts` is the depth of the chain of requests the open waits on (a request
-// sent after the answer to another has arrived is one level deeper), plus
-// the 2 round trips an SSH exec channel takes to open (channel open, then the
-// exec request), counted by the constant `execRtts`. The modelled open time on a
-// link is
+// sent after the answer to another has arrived is one level deeper). The app
+// keeps one link to the host, so a stream costs no channel to open: its OPEN
+// frame and the first request travel together and the first answer is the
+// first level (the old model added 2 round trips for the SSH exec channel an
+// attach used to be; a first use on a new connection pays about 3, once, and
+// is not in these numbers). The modelled open time on a link is
 //
 //     rtts * RTT + wire_bytes * 8 / rate + phone_cpu_ms
 //
@@ -31,6 +43,23 @@
 // and `phone_cpu_ms`, which is CPU time of the main thread on THIS machine
 // (JIT, asserts on: a phone is slower, and what it costs there is unverified).
 // Use the modelled time to compare changes, not to quote.
+//
+// `preload_keeper_*` (modelled, desktop, unverified on a phone): what the Agents
+// board's chat preload (`ChatPreload`) costs per ACP agent session it holds, on
+// the real keeper:
+//  * `preload_keeper_cold_kb`: the `zip` cold open above: the attach's replay
+//    with no saved copy (the worst case of a hold, once);
+//  * `preload_keeper_copy_kb`: the `zip` copy open: the replay with the saved
+//    copy, which is what a hold costs once the chat has been opened before;
+//  * `preload_keeper_append_bytes_per_update`: wire bytes per `session/update`
+//    the agent streams while the hold is attached. Measured at the end of the
+//    run on the `zip` stream: a prompt makes `bench-acp-agent` play the whole
+//    seed (every update of the workload, `_items` items) while a session is
+//    attached, and the stream's bytes before and after are divided by the number
+//    of updates. The agent plays them as fast as the pipe takes them, so the
+//    keeper batches and the stream's one zlib context is as warm as it gets: a
+//    LOWER bound of what a slow, token-by-token agent costs per update.
+//    An idle agent sends nothing.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -40,13 +69,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/acp/agent_host.dart';
 import 'package:herdr_mobile/data/acp/json_rpc.dart';
 import 'package:herdr_mobile/data/acp/past_session.dart';
-import 'package:herdr_mobile/data/acp/zipped_lines.dart';
 import 'package:herdr_mobile/data/models/machine_profile.dart';
 import 'package:herdr_mobile/data/repositories/acp_agent_session.dart';
 import 'package:herdr_mobile/data/repositories/agent_session.dart';
 import 'package:herdr_mobile/data/repositories/machine_connection.dart';
 import 'package:herdr_mobile/data/services/herdr_api.dart';
-import 'package:herdr_mobile/data/services/keeper_command.dart';
 
 import '../test/support/fake_transport.dart';
 import '../test/support/memory_transcript_cache.dart';
@@ -58,10 +85,6 @@ final _env = Platform.environment;
 final _items = int.parse(_env['OPEN_ITEMS'] ?? '600');
 final _runs = int.parse(_env['OPEN_RUNS'] ?? '5');
 final _agent = _env['OPEN_AGENT'] ?? 'mixed';
-
-/// Round trips of an SSH exec channel before the command runs: the channel
-/// open, then the exec request.
-const execRtts = 2;
 
 /// (name, round trip ms, megabits a second towards the phone)
 const _links = [('fast', 40.0, 30.0), ('mid', 120.0, 10.0), ('slow', 300.0, 2.0)];
@@ -84,27 +107,22 @@ class _Open {
   final double cpuMs;
   final double liveMs;
 
-  int get rtts => execRtts + depth;
+  int get rtts => depth;
 
   double modelledMs(double rttMs, double mbit) => rtts * rttMs + wireBytes * 8 / (mbit * 1000) + cpuMs;
 }
 
-/// The attach channel as the app reads it, counting what comes off the pipe
-/// and how deep the chain of requests is.
+/// The attach as the app reads it, noting how deep the chain of requests is.
+/// The bytes are the meter's, per stream ([LocalKeeperHost.meter]).
 class _Metered implements AcpTransport {
-  _Metered(this._process, this.zipped) {
-    final raw = _process.stdout.map((chunk) {
-      wireBytes += chunk.length;
-      return chunk;
-    });
-    final split = splitLines(raw);
-    lines = (zipped ? zippedLines(split) : split).map(_seen);
-    _process.stderr.drain<void>();
+  _Metered(this._inner, this.streamId) {
+    lines = _inner.lines.map(_seen);
   }
 
-  final Process _process;
-  final bool zipped;
-  var wireBytes = 0;
+  final AcpTransport _inner;
+
+  /// The attach's stream on the link.
+  final int streamId;
 
   // The depth of the request chain: a request sent after the answer to
   // another arrived is one level deeper than that one.
@@ -142,41 +160,23 @@ class _Metered implements AcpTransport {
     } on FormatException {
       // not JSON
     }
-    _process.stdin.add(utf8.encode('$line\n'));
+    _inner.send(line);
   }
 
   @override
-  Future<void> close() async {
-    try {
-      await _process.stdin.close();
-    } on Object {
-      // gone already
-    }
-    try {
-      await _process.exitCode.timeout(const Duration(seconds: 5));
-    } on TimeoutException {
-      _process.kill();
-    }
-  }
+  Future<void> close() => _inner.close();
 }
 
 class _MeteredHost implements AgentHost {
-  _MeteredHost(this.inner, {required this.zipped});
+  _MeteredHost(this.inner);
 
   final LocalKeeperHost inner;
-  final bool zipped;
   _Metered? last;
 
   @override
   Future<AcpTransport> attach(String keeperId) async {
-    final p = await Process.start(
-      '/bin/sh',
-      ['-c', keeperAttachCommand(keeperId, zipped: zipped)],
-      environment: inner.env,
-      includeParentEnvironment: false,
-      workingDirectory: inner.home.path,
-    );
-    return last = _Metered(p, zipped);
+    final attached = await inner.attach(keeperId);
+    return last = _Metered(attached, inner.opens.last.id);
   }
 
   @override
@@ -234,10 +234,9 @@ Future<_Open> _open(
   MachineConnection machine,
   LocalKeeperHost host,
   KeeperInfo info, {
-  required bool zipped,
   MemoryTranscriptCache? cache,
 }) async {
-  final metered = _MeteredHost(host, zipped: zipped);
+  final metered = _MeteredHost(host);
   final session = AcpAgentSession(machine: machine, host: metered, info: info, cache: cache);
   final live = Completer<void>();
   void listener() {
@@ -257,7 +256,7 @@ Future<_Open> _open(
   final cpuMs = (threadCpuMicros() - c0) / 1000;
   final liveMs = wall.elapsedMicroseconds / 1000;
   final m = metered.last!;
-  final open = _Open(wireBytes: m.wireBytes, depth: m.depth, cpuMs: cpuMs, liveMs: liveMs);
+  final open = _Open(wireBytes: host.meter.stream(m.streamId).bytes, depth: m.depth, cpuMs: cpuMs, liveMs: liveMs);
   session.removeListener(listener);
   session.release();
   // Written when the last screen lets go; the copy of a later open.
@@ -302,26 +301,70 @@ void main() {
 
     // The first attach after seeding also carries "a turn ended while nobody
     // looked" and warms the page cache: not counted.
-    await _open(machine, h, info, zipped: true);
+    await _open(machine, h, info);
 
-    for (final zipped in [false, true]) {
+    for (final zctx in [false, true]) {
+      h.zctx = zctx;
       final cold = <_Open>[];
       for (var i = 0; i < _runs; i++) {
-        cold.add(await _open(machine, h, info, zipped: zipped));
+        cold.add(await _open(machine, h, info));
       }
-      final p = zipped ? 'zip' : 'plain';
+      final p = zctx ? 'zip' : 'plain';
       _report(p, 'cold', cold);
+      if (zctx) _metric('preload_keeper_cold_kb', cold.first.wireBytes / 1024);
 
       // The same chat again, a copy on the phone.
       final cache = MemoryTranscriptCache();
-      await _open(machine, h, info, zipped: zipped, cache: cache); // writes the copy
+      await _open(machine, h, info, cache: cache); // writes the copy
       expect(cache.stored, isNotEmpty, reason: 'the first open left a saved copy');
       final again = <_Open>[];
       for (var i = 0; i < _runs; i++) {
-        again.add(await _open(machine, h, info, zipped: zipped, cache: cache));
+        again.add(await _open(machine, h, info, cache: cache));
       }
       _report(p, 'copy', again);
+      if (zctx) _metric('preload_keeper_copy_kb', again.first.wireBytes / 1024);
     }
+
+    // The hold's steady cost: the agent streams while a session is attached.
+    // Last, because the keeper's log grows by what it plays (the opens above
+    // would replay it).
+    h.zctx = true;
+    final updates = File('${h.home.path}/seed_$_items.jsonl').readAsLinesSync().where((l) => l.isNotEmpty).length;
+    final held = AcpAgentSession(machine: machine, host: _MeteredHost(h), info: info);
+    final live = Completer<void>();
+    void onChange() {
+      if (!live.isCompleted && held.link == AgentLink.live && !held.state.replaying && held.state.items.isNotEmpty) {
+        live.complete();
+      }
+    }
+
+    held.addListener(onChange);
+    held.acquire();
+    await live.future.timeout(const Duration(minutes: 2));
+    final streamId = h.opens.last.id;
+    Future<int> settled() async {
+      var last = -1;
+      var same = 0;
+      final until = DateTime.now().add(const Duration(minutes: 2));
+      while (same < 8 && DateTime.now().isBefore(until)) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        final now = h.meter.stream(streamId).bytes;
+        same = now == last ? same + 1 : 0;
+        last = now;
+      }
+      return last;
+    }
+
+    final before = await settled();
+    expect(await held.send('stream'), isTrue, reason: 'the prompt was sent');
+    final after = await settled();
+    expect(after, greaterThan(before), reason: 'the agent streamed its updates');
+    _metric('preload_keeper_append_updates', updates);
+    _metric('preload_keeper_append_bytes_per_update', (after - before) / updates);
+    held.removeListener(onChange);
+    held.release();
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    held.dispose();
     machine.dispose();
   });
 }

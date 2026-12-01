@@ -16,6 +16,13 @@ import 'text_document.dart';
 /// about 70 ms on a desktop).
 const _parseOffThreadFrom = 50000;
 
+/// Parses off the UI isolate. A top-level function on purpose: a closure made
+/// inside the State shares its context with the `.then` callback that calls
+/// `setState`, so sending it to an isolate tried to copy the State (and its
+/// widget tree) and failed — the future errored, nothing handled it, and any
+/// file of [_parseOffThreadFrom] or more stayed on the spinner forever.
+Future<MdDocument> _parseOffThread(String text) => Isolate.run(() => parseMd(text, softBreaksAsNewlines: false));
+
 /// Rendered Markdown in the app's type: the shared Markdown renderer
 /// (`ui/render/markdown/`) over a lazy list of blocks, with CommonMark's line
 /// breaks (a single newline is a space: a README is wrapped by its author).
@@ -74,7 +81,7 @@ class _MarkdownViewState extends State<MarkdownView> {
     }
     _parsing = true;
     unawaited(
-      Isolate.run(() => parseMd(text, softBreaksAsNewlines: false)).then((result) {
+      _parseOffThread(text).then((result) {
         if (!mounted || generation != _generation) return;
         setState(() {
           _parsed = result;

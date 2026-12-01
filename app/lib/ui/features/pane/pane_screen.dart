@@ -8,11 +8,13 @@ import 'package:provider/provider.dart';
 
 import '../../../data/acp/prompt_content.dart' show composePrompt;
 import '../../../data/models/herdr_models.dart';
+import '../../../data/repositories/agent_session.dart' show Preconnect;
 import '../../../data/repositories/agent_screens.dart';
 import '../../../data/repositories/fleet_repository.dart';
 import '../../../data/repositories/machine_connection.dart';
 import '../../../data/repositories/observed_sessions.dart';
 import '../../../data/repositories/attach_target.dart' show AttachMode;
+import '../../../data/repositories/pane_previews.dart';
 import '../../../data/repositories/sent_phrases.dart';
 import '../../../data/repositories/pane_attach_target.dart';
 import '../../../data/repositories/command_source.dart';
@@ -42,6 +44,7 @@ import '../create/management_sheets.dart' show confirmClosePane;
 import '../dictation/dictation_language_sheet.dart';
 import '../dictation/dictation_session.dart';
 import '../files/files_navigation.dart';
+import '../ports/ports_sheet.dart' show showPortsSheet;
 import 'answer_dock.dart';
 import 'connect_chat.dart';
 import 'key_modifiers.dart';
@@ -74,7 +77,12 @@ class PaneScreen extends StatefulWidget {
     this.prepare = prepareImage,
     this.attachKit,
     this.readFile,
+    this.preconnect,
   });
+
+  /// The hold a finger's press took on the card (`PreconnectTap`), let go once
+  /// the screen is built: the read it started is joined, not held.
+  final Preconnect? preconnect;
 
   final PaneAgent agent;
 
@@ -120,6 +128,7 @@ class _PaneScreenState extends State<PaneScreen> {
     super.initState();
     _fleet.addListener(_onFleet);
     _sync();
+    widget.preconnect?.cancel();
     _screens?.shown(this, widget.agent, AgentView.terminal);
   }
 
@@ -148,7 +157,14 @@ class _PaneScreenState extends State<PaneScreen> {
       // Its page is still mounted until the next frame.
       if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
       _machine = machine;
-      final vm = _vm = machine == null ? null : PaneViewModel.forMachine(machine, _paneId, wrap: _settings.wrap);
+      final vm = _vm = machine == null
+          ? null
+          : PaneViewModel.forMachine(
+              machine,
+              _paneId,
+              wrap: _settings.wrap,
+              tails: context.read<PanePreviews?>()?.tails,
+            );
       _page = machine == null || vm == null
           ? null
           : KeyedSubtree(
@@ -184,6 +200,8 @@ class _PaneScreenState extends State<PaneScreen> {
   void _openFiles(MachineConnection machine) {
     unawaited(openFileBrowser(context, machine, startDir: machine.paneById(_paneId)?.cwd));
   }
+
+  void _openPorts(MachineConnection machine) => unawaited(showPortsSheet(context, machine));
 
   /// Opens the new-agent-session form on the pane's machine, folder and agent,
   /// the first message empty. Not while the machine is offline or the pane is
@@ -245,6 +263,8 @@ class _PaneScreenState extends State<PaneScreen> {
               onTap: () => unawaited(showConnectChat(context, machine, _paneId, connectTarget)),
             ),
           _duplicateAction(),
+          // Not in the bar: it holds two actions at most (Files and ⋯).
+          if (machine != null) SheetAction(label: 'Ports', icon: LucideIcons.plug, onTap: () => _openPorts(machine)),
           SheetAction(
             label: 'Copy title',
             icon: LucideIcons.copy,
@@ -824,11 +844,13 @@ class _TerminalPanel extends StatelessWidget {
                     ),
                   );
               final restoreError = machine.restoreError;
-              final read = context.select<PaneViewModel, ({bool failed, bool streaming})>(
-                (v) => (failed: v.isStale, streaming: v.streaming),
+              final read = context.select<PaneViewModel, ({bool failed, bool saved, bool streaming})>(
+                (v) => (failed: v.isStale, saved: v.isSaved, streaming: v.streaming),
               );
               final closed = machine.closed;
-              final stale = !closed && (read.failed || machine.linkDown);
+              // A copy painted from memory is not live either: the same veil
+              // and `stale · 12s` as a failed read, until a read lands.
+              final stale = !closed && (read.failed || read.saved || machine.linkDown);
               final settings = context.read<TerminalSettings>();
               final vm = context.read<PaneViewModel>();
               final content = context.select<PaneViewModel, ({List<String> history, String text, TerminalTop top})>(

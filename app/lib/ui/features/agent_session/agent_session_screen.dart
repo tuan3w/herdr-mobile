@@ -593,25 +593,43 @@ class _AgentSessionScreenState extends State<AgentSessionScreen> with WidgetsBin
       body: Column(
         children: [
           SessionBar(session: widget.session, agent: widget.agent),
-          _LinkStrip(session: widget.session, agent: widget.agent),
+          // What stays (the session ended, failed, an error, a login) takes its
+          // own room above the transcript; what passes (connecting, updating,
+          // reconnecting) is drawn over the transcript's top edge instead, so
+          // its coming and going never moves a row (`_LinkStrip.overlay`).
+          _LinkStrip(session: widget.session, agent: widget.agent, overlay: false),
           Expanded(
-            // Shares are worked out when the area is laid out, not when it is
-            // built: the keyboard changes the area's height every frame of its
-            // animation, and nothing inside may rebuild for that.
-            child: CustomMultiChildLayout(
-              delegate: _SessionLayout(),
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                LayoutId(id: _SessionLayout.plan, child: _plan),
-                LayoutId(
-                  id: _SessionLayout.transcript,
-                  // A code block or a table that scrolls sideways keeps its
-                  // swipe: it is not a step to the next agent.
-                  child: switch (widget.agent) {
-                    final agent? => AgentSwipe(agent: agent, child: _transcript),
-                    null => _transcript,
-                  },
+                // Shares are worked out when the area is laid out, not when it is
+                // built: the keyboard changes the area's height every frame of its
+                // animation, and nothing inside may rebuild for that.
+                CustomMultiChildLayout(
+                  delegate: _SessionLayout(),
+                  children: [
+                    LayoutId(id: _SessionLayout.plan, child: _plan),
+                    LayoutId(
+                      id: _SessionLayout.transcript,
+                      // A code block or a table that scrolls sideways keeps its
+                      // swipe: it is not a step to the next agent.
+                      child: switch (widget.agent) {
+                        final agent? => AgentSwipe(
+                          agent: agent,
+                          child: _QuietUntilRows(session: widget.session, child: _transcript),
+                        ),
+                        null => _QuietUntilRows(session: widget.session, child: _transcript),
+                      },
+                    ),
+                    LayoutId(id: _SessionLayout.bottom, child: _bottom),
+                  ],
                 ),
-                LayoutId(id: _SessionLayout.bottom, child: _bottom),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: _LinkStrip(session: widget.session, agent: widget.agent, overlay: true),
+                ),
               ],
             ),
           ),
@@ -724,6 +742,25 @@ class _Bottom extends StatelessWidget {
   }
 }
 
+/// The transcript's place while the link is first coming up and nothing has
+/// been read: empty and quiet (the strip above says `Connecting…`), not
+/// `Nothing said yet`, which would be untrue. The first rows come in as one
+/// swap, in the same place and at the same size, so nothing moves under the
+/// person's eyes.
+class _QuietUntilRows extends StatelessWidget {
+  const _QuietUntilRows({required this.session, required this.child});
+
+  final AgentSessionView session;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SessionSelect<bool>(
+    session: session,
+    select: (s) => s.link == AgentLink.connecting && s.state.items.isEmpty,
+    builder: (context, quiet) => quiet ? const SizedBox.expand() : child,
+  );
+}
+
 /// The board says this session needs the person, but its request cannot be
 /// shown: the link is not live or the transcript is a saved copy (requests
 /// come only with a live attach). The dock says so instead of being empty,
@@ -785,13 +822,23 @@ class _FoldsState extends State<_Folds> {
 /// What the link is doing, when it is not live: connecting, reconnecting, the
 /// session ended (with the reason), or failed. Takes no room when live. Over
 /// a saved copy it says so first, in every one of those states.
+///
+/// What passes (`Connecting…`, `Updating…`, `Reconnecting…`) is the [overlay]
+/// one: it folds open over the transcript's top edge instead of above it, so it
+/// never pushes a row. What stays (ended, failed, an error, a login) is the
+/// other: it takes its room above the transcript, and is there from the first
+/// frame it is true.
 class _LinkStrip extends StatelessWidget {
-  const _LinkStrip({required this.session, required this.agent});
+  const _LinkStrip({required this.session, required this.agent, required this.overlay});
 
   final AgentSessionView session;
 
   /// The agent this chat shows (see [AgentSessionScreen.agent]).
   final AgentRef? agent;
+
+  /// Shows the strips that pass (over the transcript) rather than the ones that
+  /// stay (above it).
+  final bool overlay;
 
   /// The terminal of the agent in a pane: this agent's other view, in place
   /// of the chat (the toggle's way); from a subagent's transcript, pushed
@@ -821,7 +868,17 @@ class _LinkStrip extends StatelessWidget {
           s.resumeTarget != null,
           s.errorFromAgent,
         ),
-        builder: (context, v) => _Folds(child: _content(context, v)),
+        builder: (context, v) {
+          final transient = v.$1 == AgentLink.connecting || v.$1 == AgentLink.reconnecting;
+          final content = _content(context, v);
+          // The overlay one is opaque: it covers rows, and folds open over them
+          // (the same `Collapse`), never moving them.
+          return overlay
+              ? _Folds(
+                  child: transient && content != null ? ColoredBox(color: context.ds.bg, child: content) : null,
+                )
+              : _Folds(child: transient ? null : content);
+        },
       );
 
   /// The strip for [v], or null when the link needs no word (live, no error).
