@@ -4,20 +4,34 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
-## [Unreleased]
+## [0.1.76] - 2026-12-01
 
-- Tapping a file name an agent wrote finds it more often, and sooner. A name is
-  looked for where the agent worked (the folder its commands ran in, the files
-  it touched, the folder of those) first, then by your machine searching your
-  project in one request instead of the phone opening folder after folder. That
-  finds files deep in a project, files above the folder the session started
-  in, and files only another checkout has. A message that writes
-  `ui/core/motion.dart` now opens that file, not another `motion.dart`; a name
-  that is only inside your project opens at once, even when other checkouts hold
-  copies. Measured on a desktop against a real helper, not on a phone.
+### Tapped file names open the right file, sooner
+
+When an agent names a file, tapping it now looks where the agent worked, then
+has your machine search the project in one request, instead of the phone
+opening folder after folder.
+
+- A name is tried where the agent worked first: the folder its commands ran
+  in, the files it touched and the folders of those.
+- Files deep in a project, files above the folder the session started in and
+  files only another checkout has now open. A name that exists once inside
+  your project opens at once, even when other checkouts hold copies.
+- When several files match, the list says `Most likely first`: what the agent
+  touched, then what is in the session's folder, then the rest. It shows at
+  most 12 and says `12+ places` when there are more. Copies in different
+  checkouts are listed below their common folder, so they can be told apart.
+- On a machine without the agent helper the search lists four folders at a
+  time, as the code before it did, and says when a search could not run.
+- Measured on a desktop against a real helper, not on a phone.
+
+**Fixed**
+
+- A path written with folders in it could open another file that has the same
+  name. It now opens the one that is in those folders.
 - A file the agent used and that is gone (a `/tmp` log, a deleted draft) now
-  says `isn’t there any more (the agent used it earlier)` instead of blaming the
-  folder.
+  says `isn’t there any more (the agent used it earlier)` instead of blaming
+  the folder.
 
 ## [0.1.75] - 2026-11-29
 
