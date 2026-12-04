@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -18,7 +20,10 @@ final _sessionName = RegExp(r'^[A-Za-z0-9._-]+$');
 /// rex's socket must be an absolute path (empty is allowed: rex's default).
 String? _rexSocketError(String? v) {
   final t = v?.trim() ?? '';
-  return t.isNotEmpty && !t.startsWith('/') ? 'Use an absolute path' : null;
+  if (t.isEmpty) return null;
+  if (!t.startsWith('/')) return 'Use an absolute path';
+  // A unix socket address holds 107 bytes: the host refuses a longer one.
+  return utf8.encode(t).length > 107 ? 'At most 107 characters' : null;
 }
 
 String? _sessionError(String? v) {
@@ -83,7 +88,14 @@ class _FormState extends State<_Form> with RestorationMixin {
   late final _portR = RestorableTextEditingController(text: '${widget.existing?.port ?? 22}');
   late final _userR = RestorableTextEditingController(text: widget.existing?.username);
   late final _sessionR = RestorableTextEditingController(text: widget.existing?.session ?? 'default');
-  late final _socketR = RestorableTextEditingController(text: widget.existing?.socketPath);
+  // One socket field per backend: herdr's API socket and rex's socket are not
+  // the same thing, and typing one must not leak into the other.
+  late final _socketR = RestorableTextEditingController(
+    text: widget.existing?.backend == Multiplexer.rex ? null : widget.existing?.socketPath,
+  );
+  late final _rexSocketR = RestorableTextEditingController(
+    text: widget.existing?.backend == Multiplexer.rex ? widget.existing?.socketPath : null,
+  );
   late final _authR = RestorableInt((widget.existing?.auth ?? SshAuth.key).index);
   late final _backendR = RestorableInt((widget.existing?.backend ?? Multiplexer.herdr).index);
   late final _advancedR = RestorableBool(
@@ -105,7 +117,7 @@ class _FormState extends State<_Form> with RestorationMixin {
   TextEditingController get _port => _portR.value;
   TextEditingController get _user => _userR.value;
   TextEditingController get _session => _sessionR.value;
-  TextEditingController get _socket => _socketR.value;
+  TextEditingController get _socket => _backend == Multiplexer.rex ? _rexSocketR.value : _socketR.value;
   SshAuth get _auth => SshAuth.values[_authR.value];
   Multiplexer get _backend => Multiplexer.values[_backendR.value];
   bool get _advanced => _advancedR.value;
@@ -129,6 +141,7 @@ class _FormState extends State<_Form> with RestorationMixin {
     registerForRestoration(_userR, 'user');
     registerForRestoration(_sessionR, 'session');
     registerForRestoration(_socketR, 'socket');
+    registerForRestoration(_rexSocketR, 'rex_socket');
     registerForRestoration(_authR, 'auth');
     registerForRestoration(_backendR, 'backend');
     registerForRestoration(_advancedR, 'advanced');
@@ -162,7 +175,7 @@ class _FormState extends State<_Form> with RestorationMixin {
 
   @override
   void dispose() {
-    for (final r in [_labelR, _hostR, _portR, _userR, _sessionR, _socketR]) {
+    for (final r in [_labelR, _hostR, _portR, _userR, _sessionR, _socketR, _rexSocketR]) {
       r.dispose();
     }
     _authR.dispose();
@@ -337,7 +350,8 @@ class _FormState extends State<_Form> with RestorationMixin {
         _port.text != '${e?.port ?? 22}' ||
         _user.text != (e?.username ?? '') ||
         _session.text != (e?.session ?? 'default') ||
-        _socket.text != (e?.socketPath ?? '') ||
+        _socketR.value.text != (e?.backend == Multiplexer.rex ? '' : e?.socketPath ?? '') ||
+        _rexSocketR.value.text != (e?.backend == Multiplexer.rex ? e?.socketPath ?? '' : '') ||
         _auth != (e?.auth ?? SshAuth.key) ||
         _backend != (e?.backend ?? Multiplexer.herdr) ||
         _key.text.trim().isNotEmpty ||
@@ -356,7 +370,8 @@ class _FormState extends State<_Form> with RestorationMixin {
       _port,
       _user,
       _session,
-      _socket,
+      _socketR.value,
+      _rexSocketR.value,
       _authR,
       _backendR,
       _key,
@@ -639,7 +654,7 @@ class _FormState extends State<_Form> with RestorationMixin {
                                     ),
                                     LabeledField(
                                       label: 'API socket path (optional)',
-                                      controller: _socket,
+                                      controller: _socketR.value,
                                       hint: '~/.config/herdr/herdr.sock',
                                       helper: 'Only used when herdr lacks remote-api-bridge',
                                     ),
@@ -647,9 +662,9 @@ class _FormState extends State<_Form> with RestorationMixin {
                                     LabeledField(
                                       key: _socketKey,
                                       label: 'Rex socket path (optional)',
-                                      controller: _socket,
+                                      controller: _rexSocketR.value,
                                       hint: '/run/user/1000/rex/server.sock',
-                                      helper: 'Only needed when rex isn’t at its default location',
+                                      helper: 'Needed on macOS, or when rex isn’t at its default location',
                                       validator: _rexSocketError,
                                     ),
                                 ],

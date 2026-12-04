@@ -207,8 +207,11 @@ class SshTransport implements HerdrTransport {
   /// The mux or an event subscription was refused: the bridge takes the next
   /// requests for [_muxRetryDelay], on a machine that has one.
   void _muxDown(String reason) {
-    _muxRetryAt = DateTime.now().add(_muxRetryDelay);
     _muxReason = reason;
+    // The window exists to keep requests off a mux that is not there and on the
+    // bridge. rex has no bridge: holding the verdict for 30 s would only keep
+    // saying "not running" after the person started it.
+    if (profile.backend == Multiplexer.herdr) _muxRetryAt = DateTime.now().add(_muxRetryDelay);
   }
 
   /// What a rex machine answers where a herdr machine falls back to its
@@ -219,6 +222,7 @@ class SshTransport implements HerdrTransport {
     final startsWithRex = why.toLowerCase().startsWith('rex');
     return HerdrTransportException(
       startsWithRex ? '${why[0].toUpperCase()}${why.substring(1)}' : 'Rex isn’t available here: $why',
+      plain: true,
     );
   }
 

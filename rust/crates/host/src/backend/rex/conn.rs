@@ -163,7 +163,7 @@ impl Conn {
         ))
     }
 
-    fn send(&self, method: &str, payload: &Value) -> Result<Receiver<Reply>, CallError> {
+    fn send(&self, method: &str, payload: &Value) -> Result<(String, Receiver<Reply>), CallError> {
         let id = format!("r{}", self.next.fetch_add(1, Ordering::SeqCst) + 1);
         let (tx, rx) = channel();
         {
@@ -177,16 +177,28 @@ impl Conn {
         let text =
             json!({"type": "request", "id": id, "method": method, "payload": payload}).to_string();
         if let Err(e) = self.writer.clone().write_frame(&text) {
-            lock(&self.state).pending.remove(&id);
+            // A frame may be half written: nothing after it can be read right.
+            self.close(&format!("rex: {e}"));
             return Err(CallError::Closed(format!("rex: {e}")));
         }
-        Ok(rx)
+        Ok((id, rx))
     }
 
-    fn wait(rx: &Receiver<Reply>) -> Result<Reply, CallError> {
-        match rx.recv_timeout(ANSWER_TIMEOUT) {
+    /// Waits for the answer to request `id` until `deadline`; a request that
+    /// timed out is forgotten, so a late answer finds nobody.
+    fn wait(
+        &self,
+        id: &str,
+        rx: &Receiver<Reply>,
+        deadline: std::time::Instant,
+    ) -> Result<Reply, CallError> {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        match rx.recv_timeout(left) {
             Ok(r) => Ok(r),
-            Err(RecvTimeoutError::Timeout) => Err(CallError::Timeout),
+            Err(RecvTimeoutError::Timeout) => {
+                lock(&self.state).pending.remove(id);
+                Err(CallError::Timeout)
+            }
             Err(RecvTimeoutError::Disconnected) => {
                 Err(CallError::Closed("rex closed the connection".into()))
             }
@@ -198,7 +210,8 @@ impl Conn {
     /// # Errors
     /// [`CallError`]: rex's own error, a closed connection or a timeout.
     pub fn call_raw(&self, method: &str, payload: &Value) -> Result<Reply, CallError> {
-        Self::wait(&self.send(method, payload)?)
+        let (id, rx) = self.send(method, payload)?;
+        self.wait(&id, &rx, std::time::Instant::now() + ANSWER_TIMEOUT)
     }
 
     /// One request; its payload.
@@ -211,11 +224,13 @@ impl Conn {
 
     /// Many requests in flight at once; the answers in the order asked.
     pub fn call_many(&self, calls: &[(&str, Value)]) -> Vec<Result<Value, CallError>> {
-        let sent: Vec<Result<Receiver<Reply>, CallError>> =
+        // One deadline for the batch: a wedged block costs 30 s, not 30 s each.
+        let deadline = std::time::Instant::now() + ANSWER_TIMEOUT;
+        let sent: Vec<Result<(String, Receiver<Reply>), CallError>> =
             calls.iter().map(|(m, p)| self.send(m, p)).collect();
         sent.into_iter()
             .map(|r| {
-                r.and_then(|rx| Self::wait(&rx))
+                r.and_then(|(id, rx)| self.wait(&id, &rx, deadline))
                     .and_then(|reply| reply.body.map_err(CallError::Rex))
             })
             .collect()

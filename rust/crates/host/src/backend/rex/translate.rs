@@ -135,8 +135,11 @@ pub struct Derived {
     pub completion_ms: Option<i64>,
 }
 
+/// The newest by time, compared as times: rex's RFC 3339 trims trailing zeros,
+/// so as text `...44.12Z` would sort after `...44.123Z`.
 fn newest<'a>(records: impl Iterator<Item = &'a Record>) -> Option<&'a Record> {
-    records.max_by(|a, b| (&a.updated_at, &a.id).cmp(&(&b.updated_at, &b.id)))
+    let at = |r: &Record| r.updated_at.as_deref().and_then(parse_rfc3339_ms);
+    records.max_by(|a, b| (at(a), &a.id).cmp(&(at(b), &b.id)))
 }
 
 fn app_name(app: &str) -> String {
@@ -582,7 +585,7 @@ impl Feed {
         let mut changed: Vec<usize> = Vec::new();
         for (i, p) in self.last.panes.iter().enumerate() {
             if let Some(b) = before_panes.get(p.id.as_str()) {
-                if b.json != p.json || b.bells != p.bells {
+                if b.json != p.json || b.bells != p.bells || b.exited != p.exited {
                     changed.push(i);
                 }
             }
@@ -664,6 +667,23 @@ mod tests {
     fn a_child_without_a_title_is_named_by_its_last_segment() {
         let d = derive(&pane(vec![rec("build/deploy", "blocked", "push?")]));
         assert_eq!(d.labels["blocked"], "deploy: push?");
+    }
+
+    #[test]
+    fn the_newest_record_is_newest_by_time_not_by_text() {
+        // `.12Z` sorts after `.123Z` as text and is the earlier time.
+        let at = |s: &str| Some(s.to_string());
+        let d = derive(&pane(vec![
+            Record {
+                updated_at: at("2026-12-04T10:00:44.123Z"),
+                ..rec("a", "blocked", "newer")
+            },
+            Record {
+                updated_at: at("2026-12-04T10:00:44.12Z"),
+                ..rec("b", "blocked", "older")
+            },
+        ]));
+        assert_eq!(d.labels["blocked"], "a: newer");
     }
 
     #[test]

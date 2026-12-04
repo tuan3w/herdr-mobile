@@ -515,7 +515,6 @@ fn what_rex_cannot_do_is_herdrs_unknown_variant() {
     let b = backend(&fake);
     for m in [
         "worktree.list",
-        "agent.prompt",
         "server.agent_manifests",
         "integration.install",
         "pane.split",
@@ -716,6 +715,21 @@ fn the_screen_is_polled_only_while_it_is_watched_and_someone_listens() {
         .expect("pane_updated");
     assert!(e["data"]["pane"]["revision"].as_u64().expect("revision") > before);
 
+    // A redraw in place keeps the length (a spinner, a counter): still seen.
+    let before = e["data"]["pane"]["revision"].as_u64().expect("revision");
+    fake.ctl(
+        "fake.set_screen",
+        &json!({"block_id": plain, "text": "something NEW on the screen"}),
+    );
+    let e = fg
+        .next_where(|e| {
+            e["event"] == "pane_updated"
+                && e["data"]["pane"]["pane_id"] == plain.as_str()
+                && e["data"]["pane"]["revision"].as_u64() > Some(before)
+        })
+        .expect("pane_updated for a same-length redraw");
+    assert!(e["data"]["pane"]["revision"].as_u64().expect("revision") > before);
+
     // The last listener leaves: the poller stops.
     drop(fg);
     until("the poller to stop", || !live.poller_running());
@@ -784,4 +798,60 @@ fn a_rex_that_predates_the_protocol_revision_is_refused_with_a_reason() {
         err.to_string(),
         "this rex is too old (API revision 17, need 18 or newer)"
     );
+}
+
+#[test]
+fn a_key_a_rex_binding_took_still_reaches_the_pane() {
+    let fake = Fake::start();
+    let b = backend(&fake);
+    let plain = fake.block("plain").to_string();
+    fake.ctl("fake.handle_keys", &json!({"on": true}));
+    result(&call(
+        &b,
+        "pane.send_keys",
+        &json!({"pane_id": plain, "keys": ["enter"]}),
+    ));
+    let sent: Vec<Value> = fake
+        .requests()
+        .into_iter()
+        .filter(|r| r["method"] == "client.key" || r["method"] == "block.event")
+        .collect();
+    assert_eq!(sent.len(), 2, "{sent:?}");
+    assert_eq!(sent[1]["method"], "block.event");
+    assert_eq!(sent[1]["payload"]["event"]["type"], "key");
+    assert_eq!(sent[1]["payload"]["event"]["payload"]["key"], "enter");
+}
+
+#[test]
+fn a_message_to_an_agent_is_refused_while_it_waits_for_an_answer() {
+    let fake = Fake::start();
+    let b = backend(&fake);
+    // `blocked` waits for an answer, `plain` has no agent, `idle` is at its prompt.
+    let r = call(
+        &b,
+        "agent.prompt",
+        &json!({"target": fake.block("blocked"), "text": "hello"}),
+    );
+    assert_eq!(r["error"]["code"], "agent_blocked");
+    let r = call(
+        &b,
+        "agent.prompt",
+        &json!({"target": fake.block("plain"), "text": "hello"}),
+    );
+    assert_eq!(r["error"]["code"], "agent_not_found");
+    assert_eq!(fake.count("block.event"), 0, "nothing was typed");
+    assert_eq!(fake.count("client.key"), 0);
+
+    result(&call(
+        &b,
+        "agent.prompt",
+        &json!({"target": fake.block("idle"), "text": "hello"}),
+    ));
+    let sent: Vec<String> = fake
+        .requests()
+        .iter()
+        .filter(|r| r["method"] == "block.event" || r["method"] == "client.key")
+        .map(|r| r["method"].as_str().unwrap_or("").to_string())
+        .collect();
+    assert_eq!(sent, ["block.event", "client.key"], "the text, then Enter");
 }

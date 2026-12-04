@@ -425,13 +425,13 @@ class _Worker {
   /// [TransferableTypedData] for bytes. [cancelled] completing tells the worker
   /// that nobody waits for the answer any more (the operation may then end
   /// early, with whatever it answers a cancelled call).
-  Future<Object?> op(String name, List<Object?> args, {Future<void>? cancelled}) {
+  Future<Object?> op(String operation, List<Object?> args, {Future<void>? cancelled}) {
     if (_dead) {
       return Future.error(HerdrTransportException('$name connection lost'));
     }
     final id = _nextId++;
     final reply = _ops[id] = Completer<Object?>();
-    _to.send(['op', id, name, args]);
+    _to.send(['op', id, operation, args]);
     if (cancelled != null) {
       unawaited(
         cancelled.then((_) {

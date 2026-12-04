@@ -104,9 +104,6 @@ download cannot starve a permission answer (`docs/HOST_PROTOCOL.md`):
 | --- | --- | --- |
 | The mux (`herdr.mux`): every herdr request | Persistent | `ssh_transport.dart` `_startMux`, `mux_client.dart`, `host_channels.dart` |
 | Events (`herdr.events`): one subscription | Persistent while connected | `ssh_transport.dart` `events`, `machine_connection.dart` `_watch` |
-
-On a machine that runs rex the same two streams are `rex.mux` and `rex.events` (the machine's `Runs` choice, `MachineProfile.backend`).
-
 | Keeper calls (`keeper.list`, `start`, `history`, `kill`) and attaches (`keeper.attach`) | A call is one request; at most 4 attached sessions per machine | `ssh_agent_host.dart`, `docs/ENGINEERING.md` "Permission safety" |
 | Session log follow (observed omp, Claude Code and Codex sessions: `keeper.follow`, `keeper.blob`) | While a screen shows it | `ssh_log_source.dart` |
 | Files (`fs.stat`, `list`, `read`, `watch`) and uploads (`transfer.*`) | A call or a stream per use; a watch while a viewer is open | `host_files.dart`, `host_transfer.dart` |
@@ -114,6 +111,8 @@ On a machine that runs rex the same two streams are `rex.mux` and `rex.events` (
 | Looking for a session log (Claude Code and Codex: `stat`/`list`/`read` of their own folders; a `pane.process_info` for a Claude pane herdr reports no session for) | When a screen opens the chat, again when the pane's session reference changes, and every 5 s doubling to 30 s while the file does not exist yet | `session_log_locator.dart`, `claude_locator.dart`, `codex_locator.dart` |
 | Session log peek (omp panes: a name when the title is only the folder, the file's date when idle) | A `stat`, plus two reads (16 KB head, 64 KB tail) for a name, when a pane needs it and when its status changes; none in the background | `pane_session_names.dart` |
 | Screen read of a finished omp pane, to see whether its plan review is open (60 rows) | When the pane first shows `done`/`idle` and once more 1.5 s later; on activity or after an answer while the review is up; every 20 s poll at most every 15 s while it is up; none for a working or blocked pane | `screen_waits.dart` |
+
+On a machine that runs rex the first two streams are `rex.mux` and `rex.events` (the machine's `Runs` choice, `MachineProfile.backend`).
 
 Without the helper the connection has these channels instead, one per use:
 one `herdr remote-api-bridge` or `socat` channel per herdr request, and SFTP for
@@ -212,12 +211,14 @@ second model in Dart: nothing after the translation changes, and
 - **One connection per machine**, shared by both streams and re-dialled after a
   drop (the model is then rebuilt from `session.bootstrap`).
 - **The screen is polled**: rex has no output event on its control plane, so a
-  pane read in the last 15 s is probed (`format` with `max_bytes: 1`, at most
-  once a second, slower when the probe is costly) while a subscriber asks for
+  pane read in the last 15 s is probed (`format` with `max_bytes: 1`, then the
+  last 2 KiB of the output, so a redraw in place is seen too) at most once a
+  second, slower when the probe is costly, while a subscriber asks for
   `pane.updated`; the background profile asks for status only, so nothing polls
-  there. A redraw that keeps the same output size (a spinner) is missed by the
-  probe and arrives with title and status events instead (unverified on a
-  phone).
+  there. Not measured on a phone.
+- **Messages are guarded as herdr's are**: `agent.prompt` is refused while the
+  agent is blocked (checked again before the Enter) or when no agent reports in
+  the pane; a key that a rex Lua binding took is sent on to the block.
 - **Reading**: the tail of the scrollback through `blob_read` (rex renders the
   whole scrollback, up to ~100,000 lines), `vt` for colour. "Visible" is the
   last rows of the output, because rex trims trailing blank rows.

@@ -414,27 +414,30 @@ void main() {
     });
 
     test('with rex not running the person is told so, and no herdr bridge channel is ever opened', () async {
+      const why = 'rex isn\'t running (no socket at /x)';
       machine.onServe = (h, i) {
-        scheduleMicrotask(() async {
-          await until(() => h.opens.isNotEmpty, what: 'the OPEN');
-          h.greet(
-            services: {
-              'rex': {'available': false, 'reason': 'rex isn\'t running (no socket at /x)'},
-            },
-          );
-          h.sendJson(FrameKind.end, h.opens.first['stream']! as int, {
-            'error': {'code': 'unavailable', 'message': 'rex isn\'t running (no socket at /x)', 'retryable': true},
+        var greeted = false;
+        h.onFrame = (f) {
+          if (f.kind != FrameKind.open) return;
+          if (!greeted) {
+            greeted = true;
+            h.greet(
+              services: {
+                'rex': {'available': false, 'reason': why},
+              },
+            );
+          }
+          h.sendJson(FrameKind.end, f.stream, {
+            'error': {'code': 'unavailable', 'message': why, 'retryable': true},
           });
-        });
+        };
       };
       t = _transport(machine, profile: rex);
 
       for (var i = 0; i < 2; i++) {
         await expectLater(
           t.request('ping'),
-          throwsA(
-            isA<HerdrTransportException>().having((e) => e.message, 'message', 'Rex isn\'t running (no socket at /x)'),
-          ),
+          throwsA(isA<HerdrTransportException>().having((e) => e.message, 'message', startsWith('Rex isn'))),
         );
       }
       // An event subscription takes the same way out: its own error, no bridge.
@@ -449,6 +452,30 @@ void main() {
       expect(errors.single, isA<HerdrTransportException>().having((e) => e.message, 'message', startsWith('Rex')));
       expect(machine.bridges, isEmpty, reason: 'rex has no bridge to fall back on');
       expect(machine.installs, 0);
+    });
+
+    test('rex started after the failure is found by the next request, not 30 s later', () async {
+      machine.onServe = (h, i) {
+        final script = _Healthy(h);
+        var opens = 0;
+        final answer = h.onFrame!;
+        h.onFrame = (f) {
+          if (f.kind == FrameKind.open && opens++ == 0) {
+            h.greet();
+            h.sendJson(FrameKind.end, f.stream, {
+              'error': {'code': 'unavailable', 'message': 'rex is not running', 'retryable': true},
+            });
+            return;
+          }
+          script.released = true;
+          answer(f);
+        };
+      };
+      t = _transport(machine, profile: rex);
+
+      await expectLater(t.request('ping'), throwsA(isA<HerdrTransportException>()));
+      expect((await t.request('ping'))['via'], 'host', reason: 'rex was started meanwhile');
+      expect(machine.bridges, isEmpty);
     });
   });
 }

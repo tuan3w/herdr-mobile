@@ -30,6 +30,12 @@ void main() {
       );
     });
 
+    test('a failure that is already a sentence is shown as it is, and can still be retried', () {
+      const words = 'Rex isn’t running (no socket at /x)';
+      expect(describeError(const HerdrTransportException(words, plain: true), machine: 'box'), words);
+      expect(describeError(const HerdrTransportException(words), machine: 'box'), contains('box'));
+    });
+
     test('a timeout names the machine', () {
       expect(describeError(TimeoutException('x'), machine: 'studio'), contains('studio'));
     });

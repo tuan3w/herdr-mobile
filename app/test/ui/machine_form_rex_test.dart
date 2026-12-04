@@ -86,7 +86,7 @@ void main() {
     await _chooseRex(tester);
     expect(find.text('herdr session'), findsNothing, reason: 'rex has no session to name');
     expect(find.text('Rex socket path (optional)'), findsOneWidget);
-    expect(find.text('Only needed when rex isn’t at its default location'), findsOneWidget);
+    expect(find.textContaining('rex isn’t at its default location'), findsOneWidget);
     expect(find.textContaining('rex is reached over SSH'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
@@ -157,6 +157,32 @@ void main() {
     await _chooseRex(tester);
 
     expect(find.textContaining('Connected'), findsNothing, reason: 'the result described a herdr machine');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the herdr socket path does not become the rex socket when the choice changes', (tester) async {
+    await _pump(tester);
+    await _fillMachine(tester);
+    await _tap(tester, find.text('Advanced'));
+    await tester.enterText(find.byType(TextFormField).last, '~/.config/herdr/herdr.sock');
+    await _tap(tester, find.text('rex'));
+
+    expect(find.text('~/.config/herdr/herdr.sock'), findsNothing, reason: 'it is herdr\'s, not rex\'s');
+    await _tap(tester, find.text('herdr'));
+    expect(find.text('~/.config/herdr/herdr.sock'), findsWidgets, reason: 'and it is still there for herdr');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a rex socket path the host would refuse as too long is refused in the form', (tester) async {
+    final repo = await _pump(tester);
+    await _fillMachine(tester);
+    await _chooseRex(tester);
+    await tester.enterText(find.byType(TextFormField).last, '/${'a' * 120}');
+
+    await _tap(tester, find.widgetWithText(AppButton, 'Add machine'));
+
+    expect(find.text('At most 107 characters'), findsOneWidget);
+    expect(repo.machines, isEmpty);
     await tester.pumpWidget(const SizedBox());
   });
 }

@@ -22,6 +22,8 @@
 //!   the changed/removed events rex would;
 //! - `fake.set_view {session_id, view}` replaces a session's view (and its list
 //!   entry), without an event;
+//! - `fake.handle_keys {on}` makes `client.key` answer `handled` (a Lua binding
+//!   took the key, so the block got nothing);
 //! - `fake.drop_clients` hangs up on every client.
 //!
 //! usage: fake-rex SOCKET_PATH   (prints READY when listening)
@@ -105,6 +107,7 @@ struct State {
     blobs: HashMap<u64, String>,
     next_blob: u64,
     next_id: u64,
+    handled_keys: bool,
     attached: Vec<Client>,
 }
 
@@ -377,7 +380,7 @@ fn handle(fake: &Fake, client: &Client, rev: u64, method: &str, p: &Value) -> Re
             if p.get("session_id").is_none() || p.pointer("/key/key").is_none() {
                 return Err(bad("session_id and key are required"));
             }
-            Ok(json!({"handled": false}))
+            Ok(json!({"handled": st.handled_keys}))
         }
         "block.event" => {
             if p.pointer("/event/type").is_none() {
@@ -479,6 +482,10 @@ fn fake_method(st: &mut State, method: &str, p: &Value) -> Reply {
                 None => st.sessions.push((sid.clone(), label)),
             }
             st.views.insert(sid, view);
+            Ok(json!({}))
+        }
+        "fake.handle_keys" => {
+            st.handled_keys = p["on"].as_bool().unwrap_or(true);
             Ok(json!({}))
         }
         "fake.drop_clients" => {

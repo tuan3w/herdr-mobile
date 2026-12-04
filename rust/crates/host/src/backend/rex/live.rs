@@ -48,6 +48,9 @@ impl Default for Tuning {
 /// lines).
 const POLL_COST_FACTOR: u32 = 20;
 
+/// How much of the end of a screen a probe reads besides its length.
+const PROBE_TAIL: u64 = 2048;
+
 /// Where a pane lives, for the calls that need rex's ids.
 #[derive(Clone, Debug)]
 pub struct PaneLoc {
@@ -351,6 +354,14 @@ impl Live {
         })
     }
 
+    /// The status name and whether an agent reports in a pane, as the app sees them.
+    #[must_use]
+    pub fn pane_agent(&self, id: &str) -> Option<(String, bool)> {
+        let core = lock(&self.core);
+        let p = core.feed.pane(id)?;
+        Some((p.status.name().to_string(), p.agent.is_some()))
+    }
+
     #[must_use]
     pub fn pane_json(&self, id: &str) -> Option<Value> {
         lock(&self.core).feed.pane_json(id)
@@ -468,6 +479,11 @@ impl Live {
             });
             id
         };
+        // rex may have hung up between the caller's look and this push: nobody
+        // would send this feed its end.
+        if self.is_dead() {
+            let _ = tx.send(Item::End);
+        }
         self.ensure_poller();
         RexEvents {
             ack: ok,
@@ -558,11 +574,29 @@ impl Live {
             let Ok(reply) = reply else {
                 continue;
             };
+            // The length alone misses a redraw that keeps it (a spinner, a
+            // counter in place): the last bytes of the output are read too.
             let total = reply["total"]
                 .as_u64()
                 .unwrap_or_else(|| reply["content"].as_str().map_or(0, |c| c.len() as u64));
-            let before = lock(&self.last_total).insert(pane.clone(), total);
-            if before.is_some_and(|b| b != total) {
+            let tail = match reply["id"].as_u64() {
+                Some(id) => {
+                    let at = total.saturating_sub(PROBE_TAIL);
+                    let piece = self.block_method(
+                        &loc,
+                        "blob_read",
+                        &json!({"id": id, "offset": at, "max_bytes": PROBE_TAIL}),
+                    );
+                    slowest = slowest.max(started.elapsed());
+                    piece
+                        .ok()
+                        .and_then(|p| p["data"].as_str().map(super::read::revision))
+                }
+                None => reply["content"].as_str().map(super::read::revision),
+            };
+            let seen = total.wrapping_mul(31).wrapping_add(tail.unwrap_or(0));
+            let before = lock(&self.last_total).insert(pane.clone(), seen);
+            if before.is_some_and(|b| b != seen) {
                 let mut core = lock(&self.core);
                 if let Some(e) = core.feed.touch(&pane) {
                     self.emit(&[e]);

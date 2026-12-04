@@ -79,7 +79,6 @@ void main() {
     tester.view.devicePixelRatio = dpr;
     tester.view.padding = const FakeViewPadding(top: 24 * dpr, bottom: 20 * dpr);
     tester.view.viewPadding = tester.view.padding;
-    tester.view.viewInsets = FakeViewPadding(bottom: keyboard * dpr);
     addTearDown(tester.view.reset);
     final h = await harness();
     final key = GlobalKey();
@@ -113,6 +112,9 @@ void main() {
     );
     await flush(tester);
     if (after != null) await after(tester);
+    // The keyboard comes up after the taps: it would cover what they tap.
+    tester.view.viewInsets = FakeViewPadding(bottom: keyboard * dpr);
+    await flush(tester);
     final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     await tester.runAsync(() async {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);

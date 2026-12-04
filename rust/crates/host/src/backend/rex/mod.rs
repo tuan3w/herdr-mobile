@@ -70,8 +70,11 @@ const MAX_SOCKET_PATH: usize = 107;
 /// The reason, when the path is unusable or there is no default to look for.
 pub fn socket_path(socket: Option<&str>, runtime_dirs: &RuntimeDirs) -> Result<PathBuf, String> {
     if let Some(s) = socket.filter(|s| !s.is_empty()) {
-        if !s.starts_with('/') || s.contains('\0') || s.len() > MAX_SOCKET_PATH {
+        if !s.starts_with('/') || s.contains('\0') {
             return Err("rex socket path must be absolute".to_string());
+        }
+        if s.len() > MAX_SOCKET_PATH {
+            return Err(format!("rex socket path is over {MAX_SOCKET_PATH} bytes"));
         }
         return Ok(PathBuf::from(s));
     }
@@ -349,7 +352,10 @@ mod tests {
             );
         }
         let long = format!("/{}", "a".repeat(MAX_SOCKET_PATH));
-        assert!(socket_path(Some(&long), &d).is_err());
+        assert_eq!(
+            socket_path(Some(&long), &d),
+            Err(format!("rex socket path is over {MAX_SOCKET_PATH} bytes"))
+        );
         // An empty setting is no setting.
         assert_eq!(
             socket_path(Some(""), &d),

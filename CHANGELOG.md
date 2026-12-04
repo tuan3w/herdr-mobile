@@ -14,9 +14,10 @@ release.
   reports idle and done only; Pi and Codex did not in the versions tried.
 - On a rex machine the terminal screen refreshes about once a second while it
   is in front (rex sends no output events), colour included, and the
-  terminal keys and the composer work. Worktrees, agent hook installs and
-  `Read as chat…` are not offered there and say so. Not measured on a phone
-  or over a real radio.
+  terminal keys and the composer work. Worktrees are not offered there; agent
+  hook installs are not, and `Read as chat…` says why (Claude Code panes can
+  still open as a chat, found from the running process: unverified against a
+  real rex). Not measured on a phone or over a real radio.
 
 ## [0.1.75] - 2026-11-29
 

@@ -89,6 +89,19 @@ fn call_failed(e: CallError) -> Fail {
     e.into()
 }
 
+/// How many bytes of the output a piece of `blob_read` stands for. An offset
+/// inside a character makes rex write U+FFFD (3 bytes here) for each stray byte
+/// (1 byte there): counting `data.len()` would start the next piece late and lose
+/// bytes. Only the first piece can start inside a character.
+fn consumed(data: &str, first: bool) -> usize {
+    let stray = if first {
+        data.chars().take_while(|c| *c == '\u{fffd}').count()
+    } else {
+        0
+    };
+    data.len() - 2 * stray
+}
+
 /// The tail of the blob `id` (`total` bytes), `want` bytes of it.
 fn read_tail(
     live: &Live,
@@ -111,7 +124,7 @@ fn read_tail(
         if piece["eof"].as_bool().unwrap_or(true) || data.is_empty() {
             break;
         }
-        at += data.len();
+        at += consumed(data, at == offset);
     }
     Ok(Tail { text, offset })
 }
@@ -129,6 +142,40 @@ fn last_lines(text: &str, n: usize, cut_front: bool) -> (Vec<&str>, bool) {
     }
     let dropped = lines.len().saturating_sub(n);
     (lines.split_off(dropped), dropped > 0)
+}
+
+/// The text of the tail of the output and how many bytes of it lie above.
+fn fetch(
+    live: &Live,
+    loc: &PaneLoc,
+    args: &Value,
+    ansi: bool,
+    n: usize,
+    mut want: usize,
+) -> Result<(String, usize), CallError> {
+    let first = live.block_method(loc, "format", args)?;
+    let content = first["content"].as_str().unwrap_or("").to_string();
+    let Some(id) = first["id"].as_u64() else {
+        // No `id`: the whole output fitted in the first reply.
+        return Ok((content, 0));
+    };
+    let total = usize::try_from(first["total"].as_u64().unwrap_or(0)).unwrap_or(usize::MAX);
+    let mut tail = read_tail(live, loc, id, total, want)?;
+    // Too few lines in what came: ask for more of the tail, up to rex's cap.
+    loop {
+        let text = if ansi {
+            normalize_vt(&tail.text)
+        } else {
+            tail.text.clone()
+        };
+        let found = last_lines(&text, n + 1, tail.offset > 0).0.len();
+        if found > n || tail.offset == 0 || want >= CAP {
+            break;
+        }
+        want = (want * 4).min(CAP);
+        tail = read_tail(live, loc, id, total, want)?;
+    }
+    Ok((tail.text, tail.offset))
 }
 
 /// Answers `pane.read`.
@@ -157,40 +204,20 @@ pub fn read(live: &Arc<Live>, loc: &PaneLoc, params: &Value) -> Result<Value, Fa
             .map_or(DEFAULT_LINES, |l| usize::try_from(l).unwrap_or(MAX_LINES))
             .min(MAX_LINES)
     };
-    let mut want = if source == "visible" {
+    let want = if source == "visible" {
         FIRST_VISIBLE
     } else {
         FIRST_RECENT
     };
     let args = json!({"format": if ansi { "vt" } else { "text" }, "trim": true,
         "unwrap": source == "recent_unwrapped", "max_bytes": want});
-    let first = live
-        .block_method(loc, "format", &args)
-        .map_err(call_failed)?;
-    let content = first["content"].as_str().unwrap_or("").to_string();
-
-    let (raw, offset) = match first["id"].as_u64() {
-        // No `id`: the whole output fitted in the first reply.
-        None => (content, 0),
-        Some(id) => {
-            let total = usize::try_from(first["total"].as_u64().unwrap_or(0)).unwrap_or(usize::MAX);
-            let mut tail = read_tail(live, loc, id, total, want).map_err(call_failed)?;
-            // Too few lines in what came: ask for more of the tail, up to rex's cap.
-            loop {
-                let text = if ansi {
-                    normalize_vt(&tail.text)
-                } else {
-                    tail.text.clone()
-                };
-                let found = last_lines(&text, n + 1, tail.offset > 0).0.len();
-                if found > n || tail.offset == 0 || want >= CAP {
-                    break;
-                }
-                want = (want * 4).min(CAP);
-                tail = read_tail(live, loc, id, total, want).map_err(call_failed)?;
-            }
-            (tail.text, tail.offset)
+    // rex keeps a few big results and drops the oldest: when the blob went
+    // between the two calls, ask again once.
+    let (raw, offset) = match fetch(live, loc, &args, ansi, n, want) {
+        Err(CallError::Rex(e)) if e.code == "not_found" => {
+            fetch(live, loc, &args, ansi, n, want).map_err(call_failed)?
         }
+        other => other.map_err(call_failed)?,
     };
     let text = if ansi { normalize_vt(&raw) } else { raw };
     let (lines, dropped) = last_lines(&text, n, offset > 0);
@@ -216,6 +243,15 @@ pub fn read(live: &Arc<Live>, loc: &PaneLoc, params: &Value) -> Result<Value, Fa
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stray_bytes_at_the_start_of_a_tail_are_counted_as_the_bytes_they_were() {
+        // Two stray bytes of a character are two U+FFFD (6 bytes) for two on the wire.
+        assert_eq!(consumed("\u{fffd}\u{fffd}abc", true), 5);
+        assert_eq!(consumed("abc", true), 3);
+        // Only the first piece starts inside a character.
+        assert_eq!(consumed("\u{fffd}abc", false), 6);
+    }
 
     #[test]
     fn vt_becomes_rows_of_text_and_colour() {

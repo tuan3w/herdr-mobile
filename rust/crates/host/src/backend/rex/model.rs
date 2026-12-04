@@ -220,6 +220,12 @@ impl Model {
         let Some(sid) = view["session_id"].as_str() else {
             return Vec::new();
         };
+        // Two fetches can overtake each other: an older view never replaces a
+        // newer one (a closed pane would come back).
+        let revision = view["revision"].as_u64().unwrap_or(0);
+        if self.session(sid).is_some_and(|s| revision < s.revision) {
+            return Vec::new();
+        }
         let mut needs = Vec::new();
         let mut windows = Vec::new();
         let mut present: Vec<String> = Vec::new();
@@ -339,7 +345,8 @@ impl Model {
                 }
                 Vec::new()
             }
-            Some("event_dropped") => vec![Need::Rebootstrap],
+            // An event lost, or sessions reordered (their numbers changed).
+            Some("event_dropped" | "session_moved") => vec![Need::Rebootstrap],
             Some("session_event") => self.apply_session_event(payload),
             _ => Vec::new(),
         }
@@ -380,9 +387,18 @@ impl Model {
         match e["name"].as_str() {
             Some("program_status_changed") => {
                 let id = body["id"].as_str().unwrap_or("");
-                let record = Record::from_json(id, &body["record"]);
+                let mut record = Record::from_json(id, &body["record"]);
                 match p.records.iter_mut().find(|r| r.id == id) {
-                    Some(r) => *r = record,
+                    Some(r) => {
+                        // A second `done` (Claude Code sends two) is not a new
+                        // finish: the first one's time names the completion, or
+                        // a reviewed pane would come back as unreviewed.
+                        let finished = |s: &str| matches!(s, "done" | "error");
+                        if r.state == record.state && finished(&r.state) {
+                            record.updated_at.clone_from(&r.updated_at);
+                        }
+                        *r = record;
+                    }
                     None => p.records.push(record),
                 }
             }
@@ -480,6 +496,44 @@ mod tests {
         m.set_sessions(&[("session:s".into(), "work".into())]);
         m.set_view(&v);
         assert_eq!(m.panes.len(), 1);
+    }
+
+    #[test]
+    fn an_older_view_never_replaces_a_newer_one() {
+        let mut m = model_with(&["block:a"]);
+        m.set_view(&view(5, &["block:a", "block:b"]));
+        m.set_view(&view(3, &["block:a"]));
+        assert!(m.panes.contains_key("block:b"), "the old answer came last");
+        assert_eq!(m.session("session:s").map(|s| s.revision), Some(5));
+    }
+
+    #[test]
+    fn a_second_done_keeps_the_time_of_the_first() {
+        let mut m = model_with(&["block:a"]);
+        let done = |at: &str| {
+            json!({"type": "session_event", "payload": {"session_id": "session:s", "event": {"type": "block_event",
+                "payload": {"block_id": "block:a", "creator_name": TERMINAL, "name": "program_status_changed",
+                    "payload": {"id": "", "record": {"state": "done", "updated_at": at}}}}}})
+        };
+        m.apply(&done("2026-12-04T10:00:00Z"));
+        m.apply(&done("2026-12-04T10:00:05Z"));
+        assert_eq!(
+            m.panes["block:a"].records[0].updated_at.as_deref(),
+            Some("2026-12-04T10:00:00Z")
+        );
+    }
+
+    #[test]
+    fn sessions_moved_or_events_dropped_rebuild_everything() {
+        let mut m = Model::default();
+        assert_eq!(
+            m.apply(&json!({"type": "session_moved", "payload": {}})),
+            vec![Need::Rebootstrap]
+        );
+        assert_eq!(
+            m.apply(&json!({"type": "event_dropped", "payload": {}})),
+            vec![Need::Rebootstrap]
+        );
     }
 
     #[test]

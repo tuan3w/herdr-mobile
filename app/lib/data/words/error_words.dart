@@ -18,15 +18,17 @@ import '../services/herdr_transport.dart';
 String describeError(Object error, {String? machine}) {
   final name = machine == null || machine.isEmpty ? 'the machine' : machine;
   return switch (error) {
-    HerdrApiException(:final code, :final message) => _apiWords(code, message),
-    HerdrTransportException(:final message, :final fatal) when fatal && message.trim().isNotEmpty => message,
+    HerdrApiException(:final code, :final message) => _apiWords(code, message, name),
+    HerdrTransportException(:final message, :final fatal, :final plain)
+        when (fatal || plain) && message.trim().isNotEmpty =>
+      message,
     HerdrTransportException() => 'No connection to $name. Check it’s online, then Retry.',
     TimeoutException() => 'No answer from $name in time. Retry.',
     _ => 'Something unexpected stopped this. Retry.',
   };
 }
 
-String _apiWords(String code, String message) {
+String _apiWords(String code, String message, String name) {
   switch (code) {
     case 'pane_not_found':
       return 'That pane is gone. Go back to the board.';
@@ -44,7 +46,7 @@ String _apiWords(String code, String message) {
   }
   final text = message.trim();
   // herdr's own words, unless it sent nothing or a placeholder.
-  if (text.isEmpty || text == 'unknown error') return 'That was refused. Retry.';
+  if (text.isEmpty || text == 'unknown error') return '$name refused that. Retry.';
   return text;
 }
 

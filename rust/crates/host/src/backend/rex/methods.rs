@@ -49,7 +49,10 @@ fn str_param<'a>(p: &'a Value, key: &str) -> Result<&'a str, Fail> {
 }
 
 fn pane_of(live: &Live, p: &Value) -> Result<PaneLoc, Fail> {
-    let id = str_param(p, "pane_id")?;
+    pane_by_id(live, str_param(p, "pane_id")?)
+}
+
+fn pane_by_id(live: &Live, id: &str) -> Result<PaneLoc, Fail> {
     if valid_id("block", id) {
         if let Some(loc) = live.pane_loc(id) {
             return Ok(loc);
@@ -125,11 +128,22 @@ fn send_keys(live: &Live, loc: &PaneLoc, keys: &Value) -> Result<(), Fail> {
         .map(|n| key_object(n).ok_or_else(|| api("invalid_request", format!("unknown key `{n}`"))))
         .collect::<Result<_, _>>()?;
     for key in objects {
-        call(
+        let answer = call(
             live,
             "client.key",
             &json!({"session_id": loc.session_id, "block_id": loc.pane_id, "key": key}),
         )?;
+        // A Lua binding of the person's own took the key and the pane got
+        // nothing: send it to the block directly, as a keyboard that bypassed
+        // the bindings would (`block.event` never reaches them).
+        if answer["handled"].as_bool() == Some(true) {
+            call(
+                live,
+                "block.event",
+                &json!({"session_id": loc.session_id, "block_id": loc.pane_id,
+                    "event": {"type": "key", "payload": key}}),
+            )?;
+        }
     }
     Ok(())
 }
@@ -280,6 +294,7 @@ fn run(live: &Arc<Live>, method: &str, p: &Value) -> R {
             }
             Ok(ok())
         }
+        "agent.prompt" => agent_prompt(live, p),
         "pane.process_info" => process_info(live, &pane_of(live, p)?),
         "pane.close" => {
             let loc = pane_of(live, p)?;
@@ -344,6 +359,31 @@ fn run(live: &Arc<Live>, method: &str, p: &Value) -> R {
     }
 }
 
+/// How long herdr waits between typing a message and its Enter.
+const PROMPT_ENTER_DELAY: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// A message to the agent in a pane, refused as herdr refuses it: not while the
+/// agent waits for an answer (the Enter would accept a dialog's default), not
+/// when no agent reports in the pane. rex knows the status itself, so the check
+/// is made twice: before the text and again before the Enter.
+fn agent_prompt(live: &Live, p: &Value) -> R {
+    let loc = pane_by_id(live, str_param(p, "target")?)?;
+    let text = str_param(p, "text")?;
+    let check = || match live.pane_agent(&loc.pane_id) {
+        Some((_, false)) => Err(api("agent_not_found", "no agent runs in that pane")),
+        Some((status, _)) if status == "blocked" => {
+            Err(api("agent_blocked", "the agent is waiting for an answer"))
+        }
+        _ => Ok(()),
+    };
+    check()?;
+    paste(live, &loc, text)?;
+    std::thread::sleep(PROMPT_ENTER_DELAY);
+    check()?;
+    send_keys(live, &loc, &json!(["enter"]))?;
+    Ok(ok())
+}
+
 fn send_keys_check(keys: &Value) -> Result<(), Fail> {
     for k in keys.as_array().into_iter().flatten() {
         if let Some(n) = k.as_str() {
@@ -374,6 +414,16 @@ pub fn dispatch(live: &Arc<Live>, request: &Value) -> Result<Value, BackendError
             out.insert("result".into(), result);
         }
         Err(Fail::Api { code, message }) => {
+            // rex says `not_found` for a thing that closed under the call; the
+            // app tells "gone" by herdr's `<thing>_not_found`.
+            let code = match (code.as_str(), method.split('.').next()) {
+                ("not_found", Some("pane")) => "pane_not_found".to_string(),
+                ("not_found", Some("tab")) => "tab_not_found".to_string(),
+                ("not_found" | "session_not_found", Some("workspace")) => {
+                    "workspace_not_found".to_string()
+                }
+                _ => code,
+            };
             out.insert("error".into(), json!({"code": code, "message": message}));
         }
         Err(Fail::Backend(e)) => return Err(e),
