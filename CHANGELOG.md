@@ -4,6 +4,30 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
+## [0.1.77] - 2026-12-04
+
+### A machine can run rex
+
+Add a machine that runs rex, and its agents show on the board like herdr's. An
+agent that asks for a permission is under Needs you with the message it wrote
+itself, and you answer it from the card.
+
+> [!TIP]
+> Try it: in `Add machine`, open `Advanced` and choose `rex` under `Runs`. Leave
+> `Rex socket path (optional)` blank unless rex is not at its default place (set
+> it on a Mac), then `Test connection`.
+
+- A pane that no program reports on shows as unknown, not idle. Claude Code
+  reports to rex; omp reports idle and done only; Pi and Codex reported nothing
+  in the versions tried.
+- On a rex machine the terminal screen refreshes about once a second while it
+  is in front (rex sends no output events), colour included, and the terminal
+  keys and the composer work.
+- Worktrees and agent hook installs are not offered on a rex machine, and
+  `Read as chat…` says why. A Claude Code pane can still open as a chat, found
+  from the running process (unverified against a real rex).
+- Not measured on a phone or over a real radio.
+
 ## [0.1.76] - 2026-12-01
 
 ### Tapped file names open the right file, sooner

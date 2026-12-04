@@ -252,6 +252,7 @@ class FleetRepository extends ChangeNotifier {
     p.session,
     p.socketPath,
     p.enabled,
+    p.backend.name,
   ].join('|');
 
   void _onMachinesChanged() {

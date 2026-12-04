@@ -1,0 +1,16 @@
+{
+  "records": [
+    {
+      "app": "claude-code",
+      "effective_app": "claude-code",
+      "kind": "permission",
+      "msg": "run rm -rf dist?",
+      "owner": {
+        "name": "sleep",
+        "pid": 3275480
+      },
+      "state": "blocked",
+      "updated_at": "2026-12-04T22:19:44.084465236+07:00"
+    }
+  ]
+}

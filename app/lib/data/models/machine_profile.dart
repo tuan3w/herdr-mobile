@@ -4,7 +4,24 @@
 /// identity from the tailnet and, in check mode, asks for a browser approval.
 enum SshAuth { key, password, none }
 
-/// A saved remote herdr machine. Secrets (private key, passphrase, password)
+/// What a machine's agents run in. herdr is the default; rex replaces it on a
+/// machine where agents run directly in rex blocks. The host speaks the same
+/// vocabulary for both (`<service>.mux`, `<service>.events`), so this picks
+/// the service and the words, nothing else.
+enum Multiplexer {
+  herdr,
+  rex;
+
+  /// The host service name (`herdr`, `rex`).
+  String get service => name;
+
+  /// What the person calls it, in messages.
+  String get label => name;
+
+  static Multiplexer parse(Object? raw) => Multiplexer.values.asNameMap()[raw] ?? Multiplexer.herdr;
+}
+
+/// A saved remote machine running herdr or rex. Secrets (private key, passphrase, password)
 /// are never stored here; see `SecretStore`.
 class MachineProfile {
   const MachineProfile({
@@ -18,6 +35,7 @@ class MachineProfile {
     this.socketPath,
     this.hostKeyFingerprint,
     this.enabled = true,
+    this.backend = Multiplexer.herdr,
   });
 
   factory MachineProfile.fromJson(Map<String, dynamic> j) => MachineProfile(
@@ -31,6 +49,7 @@ class MachineProfile {
     socketPath: j['socketPath'] as String?,
     hostKeyFingerprint: j['hostKeyFingerprint'] as String?,
     enabled: j['enabled'] != false,
+    backend: Multiplexer.parse(j['backend']),
   );
 
   /// [fromJson] for a stored row that may be anything: null when [row] is not
@@ -52,16 +71,21 @@ class MachineProfile {
   final String username;
   final SshAuth auth;
 
-  /// herdr session name on the remote host.
+  /// herdr session name on the remote host. Unused for rex.
   final String session;
 
-  /// Optional absolute path of the herdr API socket, used only when the
-  /// remote herdr lacks `remote-api-bridge` and the session is not `default`.
+  /// Optional absolute path of the multiplexer's API socket: herdr's, used only
+  /// when the remote herdr lacks `remote-api-bridge` and the session is not
+  /// `default`; rex's, needed only where rex is not at its default location
+  /// (and always on macOS, where rex documents none).
   final String? socketPath;
 
   /// Pinned `SHA256:<base64>` host key (trust on first use).
   final String? hostKeyFingerprint;
   final bool enabled;
+
+  /// What the agents run in. Unknown or absent in a stored row is herdr.
+  final Multiplexer backend;
 
   MachineProfile copyWith({
     String? label,
@@ -75,6 +99,7 @@ class MachineProfile {
     String? hostKeyFingerprint,
     bool clearHostKey = false,
     bool? enabled,
+    Multiplexer? backend,
   }) => MachineProfile(
     id: id,
     label: label ?? this.label,
@@ -86,6 +111,7 @@ class MachineProfile {
     socketPath: clearSocketPath ? null : socketPath ?? this.socketPath,
     hostKeyFingerprint: clearHostKey ? null : hostKeyFingerprint ?? this.hostKeyFingerprint,
     enabled: enabled ?? this.enabled,
+    backend: backend ?? this.backend,
   );
 
   Map<String, dynamic> toJson() => {
@@ -99,6 +125,8 @@ class MachineProfile {
     if (socketPath != null) 'socketPath': socketPath,
     if (hostKeyFingerprint != null) 'hostKeyFingerprint': hostKeyFingerprint,
     'enabled': enabled,
+    // Only when it is not the default: a stored herdr machine stays as it was.
+    if (backend != Multiplexer.herdr) 'backend': backend.name,
   };
 }
 

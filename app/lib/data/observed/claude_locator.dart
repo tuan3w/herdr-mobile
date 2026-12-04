@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../models/herdr_models.dart';
+import '../models/machine_profile.dart' show Multiplexer;
 import '../models/remote_file.dart';
 import '../repositories/fleet_agent.dart';
 import '../repositories/machine_connection.dart';
@@ -45,8 +46,13 @@ class ClaudeLocator implements SessionLogLocator {
   bool mayLocate(Pane pane) => FleetAgent.kindOf(pane) == 'claude';
 
   @override
-  Future<LogLocation> locate(MachineConnection machine, Pane pane) =>
-      locateWith(machine.files, machine.api.paneProcessInfo, pane);
+  Future<LogLocation> locate(MachineConnection machine, Pane pane) async {
+    final found = await locateWith(machine.files, machine.api.paneProcessInfo, pane);
+    // Claude's own pid file names its session, with no hook: that works under
+    // rex too. What does not is herdr's report, so the failure says so.
+    if (found is Unlinked && machine.profile.backend == Multiplexer.rex) return Unlinked(rexUnlinkedWhy('Claude Code'));
+    return found;
+  }
 
   Future<LogLocation> locateWith(RemoteFiles files, PaneProcesses processes, Pane pane) async {
     // The running process is the truth about which session the pane runs: the

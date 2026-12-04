@@ -21,7 +21,7 @@ host run the real binaries, so build them first (CI does the same before
 
 ```bash
 cd rust
-cargo build --release -p host -p testkit   # herdr-host, fake-acp-agent, fake-herdr, bench-acp-agent
+cargo build --release -p host -p testkit   # herdr-host, fake-acp-agent, fake-herdr, fake-rex, bench-acp-agent
 cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
 ```
 
@@ -174,7 +174,8 @@ app/test/                    unit and widget tests; support/ (fakes, shot.dart),
 rust/crates/                 acp (pure ACP), wire (frames, golden vectors),
                              keeper (daemon, records, replay log, follow, ctl),
                              host (herdr-host: serve, services, the CLI), viewer
-                             (herdr-tui), testkit (fake-acp-agent, fake-herdr,
+                             (herdr-tui), wsio (WebSocket for rex), testkit
+                             (fake-acp-agent, fake-herdr, fake-rex,
                              bench-acp-agent); docs/TUI.md, rust/README.md
 app/benchmark/               benchmarks: transfer_bench.dart (bytes on the wire,
                              the Rust fake-herdr), pane_bench.dart, startup_bench.dart,
@@ -206,6 +207,8 @@ tool/check.sh                analyze + tests
 tool/install-host.sh         installs herdr-host from a release (embedded in the app)
 tool/flutter-bin.sh          the Flutter SDK whose Dart fits pubspec.yaml
 tool/capture-prompt.sh       capture a prompt fixture from a real screen
+tool/capture-rex.sh          record a scratch rex server's answers as fixtures (it
+                             starts its own server; never point it at a real one)
 tool/capture-trace.sh        capture an agent trace (capture_trace.py)
 tool/trace_cadence.py        rewrites the traces' CADENCE.md
 tool/screenshots/            renders and frames the store screenshots

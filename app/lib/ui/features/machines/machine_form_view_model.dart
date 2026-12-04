@@ -23,6 +23,7 @@ class MachineFormValues {
     this.password = '',
     this.session = 'default',
     this.socketPath = '',
+    this.backend = Multiplexer.herdr,
   });
 
   final String label;
@@ -35,6 +36,9 @@ class MachineFormValues {
   final String password;
   final String session;
   final String socketPath;
+
+  /// What the machine's agents run in.
+  final Multiplexer backend;
 }
 
 enum TestState { idle, testing, ok, failed }
@@ -86,6 +90,9 @@ class MachineFormViewModel extends ChangeNotifier {
   /// Host key seen during the last successful test.
   String? get fingerprint => _fingerprint;
   String? get version => _version;
+
+  /// What the last passing test connected to (`herdr`, `rex`).
+  String get testedBackend => (_tested?.backend ?? Multiplexer.herdr).label;
   int get workspaceCount => _workspaces;
   bool get saving => _saving;
 
@@ -262,6 +269,7 @@ class MachineFormViewModel extends ChangeNotifier {
     auth: v.auth,
     session: v.session.isEmpty ? 'default' : v.session,
     socketPath: v.socketPath.isEmpty ? null : v.socketPath,
+    backend: v.backend,
     hostKeyFingerprint: fingerprint,
     enabled: existing?.enabled ?? true,
   );
@@ -362,7 +370,8 @@ class MachineFormViewModel extends ChangeNotifier {
         t.passphrase == v.passphrase &&
         t.password == v.password &&
         t.session == v.session &&
-        t.socketPath == v.socketPath;
+        t.socketPath == v.socketPath &&
+        t.backend == v.backend;
   }
 
   /// Stores the machine. False when nothing could be stored: [saveError]

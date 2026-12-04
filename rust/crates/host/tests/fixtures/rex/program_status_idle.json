@@ -1,0 +1,14 @@
+{
+  "records": [
+    {
+      "app": "claude-code",
+      "effective_app": "claude-code",
+      "owner": {
+        "name": "sleep",
+        "pid": 3275473
+      },
+      "state": "idle",
+      "updated_at": "2026-12-04T22:19:44.082099938+07:00"
+    }
+  ]
+}

@@ -18,6 +18,7 @@ path = "src/main.rs"
 acp.workspace = true
 keeper = { path = "../keeper" }
 wire = { path = "../wire" }
+wsio = { path = "../wsio" }
 serde.workspace = true
 serde_json.workspace = true
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }

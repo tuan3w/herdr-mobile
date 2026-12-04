@@ -1,4 +1,4 @@
-//! `herdr.mux` and `herdr.events` for any [`Backend`]: pipelined requests,
+//! `<id>.mux` and `<id>.events` (`herdr.mux`, `rex.mux`) for any [`Backend`]: pipelined requests,
 //! answers cut down to what the client reads, row deltas for the two answers
 //! that are mostly unchanged between reads, and a pruned event feed.
 //!
@@ -36,7 +36,7 @@ const WATCH_EVERY: Duration = Duration::from_millis(250);
 /// The longest `coalesce_ms` an events stream accepts.
 const MAX_COALESCE_MS: u64 = 5000;
 
-static METHODS: &[MethodSpec] = &[
+pub static HERDR_METHODS: &[MethodSpec] = &[
     MethodSpec {
         name: "mux",
         kind: MethodKind::Stream,
@@ -737,8 +737,8 @@ impl Coalescer {
 
 // ---- the service ----
 
-/// `herdr.mux` and `herdr.events` over a backend `B`: the service is named
-/// after the backend.
+/// The backend's `<id>.mux` and `<id>.events` over a backend `B`: the service
+/// is named after the backend.
 pub struct MuxService<B: Backend> {
     backend: B,
     inflight: Arc<AtomicUsize>,
@@ -839,9 +839,16 @@ impl<B: Backend> MuxService<B> {
                 });
             let projection = args.projection.as_ref();
             let outcome = if window.is_zero() {
-                pump(ctx, source.as_mut(), projection)
+                pump(ctx, backend.id(), source.as_mut(), projection)
             } else {
-                pump_coalesced(scope, ctx, source.as_mut(), projection, window)
+                pump_coalesced(
+                    scope,
+                    ctx,
+                    backend.id(),
+                    source.as_mut(),
+                    projection,
+                    window,
+                )
             };
             stop.store(true, Ordering::SeqCst);
             if watcher.is_err() {
@@ -862,10 +869,14 @@ fn projected(event: Value, projection: Option<&Value>) -> Value {
 }
 
 /// How the feed ended: quietly when the client is the one who left.
-fn feed_end(ctx: &StreamCtx, error: Option<BackendError>) -> Result<(), WireError> {
+fn feed_end(ctx: &StreamCtx, backend: &str, error: Option<BackendError>) -> Result<(), WireError> {
     match error {
         _ if ctx.done() => Ok(()),
-        None => Err(WireError::new(ErrorCode::Failed, "herdr closed the event stream").retryable()),
+        None => Err(WireError::new(
+            ErrorCode::Failed,
+            format!("{backend} closed the event stream"),
+        )
+        .retryable()),
         Some(e) => Err(wire_error(e)),
     }
 }
@@ -873,13 +884,14 @@ fn feed_end(ctx: &StreamCtx, error: Option<BackendError>) -> Result<(), WireErro
 /// Sends the feed to the client until either side ends.
 fn pump(
     ctx: &StreamCtx,
+    backend: &str,
     source: &mut dyn EventSource,
     projection: Option<&Value>,
 ) -> Result<(), WireError> {
     loop {
         match source.next_event() {
-            None => return feed_end(ctx, None),
-            Some(Err(e)) => return feed_end(ctx, Some(e)),
+            None => return feed_end(ctx, backend, None),
+            Some(Err(e)) => return feed_end(ctx, backend, Some(e)),
             Some(Ok(event)) => ctx.send_msg(&projected(event, projection))?,
         }
     }
@@ -892,6 +904,7 @@ fn pump(
 fn pump_coalesced<'scope, 'env>(
     scope: &'scope std::thread::Scope<'scope, 'env>,
     ctx: &StreamCtx,
+    backend: &str,
     source: &'env mut dyn EventSource,
     projection: Option<&Value>,
     window: Duration,
@@ -940,7 +953,7 @@ fn pump_coalesced<'scope, 'env>(
         for out in co.drain() {
             ctx.send_msg(&out)?;
         }
-        return feed_end(ctx, ended);
+        return feed_end(ctx, backend, ended);
     }
 }
 
@@ -979,7 +992,7 @@ impl<B: Backend> Service for MuxService<B> {
     }
 
     fn methods(&self) -> &'static [MethodSpec] {
-        METHODS
+        self.backend.methods()
     }
 
     fn availability(&self, hello: &ClientHello) -> ServiceStatus {
@@ -1358,19 +1371,23 @@ mod tests {
 
     #[test]
     fn the_args_examples_in_the_catalog_parse_into_the_typed_args() {
-        let mux = METHODS.iter().find(|m| m.name == "mux").expect("mux");
-        let args: MuxArgs = serde_json::from_str(mux.args_example).expect("mux args");
-        assert_eq!(args.origin.session.as_deref(), Some("default"));
-        assert_eq!(args.origin.socket, None);
-        assert_eq!(args.delta.min_chars, 512);
-        assert_eq!(args.delta.keep_chars, 4_194_304);
-        assert!(args.projections.contains_key("pane.read"));
-        let events = METHODS.iter().find(|m| m.name == "events").expect("events");
-        let args: EventsArgs = serde_json::from_str(events.args_example).expect("events args");
-        assert_eq!(args.subscriptions.len(), 1);
-        assert!(args.projection.is_some());
-        for m in METHODS {
-            serde_json::from_str::<Value>(m.result_example).expect("result example is JSON");
+        // Every backend's catalog: the same typed args parse them.
+        let rex = crate::backend::rex::RexBackend::new();
+        for catalog in [HERDR_METHODS, rex.methods()] {
+            let mux = catalog.iter().find(|m| m.name == "mux").expect("mux");
+            let args: MuxArgs = serde_json::from_str(mux.args_example).expect("mux args");
+            assert_eq!(args.origin.session.as_deref(), Some("default"));
+            assert_eq!(args.origin.socket, None);
+            assert_eq!(args.delta.min_chars, 512);
+            assert_eq!(args.delta.keep_chars, 4_194_304);
+            assert!(args.projections.contains_key("pane.read"));
+            let events = catalog.iter().find(|m| m.name == "events").expect("events");
+            let args: EventsArgs = serde_json::from_str(events.args_example).expect("events args");
+            assert_eq!(args.subscriptions.len(), 1);
+            assert!(args.projection.is_some());
+            for m in catalog {
+                serde_json::from_str::<Value>(m.result_example).expect("result example is JSON");
+            }
         }
     }
 

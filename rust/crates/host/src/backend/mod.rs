@@ -1,11 +1,13 @@
-//! What a multiplexer backend (herdr today, rex later) gives the generic mux:
+//! What a multiplexer backend (herdr, rex) gives the generic mux:
 //! its own JSON request/response vocabulary and its own event feed. Pipelining,
 //! projection pruning, row deltas and compression live in [`crate::mux`] and
 //! work over any backend; a new backend is one module here, one line in
 //! [`crate::registry`] and a client adapter.
 
 pub mod herdr;
+pub mod rex;
 
+use crate::service::MethodSpec;
 use serde_json::Value;
 use std::fmt;
 use wire::{ClientHello, ServiceStatus};
@@ -52,6 +54,13 @@ impl std::error::Error for BackendError {}
 pub trait Backend: Send + Sync + 'static {
     /// Also the name of the service it powers (`herdr`).
     fn id(&self) -> &'static str;
+
+    /// The methods of the service this backend powers, for the catalog
+    /// (`herdr-host api`): by default herdr's, since the generic mux is herdr's
+    /// port.
+    fn methods(&self) -> &'static [MethodSpec] {
+        crate::mux::HERDR_METHODS
+    }
 
     /// Whether this backend is reachable for `hello` (its `herdr` section names
     /// the session or socket the client wants). Cheap: called for every HELLO

@@ -149,7 +149,11 @@ the host keys. If you did not, treat it as a warning that something between
 the phone and the machine is not what it was, and do not reconnect until you
 know why. To accept a new key, remove the machine and add it again.
 
-**Advanced.** Two optional fields:
+**Advanced.** `Runs` says what the machine's agents run in: `herdr` (the
+default) or `rex`. For a machine that runs both, add it twice. With `rex` the
+`herdr session` field goes away and `Rex socket path (optional)` takes its
+place: leave it blank unless rex is not at its default place (always set it on
+macOS). Two optional fields for herdr:
 
 - `herdr session`: a named herdr session. Named sessions need herdr 0.9+ on
   the machine. Blank means the default session.
@@ -781,6 +785,7 @@ coming back to the app, reconnects at once. Errors that retrying can't fix
 | `Sign-in was not approved in time. Retry to get a new link.` | Tap `Retry` and approve the new link. |
 | `This machine runs a regular SSH server (<name>), not Tailscale SSH.` | `Tailscale` sign-in needs Tailscale SSH on the machine. A Mac, or any host without it, runs plain OpenSSH: pick `Private key` or `Password`. The Tailscale address still works as `Host`. |
 | `need herdr >= 0.9 or socat on this host` | Update herdr, or install `socat`. If herdr 0.9+ is installed but not found, put it on the PATH of a non-interactive SSH login or in `~/.local/bin`. |
+| `Rex isn't running (no socket at <path>)` | rex isn't running for that user, or its socket is elsewhere: start rex, or set `Rex socket path (optional)` under `Advanced` (`Runs` must be `rex`). |
 | `no herdr socket at <path> for session <name>` | herdr isn't running for that user and session, or its socket is elsewhere: start herdr, check `herdr session` under `Advanced`, or set `API socket path (optional)`. |
 | `herdr on this host has no remote-api-bridge; set a socket path for session <name>` | A named session on herdr older than 0.9: update herdr or set `API socket path (optional)`. |
 | `Needs the agent helper on this machine.` (agent sessions, attaching a file, `Ports`) | The helper is not on that machine and could not be put there. Check that the machine can reach github.com, has `curl` or `wget` and `sha256sum` or `shasum`, and is Linux or macOS on x86-64 or arm64; or install it by hand (section 1). Terminal agents and the board work without it if herdr 0.9+ or `socat` is there. |

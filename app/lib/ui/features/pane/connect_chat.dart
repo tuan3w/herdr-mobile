@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/models/machine_profile.dart' show Multiplexer;
 import '../../../data/repositories/machine_connection.dart';
 import '../../../data/services/herdr_api.dart' show HerdrUnsupportedException;
 import '../../../data/services/herdr_transport.dart' show HerdrApiException, HerdrTransportException;
 import '../../../data/words/agent_names.dart';
+import '../../../data/words/error_words.dart' show unsupportedOn;
 
 import 'package:herdr_mobile/ui/core/kit.dart';
 
@@ -35,7 +37,12 @@ Future<void> showConnectChat(BuildContext context, MachineConnection machine, St
     toaster.show('Installed on ${machine.profile.label}. Resume the session to read it as a chat.');
   } on HerdrUnsupportedException {
     toaster.show(
-      'This herdr is too old to install it. Run herdr integration install $target on the machine.',
+      unsupportedOn(
+            machine.profile.backend,
+            'agent hook installs',
+            herdr: 'This herdr is too old to install it. Run herdr integration install $target on the machine.',
+          ) +
+          (machine.profile.backend == Multiplexer.rex ? ' Agent status comes from the agent itself.' : ''),
       kind: ToastKind.failed,
     );
   } on HerdrApiException catch (e) {

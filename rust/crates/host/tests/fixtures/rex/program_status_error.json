@@ -1,0 +1,15 @@
+{
+  "records": [
+    {
+      "app": "claude-code",
+      "effective_app": "claude-code",
+      "msg": "tool crashed",
+      "owner": {
+        "name": "sleep",
+        "pid": 3275518
+      },
+      "state": "error",
+      "updated_at": "2026-12-04T22:19:44.08815884+07:00"
+    }
+  ]
+}

@@ -28,6 +28,11 @@ final class Unlinked extends LogLocation {
   final String why;
 }
 
+/// Why a pane of a rex machine cannot be read as a chat: rex does not say which
+/// session an agent runs (herdr's hook does), so the app cannot find its log.
+String rexUnlinkedWhy(String agent) =>
+    'Rex doesn’t tell the app which session this $agent runs, so it can’t be read as a chat. Use the terminal.';
+
 /// Finds the log of the agent in a pane. Every file access goes through
 /// `machine.files` (SFTP): nothing is put in a shell, and every path built from
 /// a log, a pid or a session id is validated before it is used.

@@ -1,5 +1,13 @@
 # Rex protocol: can it replace herdr as a herdr-mobile backend?
 
+> **Superseded where it differs.** What shipped is not the backend-neutral
+> `AgentBoard` sketched below: the host's rex backend speaks *herdr's*
+> vocabulary to the app (`session.snapshot`, `pane.read`, `pane_updated`), so no
+> repository changed. The measured facts, and where this note was wrong (the
+> `hello` needs `api_revision`; `block.method` takes `args` and short method
+> names; the `AgentBoard` plan), are in `spike.md`; the design is in
+> `docs/ARCHITECTURE.md` "A machine that runs rex".
+
 Research note, 23 Nov 2026. Rex is Superlogical's (Mitchell Hashimoto's)
 terminal multiplexer, in public beta (`rex` 0.1.0-preview.21, api revision 18).
 The question: can the phone app talk to a Rex server the way it talks to herdr

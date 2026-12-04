@@ -9,13 +9,17 @@ import '../models/web_bridge.dart';
 /// Connection-level failure: unreachable host, auth failure, dropped channel,
 /// missing bridge. Retryable by reconnecting.
 class HerdrTransportException implements Exception {
-  const HerdrTransportException(this.message, {this.fatal = false});
+  const HerdrTransportException(this.message, {this.fatal = false, this.plain = false});
 
   final String message;
 
   /// True when retrying cannot help without user action (bad credentials,
   /// changed host key, no bridge on the remote).
   final bool fatal;
+
+  /// The message is already a sentence for the person (a rex that is not
+  /// running, with its reason): shown as it is, while Retry still applies.
+  final bool plain;
 
   @override
   String toString() => message;

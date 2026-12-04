@@ -6,6 +6,7 @@ import '../../../data/models/herdr_models.dart';
 import '../../../data/repositories/machine_connection.dart';
 import '../../../data/services/herdr_api.dart';
 import '../../../data/services/herdr_transport.dart';
+import '../../../data/words/error_words.dart' show unsupportedOn;
 
 /// Renames and closes things on one machine. Every method returns null when it
 /// worked and a sentence for the person when it did not, and refreshes the
@@ -110,9 +111,13 @@ class MachineActions {
       await call();
     } on HerdrUnsupportedException {
       final v = machine.snapshot.version;
-      problem =
-          'herdr${v.isEmpty ? '' : ' $v'} on ${machine.profile.label} can’t do this. '
-          'Update herdr on that machine.';
+      problem = unsupportedOn(
+        machine.profile.backend,
+        'that',
+        herdr:
+            'herdr${v.isEmpty ? '' : ' $v'} on ${machine.profile.label} can’t do this. '
+            'Update herdr on that machine.',
+      );
     } on HerdrApiException catch (e) {
       if (e.isNotFound) {
         problem = goneIsFine ? null : 'It was already closed on the machine.';

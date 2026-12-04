@@ -1,5 +1,5 @@
 //! Test fixtures for herdr-mobile (never shipped): the binaries `fake-acp-agent`,
-//! `fake-herdr` and `bench-acp-agent`, and this library, which finds them.
+//! `fake-herdr`, `fake-rex` and `bench-acp-agent`, and this library, which finds them.
 //!
 //! Rust tests ask [`bin`] for a path; Dart tests read `HERDR_TESTKIT_DIR`.
 

@@ -62,6 +62,7 @@ class MuxClient {
     required this.requestTimeout,
     required Duration heartbeatInterval,
     required Duration heartbeatTimeout,
+    required this.name,
     Duration Function()? clock,
   }) : _heartbeatInterval = heartbeatInterval, // ignore: prefer_initializing_formals
        _heartbeatTimeout = heartbeatTimeout, // ignore: prefer_initializing_formals
@@ -101,12 +102,14 @@ class MuxClient {
     Duration heartbeatTimeout = const Duration(seconds: 5),
     Duration Function()? clock,
     bool waitForReady = true,
+    String name = 'herdr',
   }) async {
     final client = MuxClient._(
       channel,
       requestTimeout: requestTimeout,
       heartbeatInterval: heartbeatInterval,
       heartbeatTimeout: heartbeatTimeout,
+      name: name,
       clock: clock,
     );
     final ready = client._listen(startupTimeout).then<void>((_) {
@@ -130,6 +133,10 @@ class MuxClient {
 
   final MuxChannel _channel;
   final Duration requestTimeout;
+
+  /// What the machine runs (`herdr`, `rex`): the word in every message that
+  /// names the other end.
+  final String name;
   Duration _heartbeatInterval;
   Duration _heartbeatTimeout;
 
@@ -204,12 +211,12 @@ class MuxClient {
           // other failure is the link.
           fail(e is MuxUnavailable ? e : MuxUnavailable('mux channel failed: $e', linkLost: true));
         } else {
-          _die(MuxDeath.closed, 'herdr connection lost: $e');
+          _die(MuxDeath.closed, '$name connection lost: $e');
         }
       },
       onDone: () async {
         if (ready.isCompleted) {
-          _die(MuxDeath.closed, 'herdr connection closed');
+          _die(MuxDeath.closed, '$name connection closed');
           return;
         }
         final code = await _channel.exitCode
@@ -255,14 +262,14 @@ class MuxClient {
     Duration timeout, {
     int? have,
   }) async {
-    if (!_alive) throw const HerdrTransportException('herdr connection lost');
+    if (!_alive) throw HerdrTransportException('$name connection lost');
     final reply = _pending[id] = Completer<Object?>();
     try {
       _channel.send(jsonEncode({'id': id, 'method': method, 'params': params, 'mux_have': ?have}));
     } on Object catch (e) {
       _pending.remove(id);
-      _die(MuxDeath.closed, 'herdr connection lost: $e');
-      throw HerdrTransportException('herdr connection lost: $e');
+      _die(MuxDeath.closed, '$name connection lost: $e');
+      throw HerdrTransportException('$name connection lost: $e');
     }
     try {
       return await reply.future.timeout(timeout);
@@ -284,7 +291,7 @@ class MuxClient {
     try {
       decoded = await _exchange('m${_nextId++}', method, params, requestTimeout, have: basis?.seq);
     } on TimeoutException {
-      throw HerdrTransportException('herdr did not answer $method in time');
+      throw HerdrTransportException('$name did not answer $method in time');
     } finally {
       if (owns) _reading.remove(key);
     }
@@ -335,7 +342,7 @@ class MuxClient {
           : null;
       if (rebuilt == null) {
         _drop(key);
-        throw HerdrTransportException('herdr sent a $method answer we cannot rebuild');
+        throw HerdrTransportException('$name sent a $method answer we cannot rebuild');
       }
       rows = rebuilt;
       if (!snapshot) {
@@ -361,7 +368,7 @@ class MuxClient {
       final whole = _snapshotFromRows(rows);
       if (whole == null) {
         _drop(key);
-        throw const HerdrTransportException('herdr sent a snapshot we cannot read');
+        throw HerdrTransportException('$name sent a snapshot we cannot read');
       }
       (result! as Map<String, dynamic>)['snapshot'] = whole;
     }
@@ -404,7 +411,7 @@ class MuxClient {
     try {
       await _exchange('hb${_nextId++}', 'ping', const {}, _heartbeatTimeout);
     } on TimeoutException {
-      _die(MuxDeath.unresponsive, 'herdr connection stopped responding');
+      _die(MuxDeath.unresponsive, '$name connection stopped responding');
     } on HerdrTransportException {
       // already dead
     } finally {
@@ -433,7 +440,7 @@ class MuxClient {
   }
 
   /// Kills the client now; in-flight requests fail with a retryable error.
-  void close() => _die(MuxDeath.closed, 'herdr connection closed');
+  void close() => _die(MuxDeath.closed, '$name connection closed');
 }
 
 /// The rows of a `pane.read` answer (of [chars] characters of text) and the

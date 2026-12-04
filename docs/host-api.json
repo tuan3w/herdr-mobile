@@ -407,6 +407,66 @@
       ]
     },
     {
+      "name": "rex",
+      "methods": [
+        {
+          "name": "mux",
+          "kind": "stream",
+          "class": "interactive",
+          "summary": "Pipelined requests to rex, in herdr's request vocabulary (session.snapshot, pane.read, pane.send_keys, ...): the host sends one MSG {\"ready\":true} once rex is reachable (END error `unavailable` before it when it is not), then the client sends MSG {id,method,params,have?} per request and gets exactly one MSG per request, out of order: herdr's response object, cut down by projections[method]. rex has no worktrees, agent hooks or splits: those answer herdr's `unknown variant`. session.snapshot and pane.read answers carry seq and rows or a delta against the answer `have` names. The rex socket is the HELLO's herdr.socket (else rex's default); herdr.session is unused.",
+          "args": {
+            "session": "default",
+            "socket": null,
+            "projections": {
+              "pane.read": {
+                "id": true,
+                "error": true,
+                "result": {
+                  "read": {
+                    "text": true,
+                    "truncated": true
+                  }
+                }
+              }
+            },
+            "delta": {
+              "min_chars": 512,
+              "max_rows": 4000,
+              "keep": 256,
+              "keep_chars": 4194304
+            }
+          },
+          "result": {}
+        },
+        {
+          "name": "events",
+          "kind": "stream",
+          "class": "interactive",
+          "summary": "rex's changes as herdr's event feed. First MSG is the acknowledgement; then one MSG per event cut down to `projection`: pane_updated, pane_agent_status_changed, pane_created/closed/exited, tab_* , workspace_*, layout_updated (rex has no output event on its control plane, so a pane read in the last 15 s is polled for screen changes while a subscriber asks for pane.updated). Optional `coalesce_ms` as for herdr.events.",
+          "args": {
+            "session": "default",
+            "socket": null,
+            "subscriptions": [
+              {
+                "type": "pane.updated"
+              }
+            ],
+            "projection": {
+              "event": true,
+              "data": {
+                "pane": {
+                  "pane_id": true,
+                  "agent_status": true
+                }
+              }
+            },
+            "coalesce_ms": 250
+          },
+          "result": {}
+        }
+      ]
+    },
+    {
       "name": "transfer",
       "methods": [
         {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../acp/agent_host.dart' show AgentHostException;
 import '../models/herdr_models.dart';
+import '../models/machine_profile.dart' show Multiplexer;
 import '../services/herdr_api.dart';
 import '../services/herdr_transport.dart';
 import '../words/agent_names.dart';
@@ -40,6 +41,7 @@ class BatchTarget {
     required this.kind,
     required this.machineId,
     required this.machineLabel,
+    this.backend = Multiplexer.herdr,
     required this.title,
     required this.agent,
     required this.status,
@@ -63,6 +65,7 @@ class BatchTarget {
     kind: BatchKind.terminal,
     machineId: machine.profile.id,
     machineLabel: machine.profile.label,
+    backend: machine.profile.backend,
     title: title,
     agent: agent,
     status: status,
@@ -101,6 +104,7 @@ class BatchTarget {
       kind: BatchKind.session,
       machineId: machine.profile.id,
       machineLabel: machine.profile.label,
+      backend: machine.profile.backend,
       title: session.title,
       agent: session.agentLabel,
       status: status,
@@ -124,6 +128,9 @@ class BatchTarget {
   final BatchKind kind;
   final String machineId;
   final String machineLabel;
+
+  /// What the machine runs, for the words of a refusal.
+  final Multiplexer backend;
   final String title;
 
   /// `claude`, `Claude Code`.
@@ -300,7 +307,7 @@ Future<BatchResult> runBatch(BatchPlan plan, {String text = ''}) async {
           BatchAction.close => run[i].close(),
         };
       } on Exception catch (e) {
-        errors[i] = _words(e);
+        errors[i] = _words(e, run[i].backend);
       }
     }
     final settle = [for (final i in indexes) run[i].settle].nonNulls.firstOrNull;
@@ -328,9 +335,9 @@ Future<BatchResult> runBatch(BatchPlan plan, {String text = ''}) async {
   );
 }
 
-String _words(Exception e) {
+String _words(Exception e, Multiplexer backend) {
   final text = switch (e) {
-    HerdrUnsupportedException() => 'this herdr can’t do that, update it',
+    HerdrUnsupportedException() => unsupportedOn(backend, 'that action', herdr: 'this herdr can’t do that, update it'),
     HerdrApiException() => describeError(e),
     HerdrTransportException(:final message) => message,
     AgentHostException(:final message) => message,

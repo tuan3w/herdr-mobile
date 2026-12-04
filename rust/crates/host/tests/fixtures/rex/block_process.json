@@ -1,0 +1,24 @@
+{
+  "child": {
+    "argv0": "sleep",
+    "cwd": "/scratch/work",
+    "invoked_path": "/usr/bin/sleep",
+    "name": "sleep",
+    "path": "/usr/lib/cargo/bin/coreutils/sleep",
+    "pid": 3275527,
+    "user": "u",
+    "user_id": 1000
+  },
+  "foreground": {
+    "argv0": "sleep",
+    "cwd": "/scratch/work",
+    "invoked_path": "/usr/bin/sleep",
+    "name": "sleep",
+    "path": "/usr/lib/cargo/bin/coreutils/sleep",
+    "pid": 3275527,
+    "user": "u",
+    "user_id": 1000
+  },
+  "home": "/home/u",
+  "last_exit": null
+}

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../../data/models/herdr_models.dart';
 import '../../../data/models/machine_layout.dart';
+import '../../../data/models/machine_profile.dart' show Multiplexer;
 import '../../../data/repositories/machine_connection.dart';
 import 'approval_button.dart';
 import '../../../data/words/place_name.dart';
@@ -92,7 +93,7 @@ class _MachineViewState extends State<_MachineView> {
                 ),
                 if (snap.version.isNotEmpty)
                   TextSpan(
-                    text: ' · herdr ${snap.version}',
+                    text: ' · ${machine.profile.backend.label} ${snap.version}',
                     style: Type.secondary.copyWith(color: ds.textMuted),
                   ),
               ],
@@ -187,11 +188,13 @@ class _MachineViewState extends State<_MachineView> {
                 ),
               ),
             if (snap.workspaces.isEmpty && machine.isLive)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 hasScrollBody: false,
                 child: EmptyState(
                   title: 'No workspaces',
-                  message: 'Create a workspace in herdr and it will show up here.',
+                  message: machine.profile.backend == Multiplexer.rex
+                      ? 'Start an agent in rex and it will show up here.'
+                      : 'Create a workspace in herdr and it will show up here.',
                 ),
               )
             else

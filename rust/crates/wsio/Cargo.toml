@@ -1,0 +1,14 @@
+[package]
+name = "wsio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "A small blocking WebSocket (RFC 6455) client and server over any Read/Write, for rex's local control socket and its test double"
+
+[dependencies]
+sha1 = "0.10"
+
+[lints]
+workspace = true

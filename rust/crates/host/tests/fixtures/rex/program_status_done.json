@@ -1,0 +1,14 @@
+{
+  "records": [
+    {
+      "app": "codex",
+      "effective_app": "codex",
+      "owner": {
+        "name": "dash",
+        "pid": 3275510
+      },
+      "state": "done",
+      "updated_at": "2026-12-04T22:19:44.094190174+07:00"
+    }
+  ]
+}
