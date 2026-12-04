@@ -15,6 +15,12 @@ import 'machine_form_view_model.dart';
 
 final _sessionName = RegExp(r'^[A-Za-z0-9._-]+$');
 
+/// rex's socket must be an absolute path (empty is allowed: rex's default).
+String? _rexSocketError(String? v) {
+  final t = v?.trim() ?? '';
+  return t.isNotEmpty && !t.startsWith('/') ? 'Use an absolute path' : null;
+}
+
 String? _sessionError(String? v) {
   final t = v?.trim() ?? '';
   return t.isNotEmpty && !_sessionName.hasMatch(t) ? 'Letters, digits, . _ - only' : null;
@@ -68,6 +74,7 @@ class _Form extends StatefulWidget {
 class _FormState extends State<_Form> with RestorationMixin {
   final _formKey = GlobalKey<FormState>();
   final _sessionKey = GlobalKey();
+  final _socketKey = GlobalKey();
 
   // Plain fields survive process death. The key, passphrase and password are
   // deliberately not restorable: restoration state is written to disk.
@@ -78,8 +85,11 @@ class _FormState extends State<_Form> with RestorationMixin {
   late final _sessionR = RestorableTextEditingController(text: widget.existing?.session ?? 'default');
   late final _socketR = RestorableTextEditingController(text: widget.existing?.socketPath);
   late final _authR = RestorableInt((widget.existing?.auth ?? SshAuth.key).index);
+  late final _backendR = RestorableInt((widget.existing?.backend ?? Multiplexer.herdr).index);
   late final _advancedR = RestorableBool(
-    (widget.existing?.session ?? 'default') != 'default' || (widget.existing?.socketPath ?? '').isNotEmpty,
+    (widget.existing?.session ?? 'default') != 'default' ||
+        (widget.existing?.socketPath ?? '').isNotEmpty ||
+        (widget.existing?.backend ?? Multiplexer.herdr) != Multiplexer.herdr,
   );
   // Whether a generated key is held as a draft in secure storage. Only the
   // flag is restorable; the key itself never enters restoration state.
@@ -97,6 +107,7 @@ class _FormState extends State<_Form> with RestorationMixin {
   TextEditingController get _session => _sessionR.value;
   TextEditingController get _socket => _socketR.value;
   SshAuth get _auth => SshAuth.values[_authR.value];
+  Multiplexer get _backend => Multiplexer.values[_backendR.value];
   bool get _advanced => _advancedR.value;
 
   bool get _editing => widget.existing != null;
@@ -119,6 +130,7 @@ class _FormState extends State<_Form> with RestorationMixin {
     registerForRestoration(_sessionR, 'session');
     registerForRestoration(_socketR, 'socket');
     registerForRestoration(_authR, 'auth');
+    registerForRestoration(_backendR, 'backend');
     registerForRestoration(_advancedR, 'advanced');
     registerForRestoration(_keyDraftR, 'key_draft');
     if (initialRestore) {
@@ -154,6 +166,7 @@ class _FormState extends State<_Form> with RestorationMixin {
       r.dispose();
     }
     _authR.dispose();
+    _backendR.dispose();
     _advancedR.dispose();
     _keyDraftR.dispose();
     for (final c in [_key, _passphrase, _password]) {
@@ -173,6 +186,7 @@ class _FormState extends State<_Form> with RestorationMixin {
     password: _password.text,
     session: _session.text.trim(),
     socketPath: _socket.text.trim(),
+    backend: _backend,
   );
 
   Future<void> _paste() async {
@@ -229,7 +243,9 @@ class _FormState extends State<_Form> with RestorationMixin {
   /// so a bad session name there would slip through: open the section and
   /// validate again once its fields exist.
   bool _validate() {
-    final hiddenProblem = !_advanced && _sessionError(_session.text) != null;
+    final hiddenProblem =
+        !_advanced &&
+        (_backend == Multiplexer.rex ? _rexSocketError(_socket.text) : _sessionError(_session.text)) != null;
     if (hiddenProblem) {
       setState(() => _advancedR.value = true);
       _validateOnceMounted();
@@ -243,7 +259,7 @@ class _FormState extends State<_Form> with RestorationMixin {
   void _validateOnceMounted([int frames = 0]) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_sessionKey.currentContext != null) {
+      if (_sessionKey.currentContext != null || _socketKey.currentContext != null) {
         _formKey.currentState?.validate();
       } else if (frames < 60) {
         _validateOnceMounted(frames + 1);
@@ -323,6 +339,7 @@ class _FormState extends State<_Form> with RestorationMixin {
         _session.text != (e?.session ?? 'default') ||
         _socket.text != (e?.socketPath ?? '') ||
         _auth != (e?.auth ?? SshAuth.key) ||
+        _backend != (e?.backend ?? Multiplexer.herdr) ||
         _key.text.trim().isNotEmpty ||
         _passphrase.text.isNotEmpty ||
         _password.text.isNotEmpty;
@@ -341,6 +358,7 @@ class _FormState extends State<_Form> with RestorationMixin {
       _session,
       _socket,
       _authR,
+      _backendR,
       _key,
       _passphrase,
       _password,
@@ -485,7 +503,7 @@ class _FormState extends State<_Form> with RestorationMixin {
                             Padding(
                               padding: gutter,
                               child: Text(
-                                'herdr is reached over SSH. Nothing is exposed publicly and no '
+                                '${_backend.label} is reached over SSH. Nothing is exposed publicly and no '
                                 'relay is involved.',
                                 style: Type.compact.copyWith(color: ds.textSecondary),
                               ),
@@ -604,19 +622,36 @@ class _FormState extends State<_Form> with RestorationMixin {
                               open: _advanced,
                               child: FormPanel(
                                 children: [
-                                  LabeledField(
-                                    key: _sessionKey,
-                                    label: 'herdr session',
-                                    controller: _session,
-                                    helper: 'Named sessions need herdr 0.9+ on the machine',
-                                    validator: _sessionError,
+                                  _RunsPicker(
+                                    value: _backend,
+                                    onChanged: (b) {
+                                      setState(() => _backendR.value = b.index);
+                                      vm.invalidateTest();
+                                    },
                                   ),
-                                  LabeledField(
-                                    label: 'API socket path (optional)',
-                                    controller: _socket,
-                                    hint: '~/.config/herdr/herdr.sock',
-                                    helper: 'Only used when herdr lacks remote-api-bridge',
-                                  ),
+                                  if (_backend == Multiplexer.herdr) ...[
+                                    LabeledField(
+                                      key: _sessionKey,
+                                      label: 'herdr session',
+                                      controller: _session,
+                                      helper: 'Named sessions need herdr 0.9+ on the machine',
+                                      validator: _sessionError,
+                                    ),
+                                    LabeledField(
+                                      label: 'API socket path (optional)',
+                                      controller: _socket,
+                                      hint: '~/.config/herdr/herdr.sock',
+                                      helper: 'Only used when herdr lacks remote-api-bridge',
+                                    ),
+                                  ] else
+                                    LabeledField(
+                                      key: _socketKey,
+                                      label: 'Rex socket path (optional)',
+                                      controller: _socket,
+                                      hint: '/run/user/1000/rex/server.sock',
+                                      helper: 'Only needed when rex isn’t at its default location',
+                                      validator: _rexSocketError,
+                                    ),
                                 ],
                               ),
                             ),
@@ -719,6 +754,39 @@ class _AuthPicker extends StatelessWidget {
   }
 }
 
+/// What the machine's agents run in. Under Advanced: almost every machine runs
+/// herdr, which is the default.
+class _RunsPicker extends StatelessWidget {
+  const _RunsPicker({required this.value, required this.onChanged});
+
+  final Multiplexer value;
+  final ValueChanged<Multiplexer> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = context.ds;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Gap.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: Gap.xs),
+            child: ExcludeSemantics(
+              child: Text('Runs', style: Type.label.copyWith(color: ds.textSecondary)),
+            ),
+          ),
+          Segmented<Multiplexer>(
+            value: value,
+            onChanged: onChanged,
+            options: [for (final m in Multiplexer.values) SegmentOption(m, m.label)],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The form's one status panel: a sign-in to approve, the test's result, or
 /// why Save stored nothing.
 class _TestResult extends StatelessWidget {
@@ -745,7 +813,7 @@ class _TestResult extends StatelessWidget {
             TestState.ok => (
               ds.done,
               LucideIcons.circleCheck,
-              'Connected · herdr ${vm.version}',
+              'Connected · ${vm.testedBackend} ${vm.version}',
               '${countOf(vm.workspaceCount, 'workspace')}'
                   '${vm.fingerprint == null ? '' : '\nHost key ${vm.fingerprint}'}',
             ),

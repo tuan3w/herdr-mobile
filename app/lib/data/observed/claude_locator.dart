@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../models/herdr_models.dart';
+import '../models/machine_profile.dart' show Multiplexer;
 import '../models/remote_file.dart';
 import '../repositories/fleet_agent.dart';
 import '../repositories/machine_connection.dart';
@@ -45,8 +46,10 @@ class ClaudeLocator implements SessionLogLocator {
   bool mayLocate(Pane pane) => FleetAgent.kindOf(pane) == 'claude';
 
   @override
-  Future<LogLocation> locate(MachineConnection machine, Pane pane) =>
-      locateWith(machine.files, machine.api.paneProcessInfo, pane);
+  Future<LogLocation> locate(MachineConnection machine, Pane pane) async {
+    if (machine.profile.backend == Multiplexer.rex) return Unlinked(rexUnlinkedWhy('Claude Code'));
+    return locateWith(machine.files, machine.api.paneProcessInfo, pane);
+  }
 
   Future<LogLocation> locateWith(RemoteFiles files, PaneProcesses processes, Pane pane) async {
     // The running process is the truth about which session the pane runs: the

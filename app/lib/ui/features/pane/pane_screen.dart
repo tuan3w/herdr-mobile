@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../../../data/acp/prompt_content.dart' show composePrompt;
 import '../../../data/models/herdr_models.dart';
+import '../../../data/models/machine_profile.dart' show Multiplexer;
 import '../../../data/repositories/agent_session.dart' show Preconnect;
 import '../../../data/repositories/agent_screens.dart';
 import '../../../data/repositories/fleet_repository.dart';
@@ -260,6 +261,11 @@ class _PaneScreenState extends State<PaneScreen> {
             SheetAction(
               label: 'Read as chat…',
               icon: HerdrIcons.message,
+              // rex says no session: there is no hook to install, and the row
+              // says so instead of leading to a failure.
+              unavailable: machine.profile.backend == Multiplexer.rex
+                  ? 'Rex doesn’t tell the app which session an agent runs.'
+                  : null,
               onTap: () => unawaited(showConnectChat(context, machine, _paneId, connectTarget)),
             ),
           _duplicateAction(),

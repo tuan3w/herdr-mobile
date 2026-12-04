@@ -417,6 +417,7 @@ dependencies = [
  "testkit",
  "unicode-properties",
  "wire",
+ "wsio",
 ]
 
 [[package]]
@@ -1167,6 +1168,7 @@ dependencies = [
  "serde_json",
  "signal-hook",
  "tempfile",
+ "wsio",
 ]
 
 [[package]]
@@ -1411,6 +1413,13 @@ dependencies = [
  "flate2",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "wsio"
+version = "0.1.0"
+dependencies = [
+ "sha1",
 ]
 
 [[package]]

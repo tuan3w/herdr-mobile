@@ -13,7 +13,9 @@ pub struct ClientInfo {
     pub version: String,
 }
 
-/// Where the client wants herdr looked for.
+/// Where the client wants the machine's multiplexer looked for: herdr's session
+/// and socket, or rex's socket (the machine's `Runs` choice picks the service;
+/// for rex `session` is unused and `socket` is rex's own socket).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HerdrHello {
     #[serde(default = "default_session")]

@@ -1,0 +1,8 @@
+{
+  "api_revision": 18,
+  "built_at": "2026-11-17T18:23:18Z",
+  "commit": "202b1b3fc0219883112258a8d0f9f95e2d47daa9",
+  "dirty": false,
+  "platform": "linux_amd64",
+  "rex_version": "0.1.0-preview.21"
+}

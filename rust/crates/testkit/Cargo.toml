@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish = false
-description = "Test fixtures for herdr-mobile: a scripted ACP agent, a deterministic herdr socket, a benchmark agent"
+description = "Test fixtures for herdr-mobile: a scripted ACP agent, a deterministic herdr socket, a scripted rex control socket, a benchmark agent"
 
 [lib]
 name = "testkit"
@@ -14,6 +14,7 @@ path = "src/lib.rs"
 [dependencies]
 serde_json.workspace = true
 signal-hook = "0.3"
+wsio = { path = "../wsio" }
 
 [dev-dependencies]
 tempfile = "3"

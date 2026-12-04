@@ -200,6 +200,27 @@ class SshTransport implements HerdrTransport {
   // the bridge.
   DateTime? _muxRetryAt;
   static const _muxRetryDelay = Duration(seconds: 30);
+  // Why the mux (or the event subscription) was refused, for a machine that
+  // has no bridge to fall back on (rex).
+  String? _muxReason;
+
+  /// The mux or an event subscription was refused: the bridge takes the next
+  /// requests for [_muxRetryDelay], on a machine that has one.
+  void _muxDown(String reason) {
+    _muxRetryAt = DateTime.now().add(_muxRetryDelay);
+    _muxReason = reason;
+  }
+
+  /// What a rex machine answers where a herdr machine falls back to its
+  /// bridge: there is none, and the person is told what the host said (rex not
+  /// running, no socket) instead of being shown a herdr failure.
+  HerdrTransportException _rexUnavailable() {
+    final why = _muxReason ?? 'the agent helper could not reach it';
+    final startsWithRex = why.toLowerCase().startsWith('rex');
+    return HerdrTransportException(
+      startsWithRex ? '${why[0].toUpperCase()}${why.substring(1)}' : 'Rex isn’t available here: $why',
+    );
+  }
 
   /// The window in which the host holds back repeats of a pane's update on an
   /// event stream (`coalesce_ms` of `herdr.events`).
@@ -651,7 +672,7 @@ class SshTransport implements HerdrTransport {
             // not installable: remembered in [_hostRetryAt]
           }
         }
-        _muxRetryAt = DateTime.now().add(_muxRetryDelay);
+        _muxDown(e.message);
         return _bridgeRequest(method, params);
       }
     }
@@ -671,7 +692,7 @@ class SshTransport implements HerdrTransport {
       return await (_muxStart ??= _startMux().whenComplete(() => _muxStart = null));
     } on MuxUnavailable catch (e) {
       if (e.linkLost) throw HerdrTransportException('Connection lost: $e');
-      _muxRetryAt = DateTime.now().add(_muxRetryDelay);
+      _muxDown(e.message);
       return null;
     }
   }
@@ -698,7 +719,7 @@ class SshTransport implements HerdrTransport {
       // a stream that remembers the last ones costs far less than frames that do
       // not (the python mux did this for requests, ~16 bytes each instead of ~150).
       channel = HostMuxChannel(
-        link.open('herdr', 'mux', {
+        link.open(profile.backend.service, 'mux', {
           'projections': muxProjections,
           'delta': {
             'min_chars': muxDeltaMin,
@@ -720,6 +741,7 @@ class SshTransport implements HerdrTransport {
       heartbeatInterval: started.muxInterval,
       heartbeatTimeout: started.muxTimeout,
       clock: _livenessClock,
+      name: profile.backend.label,
     );
     if (epoch != _epoch) {
       mux.close();
@@ -858,6 +880,8 @@ class SshTransport implements HerdrTransport {
   }
 
   Future<Map<String, dynamic>> _bridgeRequest(String method, Map<String, dynamic> params) async {
+    // The bridge speaks herdr's socket protocol: rex has no such channel.
+    if (profile.backend == Multiplexer.rex) throw _rexUnavailable();
     final session = await _open(_command);
     final stderr = utf8.decodeStream(session.stderr).catchError((Object _) => '');
     try {
@@ -868,7 +892,7 @@ class SshTransport implements HerdrTransport {
       } on StateError {
         throw await _bridgeFailure(session, stderr);
       } on TimeoutException {
-        throw HerdrTransportException('herdr didn’t answer $method in time');
+        throw HerdrTransportException('${profile.backend.label} didn’t answer $method in time');
       }
       return unwrapResponse(line);
     } finally {
@@ -880,7 +904,7 @@ class SshTransport implements HerdrTransport {
     final text = (await stderr.timeout(const Duration(seconds: 2), onTimeout: () => '')).trim();
     final code = session.exitCode;
     return HerdrTransportException(
-      text.isNotEmpty ? text : 'herdr bridge closed the channel (exit $code)',
+      text.isNotEmpty ? text : '${profile.backend.label} bridge closed the channel (exit $code)',
       fatal: code == 78,
     );
   }
@@ -932,6 +956,7 @@ class SshTransport implements HerdrTransport {
     // One channel per subscription through the bridge command, for a host
     // without the helper (or while herdr's socket is not there for it).
     Future<void> subscribeBridge() async {
+      if (profile.backend == Multiplexer.rex) throw _rexUnavailable();
       final s = session = await _open(_command);
       if (out.isClosed || cancelled) {
         s.close();
@@ -953,14 +978,14 @@ class SshTransport implements HerdrTransport {
         link = await startedLink();
       } on HostLinkLost catch (e) {
         throw HerdrTransportException('Connection lost: ${e.message}');
-      } on HostException {
+      } on HostException catch (e) {
         // No helper here: the bridge can still carry it.
-        _muxRetryAt = DateTime.now().add(_muxRetryDelay);
+        _muxDown(e.message);
         await subscribeBridge();
         return;
       }
       if (out.isClosed || cancelled) return;
-      final s = hostStream = link.open('herdr', 'events', {
+      final s = hostStream = link.open(profile.backend.service, 'events', {
         'subscriptions': subscriptions,
         'projection': eventProjection,
         // The host holds back repeats of a pane's update inside this window
@@ -982,8 +1007,8 @@ class SshTransport implements HerdrTransport {
               await subscribeHost();
             } on HostLinkLost catch (l) {
               await endWith(HerdrTransportException('Connection lost: ${l.message}'));
-            } on HostException {
-              _muxRetryAt = DateTime.now().add(_muxRetryDelay);
+            } on HostException catch (h) {
+              _muxDown(h.message);
               try {
                 await subscribeBridge();
               } on Object catch (e) {
@@ -998,7 +1023,7 @@ class SshTransport implements HerdrTransport {
             // herdr's socket is not there for the helper (herdr restarting):
             // the bridge asks herdr itself.
             hostStream = null;
-            _muxRetryAt = DateTime.now().add(_muxRetryDelay);
+            _muxDown(e.message);
             try {
               await subscribeBridge();
             } on Object catch (e) {

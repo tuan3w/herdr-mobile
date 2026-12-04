@@ -34,6 +34,7 @@ HerdrTransport createSshTransportLater(
   config: () => sshWorkerConfig(profile(), secrets),
   onPin: onPinHostKey,
   onNotice: onNotice,
+  name: profile().backend.label,
 );
 
 /// What a worker is built from: [profile] (with its pinned host key) and the

@@ -3,6 +3,8 @@
 //! exchanges recorded in `fixtures/mux_golden.json`.
 #![allow(dead_code)]
 
+pub mod rex;
+
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};

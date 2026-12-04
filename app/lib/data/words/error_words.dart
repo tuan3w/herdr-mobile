@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../models/machine_profile.dart';
 import '../services/herdr_transport.dart';
 
 /// The one sentence a failure becomes for the person: what happened, then what
@@ -43,6 +44,13 @@ String _apiWords(String code, String message) {
   }
   final text = message.trim();
   // herdr's own words, unless it sent nothing or a placeholder.
-  if (text.isEmpty || text == 'unknown error') return 'herdr refused that. Retry.';
+  if (text.isEmpty || text == 'unknown error') return 'That was refused. Retry.';
   return text;
 }
+
+/// What a machine says when it cannot do [what]. herdr is too old, so [herdr]
+/// (the site's own sentence, which says what to update) is shown as it was;
+/// rex never has it, so there is nothing to update and the answer is short.
+/// Why a parameter and not one sentence: each site says what it was doing.
+String unsupportedOn(Multiplexer backend, String what, {required String herdr}) =>
+    backend == Multiplexer.rex ? 'Rex doesn’t offer $what.' : herdr;

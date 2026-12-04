@@ -55,9 +55,14 @@ NewSessionError describeLaunchFailure(Object error, MachineConnection machine, S
   final name = machine.profile.label;
   return switch (error) {
     HerdrUnsupportedException() => NewSessionError(
-      'Not supported by this herdr',
-      'herdr${machine.snapshot.version.isEmpty ? '' : ' ${machine.snapshot.version}'} on $name '
-          'can’t create workspaces from here. Update herdr on that machine to start sessions from your phone.',
+      'Not supported by this ${machine.profile.backend.label}',
+      unsupportedOn(
+        machine.profile.backend,
+        'workspace creation with environment variables',
+        herdr:
+            'herdr${machine.snapshot.version.isEmpty ? '' : ' ${machine.snapshot.version}'} on $name '
+            'can’t create workspaces from here. Update herdr on that machine to start sessions from your phone.',
+      ),
     ),
     FolderNotFoundException() => NewSessionError(
       'Folder not found',

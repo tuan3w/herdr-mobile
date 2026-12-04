@@ -1,0 +1,50 @@
+{
+  "records": [
+    {
+      "app": "claude-code",
+      "effective_app": "claude-code",
+      "owner": {
+        "name": "sleep",
+        "pid": 3275485
+      },
+      "state": "working",
+      "updated_at": "2026-12-04T22:19:44.089350108+07:00"
+    },
+    {
+      "effective_app": "claude-code",
+      "id": "build",
+      "msg": "orchestrating",
+      "owner": {
+        "name": "sleep",
+        "pid": 3275485
+      },
+      "state": "working",
+      "title": "build",
+      "updated_at": "2026-12-04T22:19:44.089366487+07:00"
+    },
+    {
+      "effective_app": "claude-code",
+      "id": "build/test",
+      "kind": "permission",
+      "msg": "run rm -rf dist?",
+      "owner": {
+        "name": "sleep",
+        "pid": 3275485
+      },
+      "state": "blocked",
+      "title": "test",
+      "updated_at": "2026-12-04T22:19:44.089373353+07:00"
+    },
+    {
+      "effective_app": "claude-code",
+      "id": "build/test2",
+      "msg": "tests passed",
+      "owner": {
+        "name": "sleep",
+        "pid": 3275485
+      },
+      "state": "done",
+      "updated_at": "2026-12-04T22:19:44.089377579+07:00"
+    }
+  ]
+}

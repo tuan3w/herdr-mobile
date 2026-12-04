@@ -30,7 +30,13 @@ typedef TransportBuilder = HerdrTransport Function(
 /// The worker starts on first use and is replaced if it ever dies. A request
 /// in flight when it dies fails with a retryable [HerdrTransportException].
 class IsolateTransport implements HerdrTransport {
-  IsolateTransport({required this.builder, required this.config, required this.onPin, this.onNotice});
+  IsolateTransport({
+    required this.builder,
+    required this.config,
+    required this.onPin,
+    this.onNotice,
+    this.name = 'herdr',
+  });
 
   final TransportBuilder builder;
 
@@ -44,6 +50,9 @@ class IsolateTransport implements HerdrTransport {
   /// Receives text the server shows before login (an SSH banner), such as a
   /// sign-in link to approve in a browser.
   final void Function(String banner)? onNotice;
+
+  /// What the machine runs (`herdr`, `rex`), for the message of a lost worker.
+  final String name;
 
   /// Sees every message from the worker before it is handled. Tests use it to
   /// check what crosses the isolate boundary.
@@ -70,7 +79,7 @@ class IsolateTransport implements HerdrTransport {
 
   Future<_Worker> _start() async {
     try {
-      final worker = await _Worker.spawn(builder, await config(), onPin, onNotice ?? (_) {});
+      final worker = await _Worker.spawn(builder, await config(), onPin, onNotice ?? (_) {}, name);
       _live = worker;
       if (_background) worker.post(const ['bg', true]);
       // A dead worker is replaced by the next call.
@@ -314,13 +323,14 @@ class IsolateTransport implements HerdrTransport {
 
 /// The main-isolate end of one worker.
 class _Worker {
-  _Worker._(this._isolate, this._to, this._from, this._exit, this._onPin, this._onNotice);
+  _Worker._(this._isolate, this._to, this._from, this._exit, this._onPin, this._onNotice, this.name);
 
   static Future<_Worker> spawn(
     TransportBuilder builder,
     Object? config,
     void Function(String) onPin,
     void Function(String) onNotice,
+    String name,
   ) async {
     final from = ReceivePort();
     final exit = ReceivePort();
@@ -362,7 +372,7 @@ class _Worker {
       exit.close();
       rethrow;
     }
-    final w = _Worker._(isolate, to, from, exit, onPin, onNotice);
+    final w = _Worker._(isolate, to, from, exit, onPin, onNotice, name);
     worker.complete(w);
     exit.listen((_) => w._gone());
     return w;
@@ -374,6 +384,9 @@ class _Worker {
   final ReceivePort _exit;
   final void Function(String) _onPin;
   final void Function(String) _onNotice;
+
+  /// What the machine runs (`herdr`, `rex`), for the message of a lost worker.
+  final String name;
 
   final _requests = <int, Completer<Map<String, dynamic>>>{};
   final _streams = <int, StreamController<Map<String, dynamic>>>{};
@@ -400,7 +413,7 @@ class _Worker {
 
   Future<Map<String, dynamic>> request(String method, Map<String, dynamic> params) {
     if (_dead) {
-      return Future.error(const HerdrTransportException('herdr connection lost'));
+      return Future.error(HerdrTransportException('$name connection lost'));
     }
     final id = _nextId++;
     final reply = _requests[id] = Completer<Map<String, dynamic>>();
@@ -414,7 +427,7 @@ class _Worker {
   /// early, with whatever it answers a cancelled call).
   Future<Object?> op(String name, List<Object?> args, {Future<void>? cancelled}) {
     if (_dead) {
-      return Future.error(const HerdrTransportException('herdr connection lost'));
+      return Future.error(HerdrTransportException('$name connection lost'));
     }
     final id = _nextId++;
     final reply = _ops[id] = Completer<Object?>();
@@ -433,7 +446,7 @@ class _Worker {
   /// back; the file is read and sent on the other side.
   void startUpload(_MainUpload job, String localPath, String inboxPath) {
     if (_dead) {
-      job.fail(const HerdrTransportException('herdr connection lost'));
+      job.fail(HerdrTransportException('$name connection lost'));
       return;
     }
     if (job.cancelled) return;
@@ -449,7 +462,7 @@ class _Worker {
   void Function() subscribe(List<Map<String, dynamic>> subscriptions, StreamController<Map<String, dynamic>> out) {
     if (_dead) {
       out
-        ..addError(const HerdrTransportException('herdr connection lost'))
+        ..addError(HerdrTransportException('$name connection lost'))
         ..close();
       return () {};
     }
@@ -483,7 +496,7 @@ class _Worker {
   void Function() _openMessageStream(StreamController<Object?> out, List<Object?> Function(int id) open) {
     if (_dead) {
       out
-        ..addError(const HerdrTransportException('herdr connection lost'))
+        ..addError(HerdrTransportException('$name connection lost'))
         ..close();
       return () {};
     }
@@ -501,7 +514,7 @@ class _Worker {
   /// they wait in the channel until its stream is listened to.
   Future<ExecChannel> openHostStream(String service, String method, Map<String, Object?> args) {
     if (_dead) {
-      return Future.error(const HerdrTransportException('herdr connection lost'));
+      return Future.error(HerdrTransportException('$name connection lost'));
     }
     final id = _nextId++;
     _execs[id] = _MainExec(this, id);
@@ -596,7 +609,7 @@ class _Worker {
   void _gone({bool graceful = false}) {
     if (_dead) return;
     _dead = true;
-    const lost = HerdrTransportException('herdr connection lost');
+    final lost = HerdrTransportException('$name connection lost');
     for (final reply in _requests.values.toList()) {
       reply.completeError(lost);
     }

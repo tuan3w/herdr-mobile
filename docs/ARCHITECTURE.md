@@ -104,6 +104,9 @@ download cannot starve a permission answer (`docs/HOST_PROTOCOL.md`):
 | --- | --- | --- |
 | The mux (`herdr.mux`): every herdr request | Persistent | `ssh_transport.dart` `_startMux`, `mux_client.dart`, `host_channels.dart` |
 | Events (`herdr.events`): one subscription | Persistent while connected | `ssh_transport.dart` `events`, `machine_connection.dart` `_watch` |
+
+On a machine that runs rex the same two streams are `rex.mux` and `rex.events` (the machine's `Runs` choice, `MachineProfile.backend`).
+
 | Keeper calls (`keeper.list`, `start`, `history`, `kill`) and attaches (`keeper.attach`) | A call is one request; at most 4 attached sessions per machine | `ssh_agent_host.dart`, `docs/ENGINEERING.md` "Permission safety" |
 | Session log follow (observed omp, Claude Code and Codex sessions: `keeper.follow`, `keeper.blob`) | While a screen shows it | `ssh_log_source.dart` |
 | Files (`fs.stat`, `list`, `read`, `watch`) and uploads (`transfer.*`) | A call or a stream per use; a watch while a viewer is open | `host_files.dart`, `host_transfer.dart` |
@@ -188,6 +191,46 @@ and a reason. The transport treats that like a missing mux (bridge channels,
 retry in 30 s); the helper's other services keep working. A herdr that starts
 later is noticed at the next try, because availability is checked again at
 every open.
+
+**A machine that runs rex.** Agents run in rex blocks instead of herdr panes.
+The helper's `rex` service (`rust/crates/host/src/backend/rex/`) speaks rex's
+control protocol (`rex.control.v1`, JSON over a WebSocket on rex's local unix
+socket, `rust/crates/wsio`) and answers the app in **herdr's vocabulary**, so
+the app has one board model: workspace = rex session, tab = window, pane =
+terminal block; `session.snapshot` is rendered from a model kept up to date by
+rex's events, and `pane_updated`, `pane_agent_status_changed` and the
+structural events are made from what changed in it. Why this and not a
+second model in Dart: nothing after the translation changes, and
+`docs/research/rex/spike.md` has what was measured.
+
+- **Status is the program's own word** (OSC 7501, `program_status`), not parsed
+  from the screen: a blocked record is "needs you" with its `msg` as the
+  state label; a child record rolls up to its pane with the child's name
+  (`test: run rm -rf dist?`); a pane no program reports on is `unknown`, not
+  idle. Claude Code reports; omp reports idle and done only; Pi and Codex did
+  not, in the versions measured.
+- **One connection per machine**, shared by both streams and re-dialled after a
+  drop (the model is then rebuilt from `session.bootstrap`).
+- **The screen is polled**: rex has no output event on its control plane, so a
+  pane read in the last 15 s is probed (`format` with `max_bytes: 1`, at most
+  once a second, slower when the probe is costly) while a subscriber asks for
+  `pane.updated`; the background profile asks for status only, so nothing polls
+  there. A redraw that keeps the same output size (a spinner) is missed by the
+  probe and arrives with title and status events instead (unverified on a
+  phone).
+- **Reading**: the tail of the scrollback through `blob_read` (rex renders the
+  whole scrollback, up to ~100,000 lines), `vt` for colour. "Visible" is the
+  last rows of the output, because rex trims trailing blank rows.
+- **What rex does not offer** answers herdr's `unknown variant`, which the app
+  already treats as unsupported: worktrees, agent hook installs, splits,
+  `env` on create. Observed chats are not available (rex does not say which
+  session an agent runs), and a rex machine has no herdr bridge to fall back
+  to: when the helper cannot reach rex the person is told why.
+- The rex socket is the machine's socket path setting (else
+  `$REX_RUNTIME_DIR/server.sock`, else `/run/user/<uid>/rex/server.sock` on
+  Linux; macOS needs it set).
+- Not built: rex's `rex.ui` prompts (nothing produces them yet, and they are
+  not tied to a pane) and the data plane (`rex.data.terminal.v1`).
 
 ### Liveness, reconnect and backoff
 
@@ -1028,7 +1071,8 @@ system.
   `app/test/support/keeper_harness.dart`, `host_serve.dart`). Rust tests drive
   it with the `wire` crate (`rust/crates/host/tests/serve_*.rs`). The scripted
   ACP agent, the fake herdr socket and the benchmark agent are Rust binaries
-  in `rust/crates/testkit` (`fake-acp-agent`, `fake-herdr`, `bench-acp-agent`).
+  in `rust/crates/testkit` (`fake-acp-agent`, `fake-herdr`, `fake-rex`,
+  `bench-acp-agent`).
   The binary is found through `HERDR_HOST_BIN` and the fakes through
   `HERDR_TESTKIT_DIR` (`docs/DEVELOPMENT.md` "Commands"). The bridge tests run
   the generated shell command against a local unix socket
@@ -1042,6 +1086,9 @@ system.
   from real agents:
   - `tool/capture-prompt.sh` saves a real herdr pane as a prompt fixture
     (`app/test/fixtures/prompts/<agent>/`).
+  - `tool/capture-rex.sh` records what a real rex server answers (on a scratch
+    server of its own) as `rust/crates/host/tests/fixtures/rex/`, which
+    `fake-rex` replays.
   - `tool/capture-trace.sh <omp|claude|codex|pi|all>` runs a real agent on a
     tiny turn in a scratch directory and records every JSON-RPC line with its
     time. Fixtures are redacted, and live in

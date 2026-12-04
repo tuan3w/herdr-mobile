@@ -13,6 +13,7 @@ import '../../../data/repositories/fleet_repository.dart';
 import '../../../data/repositories/machine_connection.dart';
 import '../../../data/services/herdr_api.dart';
 import '../../../data/services/herdr_transport.dart';
+import '../../../data/words/error_words.dart' show unsupportedOn;
 import 'session_prefill.dart';
 import 'session_start_support.dart' show NewSessionError, folderError, recentFolders;
 
@@ -361,8 +362,13 @@ class NewAgentSessionViewModel extends ChangeNotifier {
             return _fail(
               NewSessionError(
                 'Worktrees aren’t supported',
-                'herdr${v.isEmpty ? '' : ' $v'} on ${m.profile.label} can’t create worktrees. '
-                    'Update herdr on that machine, or choose This folder.',
+                unsupportedOn(
+                  m.profile.backend,
+                  'worktrees',
+                  herdr:
+                      'herdr${v.isEmpty ? '' : ' $v'} on ${m.profile.label} can’t create worktrees. '
+                      'Update herdr on that machine, or choose This folder.',
+                ),
               ),
             );
           } on HerdrApiException catch (e) {

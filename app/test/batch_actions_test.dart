@@ -28,6 +28,7 @@ BatchTarget _t(
   Object? fail,
   Future<void> Function()? settle,
   String title = 'refactor',
+  Multiplexer backend = Multiplexer.herdr,
 }) {
   Future<void> act(String what) async {
     log.add('start $what $key');
@@ -41,6 +42,7 @@ BatchTarget _t(
     kind: kind,
     machineId: machine,
     machineLabel: 'machine-$machine',
+    backend: backend,
     title: title,
     agent: 'claude',
     status: status,
@@ -212,6 +214,13 @@ void main() {
         'no answer in time',
         'failed',
       ]);
+    });
+
+    test('a rex machine that lacks a method says there is nothing to update', () async {
+      final plan = BatchPlan.of(BatchAction.stop, [
+        _t('1', log: [], fail: const HerdrUnsupportedException('pane.send_keys'), backend: Multiplexer.rex),
+      ]);
+      expect([for (final f in (await runBatch(plan)).failed) f.message], ['Rex doesn’t offer that action.']);
     });
 
     test('offline targets are listed as skipped and never called', () async {

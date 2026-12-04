@@ -1,0 +1,15 @@
+{
+  "records": [
+    {
+      "app": "claude-code",
+      "effective_app": "claude-code",
+      "msg": "Writing x",
+      "owner": {
+        "name": "dash",
+        "pid": 3275476
+      },
+      "state": "working",
+      "updated_at": "2026-12-04T22:19:44.087418051+07:00"
+    }
+  ]
+}

@@ -4,6 +4,20 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
+## [Unreleased]
+
+- A machine can run rex instead of herdr: in `Add machine`, open `Advanced` and
+  choose `rex` under `Runs`. Its agents show on the board like herdr's, and an
+  agent that asks for a permission is under Needs you with the message it
+  wrote itself, which you can answer from the card. A pane that no program
+  reports on shows as unknown, not idle. Claude Code reports to rex; omp
+  reports idle and done only; Pi and Codex did not in the versions tried.
+- On a rex machine the terminal screen refreshes about once a second while it
+  is in front (rex sends no output events), colour included, and the
+  terminal keys and the composer work. Worktrees, agent hook installs and
+  `Read as chat…` are not offered there and say so. Not measured on a phone
+  or over a real radio.
+
 ## [0.1.75] - 2026-11-29
 
 ### A stuck agent is recovered

@@ -136,8 +136,12 @@ class _Machine {
   }
 }
 
-SshTransport _transport(_Machine m, {Duration requestTimeout = const Duration(seconds: 20)}) => SshTransport(
-  profile: const MachineProfile(id: 'm', label: 'm', host: 'h', username: 'u'),
+SshTransport _transport(
+  _Machine m, {
+  Duration requestTimeout = const Duration(seconds: 20),
+  MachineProfile profile = const MachineProfile(id: 'm', label: 'm', host: 'h', username: 'u'),
+}) => SshTransport(
+  profile: profile,
   secrets: const MachineSecrets(),
   onPinHostKey: (_) {},
   requestTimeout: requestTimeout,
@@ -387,4 +391,64 @@ void main() {
       expect(machine.installs, 0);
     },
   );
+
+  group('a rex machine', () {
+    const rex = MachineProfile(id: 'r', label: 'r', host: 'h', username: 'u', backend: Multiplexer.rex);
+
+    test('opens rex.mux and rex.events on the one link, not herdr\'s', () async {
+      machine.onServe = healthy;
+      t = _transport(machine, profile: rex);
+
+      final sub = t
+          .events([
+            {'type': 'pane.updated'},
+          ])
+          .listen((_) {});
+      addTearDown(sub.cancel);
+      final answer = t.request('ping');
+      await until(() => machine.serves.isNotEmpty && machine.serves.first.opens.length == 2, what: 'both OPENs');
+      final h = machine.serves.single;
+      expect(h.opens.map((o) => '${o['svc']}.${o['method']}').toSet(), {'rex.mux', 'rex.events'});
+      scripts.single.release();
+      expect((await answer)['via'], 'host');
+    });
+
+    test('with rex not running the person is told so, and no herdr bridge channel is ever opened', () async {
+      machine.onServe = (h, i) {
+        scheduleMicrotask(() async {
+          await until(() => h.opens.isNotEmpty, what: 'the OPEN');
+          h.greet(
+            services: {
+              'rex': {'available': false, 'reason': 'rex isn\'t running (no socket at /x)'},
+            },
+          );
+          h.sendJson(FrameKind.end, h.opens.first['stream']! as int, {
+            'error': {'code': 'unavailable', 'message': 'rex isn\'t running (no socket at /x)', 'retryable': true},
+          });
+        });
+      };
+      t = _transport(machine, profile: rex);
+
+      for (var i = 0; i < 2; i++) {
+        await expectLater(
+          t.request('ping'),
+          throwsA(
+            isA<HerdrTransportException>().having((e) => e.message, 'message', 'Rex isn\'t running (no socket at /x)'),
+          ),
+        );
+      }
+      // An event subscription takes the same way out: its own error, no bridge.
+      final errors = <Object>[];
+      final done = Completer<void>();
+      t
+          .events([
+            {'type': 'pane.updated'},
+          ])
+          .listen((_) {}, onError: errors.add, onDone: done.complete);
+      await done.future.timeout(const Duration(seconds: 5));
+      expect(errors.single, isA<HerdrTransportException>().having((e) => e.message, 'message', startsWith('Rex')));
+      expect(machine.bridges, isEmpty, reason: 'rex has no bridge to fall back on');
+      expect(machine.installs, 0);
+    });
+  });
 }
