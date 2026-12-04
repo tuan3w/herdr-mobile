@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/models/remote_file.dart';
@@ -76,6 +77,32 @@ void main() {
     expect(found.map((e) => e.name), ['top-x.txt', 'a-x.txt', 'b-x.txt', 'deep-x.txt']);
     expect(done.truncated, isFalse);
     expect(done.scanned, 7);
+  });
+
+  test('up to four folders are listed at once, and the matches still come in queue order', () async {
+    final dirs = <String, List<RemoteEntry>>{
+      '/r': [for (var i = 0; i < 8; i++) _d('/r', 'd$i')],
+      for (var i = 0; i < 8; i++) '/r/d$i': [_f('/r/d$i', 'hit$i.txt')],
+    };
+    var open = 0, most = 0;
+    Future<List<RemoteEntry>> list(String path) async {
+      most = math.max(most, ++open);
+      await Future<void>.delayed(Duration.zero);
+      open--;
+      return dirs[path]!;
+    }
+
+    final events = await walkSearch(
+      list,
+      const FileSearchSpec(root: '/r', query: 'hit'),
+      now: () => _now,
+    ).toList();
+
+    expect(most, walkSearchParallel);
+    expect(
+      [for (final b in events.whereType<FileSearchBatch>()) ...b.entries.map((e) => e.name)],
+      [for (var i = 0; i < 8; i++) 'hit$i.txt'],
+    );
   });
 
   test('names match as a case-insensitive part of the name, not the path', () async {
@@ -206,16 +233,14 @@ void main() {
     expect(done.truncated, isTrue);
     expect(done.scanned, walkSearchMaxScanned);
     expect(found, isNotEmpty, reason: 'what it found before the limit is still shown');
-    expect(tree.listed, hasLength(4), reason: 'the root and three folders, then the limit');
+    expect(tree.listed, isNot(contains('/r/d4')), reason: 'the limit came before the fifth folder');
   });
 
-  test('the time budget stops it between folders, and says so', () async {
+  test('the time budget stops it between rounds of folders, and says so', () async {
     var t = _now;
     final tree = _Tree({
-      '/r': [_d('/r', 'a'), _d('/r', 'b'), _d('/r', 'c')],
-      '/r/a': [_f('/r/a', 'x1')],
-      '/r/b': [_f('/r/b', 'x2')],
-      '/r/c': [_f('/r/c', 'x3')],
+      '/r': [for (var i = 0; i < 8; i++) _d('/r', 'd$i')],
+      for (var i = 0; i < 8; i++) '/r/d$i': [_f('/r/d$i', 'x$i')],
     });
     tree.onList = (_) => t = t.add(const Duration(seconds: 1));
 
@@ -227,8 +252,8 @@ void main() {
     );
 
     expect(done.truncated, isTrue);
-    expect(tree.listed, ['/r', '/r/a', '/r/b'], reason: 'the third folder began after 2.5 s: not entered');
-    expect(found.map((e) => e.name), ['x1', 'x2']);
+    expect(tree.listed, ['/r', for (var i = 0; i < walkSearchParallel; i++) '/r/d$i'], reason: 'no second round');
+    expect(found.map((e) => e.name), [for (var i = 0; i < walkSearchParallel; i++) 'x$i']);
   });
 
   test('a folder that cannot be read is skipped and counted; the walk goes on', () async {
@@ -290,11 +315,12 @@ void main() {
     expect(sizes, [100, 100, 50, 1]);
   });
 
-  test('cancelling stops before the next folder is listed', () async {
+  test('cancelling stops before the next round of folders is listed', () async {
     final tree = _Tree({
       '/r': [_d('/r', 'a'), _d('/r', 'b'), _f('/r', 'x')],
-      '/r/a': [_f('/r/a', 'x1')],
+      '/r/a': [_d('/r/a', 'deep'), _f('/r/a', 'x1')],
       '/r/b': [_f('/r/b', 'x2')],
+      '/r/a/deep': [_f('/r/a/deep', 'x3')],
     });
     late final StreamSubscription<FileSearchEvent> sub;
     sub = walkSearch(
@@ -308,6 +334,6 @@ void main() {
 
     await pumpEventQueue();
 
-    expect(tree.listed, ['/r', '/r/a'], reason: 'b is never listed');
+    expect(tree.listed, isNot(contains('/r/a/deep')), reason: 'what a cancelled search found is not walked on');
   });
 }

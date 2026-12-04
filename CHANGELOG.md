@@ -4,20 +4,58 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
-## [Unreleased]
+## [0.1.77] - 2026-12-04
 
-- A machine can run rex instead of herdr: in `Add machine`, open `Advanced` and
-  choose `rex` under `Runs`. Its agents show on the board like herdr's, and an
-  agent that asks for a permission is under Needs you with the message it
-  wrote itself, which you can answer from the card. A pane that no program
-  reports on shows as unknown, not idle. Claude Code reports to rex; omp
-  reports idle and done only; Pi and Codex did not in the versions tried.
+### A machine can run rex
+
+Add a machine that runs rex, and its agents show on the board like herdr's. An
+agent that asks for a permission is under Needs you with the message it wrote
+itself, and you answer it from the card.
+
+> [!TIP]
+> Try it: in `Add machine`, open `Advanced` and choose `rex` under `Runs`. Leave
+> `Rex socket path (optional)` blank unless rex is not at its default place (set
+> it on a Mac), then `Test connection`.
+
+- A pane that no program reports on shows as unknown, not idle. Claude Code
+  reports to rex; omp reports idle and done only; Pi and Codex reported nothing
+  in the versions tried.
 - On a rex machine the terminal screen refreshes about once a second while it
-  is in front (rex sends no output events), colour included, and the
-  terminal keys and the composer work. Worktrees are not offered there; agent
-  hook installs are not, and `Read as chat…` says why (Claude Code panes can
-  still open as a chat, found from the running process: unverified against a
-  real rex). Not measured on a phone or over a real radio.
+  is in front (rex sends no output events), colour included, and the terminal
+  keys and the composer work.
+- Worktrees and agent hook installs are not offered on a rex machine, and
+  `Read as chat…` says why. A Claude Code pane can still open as a chat, found
+  from the running process (unverified against a real rex).
+- Not measured on a phone or over a real radio.
+
+## [0.1.76] - 2026-12-01
+
+### Tapped file names open the right file, sooner
+
+When an agent names a file, tapping it now looks where the agent worked, then
+has your machine search the project in one request, instead of the phone
+opening folder after folder.
+
+- A name is tried where the agent worked first: the folder its commands ran
+  in, the files it touched and the folders of those.
+- Files deep in a project, files above the folder the session started in and
+  files only another checkout has now open. A name that exists once inside
+  your project opens at once, even when other checkouts hold copies.
+- When several files match, the list says `Most likely first`: what the agent
+  touched, then what is in the session's folder, then the rest. It shows at
+  most 12 and says `12+ places` when there are more. Copies in different
+  checkouts are listed below their common folder, so they can be told apart.
+- On a machine without the agent helper the search lists four folders at a
+  time, as the code before it did, and says when a search could not run.
+- Measured on a desktop against a real helper, not on a phone.
+
+**Fixed**
+
+- A path written with folders in it could open another file that has the same
+  name. It now opens the one that is in those folders.
+- A file the agent used and that is gone (a `/tmp` log, a deleted draft) now
+  says `isn’t there any more (the agent used it earlier)` instead of blaming
+  the folder.
 
 ## [0.1.75] - 2026-11-29
 
