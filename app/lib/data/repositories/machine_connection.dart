@@ -231,7 +231,7 @@ class MachineConnection extends ChangeNotifier {
   /// `herdrctl` service of the agent helper ([HerdrControl]). The one host
   /// feature that works while the multiplexer is down, because the helper link
   /// is up exactly then. Which one is [MachineProfile.backend], passed through.
-  late final HerdrControl herdr = HerdrControl(_api.transport, profile.backend);
+  late final HerdrControl mux = HerdrControl(_api.transport, profile.backend);
 
   /// Whether the helper last said the multiplexer's socket is not there (the
   /// machine is reachable, it is not running). Set when a refresh fails and the
@@ -594,7 +594,7 @@ class MachineConnection extends ChangeNotifier {
   /// multiplexer could not be started; the caller shows that.
   Future<void> startMux() async {
     if (_disposed) return;
-    await herdr.start();
+    await mux.start();
     _muxDown = false;
     retry();
   }
@@ -613,6 +613,10 @@ class MachineConnection extends ChangeNotifier {
     if (_state == LinkState.attention) return;
     _seedFromCache();
     _stopLoop();
+    // With the loop stopped nothing can re-probe: a claim that the
+    // multiplexer is down is a reachability claim this device cannot make
+    // offline. Unknown is the honest state until a refresh proves it.
+    if (_muxDown != null) _muxDown = null;
     _set(LinkState.offline);
   }
 
@@ -634,6 +638,9 @@ class MachineConnection extends ChangeNotifier {
     }
     _stopLoop();
     _api.reset();
+    // Same as [goOffline]: nothing re-probes while suspended, so a past
+    // claim must not outlive the loop that made it.
+    if (_muxDown != null) _muxDown = null;
     _set(LinkState.reconnecting, error: _error);
   }
 
@@ -713,6 +720,10 @@ class MachineConnection extends ChangeNotifier {
         } on HerdrTransportException catch (e) {
           if (!alive()) return;
           if (e.fatal) {
+            // A fatal failure is about the link, not the multiplexer: the flag
+            // a past probe set would put "Start it" over the error's own fix
+            // (Remove, re-pin), and every surface shows muxDown first.
+            if (_muxDown != null) _muxDown = null;
             _set(LinkState.attention, error: e.message);
             return;
           }
@@ -802,7 +813,7 @@ class MachineConnection extends ChangeNotifier {
     if (_disposed) return;
     final before = _muxDown;
     try {
-      final state = await herdr.status();
+      final state = await mux.status();
       if (_disposed) return;
       _muxDown = !state.running;
     } on Object {

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../host/host_link.dart';
+import '../host/host_ports.dart';
 import '../models/machine_profile.dart';
 import '../services/herdr_transport.dart';
 
@@ -9,6 +11,10 @@ import '../services/herdr_transport.dart';
 ///
 /// - A herdr error: its own message (herdr writes those for people), or a
 ///   sentence for a code it is known by.
+/// - A host helper error ([HostException], [HostUnsupported]): its message,
+///   because the helper writes those for people too ("rex is not installed",
+///   the pinned-socket refusal) — a Retry that can never work must not be
+///   suggested for it.
 /// - A fatal transport failure (bad credentials, changed host key, no bridge):
 ///   its message, because it already says what the person must change.
 /// - Any other transport failure or a timeout: no connection or no answer;
@@ -18,6 +24,8 @@ import '../services/herdr_transport.dart';
 String describeError(Object error, {String? machine}) {
   final name = machine == null || machine.isEmpty ? 'the machine' : machine;
   return switch (error) {
+    HostException(:final message) when message.trim().isNotEmpty => message.trim(),
+    HostUnsupported(:final reason) when reason.trim().isNotEmpty => reason.trim(),
     HerdrApiException(:final code, :final message) => _apiWords(code, message, name),
     HerdrTransportException(:final message, :final fatal, :final plain)
         when (fatal || plain) && message.trim().isNotEmpty =>

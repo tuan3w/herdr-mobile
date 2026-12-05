@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:herdr_mobile/data/host/host_link.dart';
+import 'package:herdr_mobile/data/host/host_ports.dart';
 import 'package:herdr_mobile/data/services/herdr_transport.dart';
 import 'package:herdr_mobile/data/words/error_words.dart';
 
@@ -34,6 +36,20 @@ void main() {
       const words = 'Rex isn’t running (no socket at /x)';
       expect(describeError(const HerdrTransportException(words, plain: true), machine: 'box'), words);
       expect(describeError(const HerdrTransportException(words), machine: 'box'), contains('box'));
+    });
+
+    test('a host helper error keeps the helper’s words, which say what to do', () {
+      // The pinned-socket refusal and "not installed" are the only feedback a
+      // failed Start gets; a Retry that can never work must not be suggested.
+      expect(
+        describeError(const HostException('bad_request', 'rex is not installed on this machine')),
+        'rex is not installed on this machine',
+      );
+      expect(describeError(const HostUnsupported('the agent helper is missing on box')), contains('agent helper'));
+    });
+
+    test('a host link failure with no words falls to the fixed sentence', () {
+      expect(describeError(const HostException('link_lost', ' ')), contains('unexpected'));
     });
 
     test('a timeout names the machine', () {

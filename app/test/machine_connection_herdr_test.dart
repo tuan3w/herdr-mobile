@@ -28,10 +28,15 @@ class _Machine extends FakeTransport {
   /// The helper link is down too: every host call fails, so nothing is known.
   bool helperDown = false;
 
+  /// A fatal link failure (bad credentials, host key changed): every snapshot
+  /// fails with this until cleared.
+  HerdrTransportException? fatalFailure;
+
   @override
   Future<Map<String, dynamic>> request(String method, [Map<String, dynamic> params = const {}]) {
     calls.add((method, params));
     if (method == 'session.snapshot') {
+      if (fatalFailure != null) return Future.error(fatalFailure!);
       if (snapshotOk) return super.request(method, params);
       return Future.error(HerdrTransportException('no ${backend.name} socket at /home/u/.herdr/default.sock'));
     }
@@ -171,5 +176,39 @@ void main() {
     await expectLater(c.startMux(), throwsA(isA<HostException>()));
     // The flag stays: it is still down, the next probe re-confirms it.
     expect(c.muxDown, isTrue);
+  });
+
+  test('a fatal link failure after a mux-down clears the flag, so the error shows', () {
+    // The link fails fatally (bad credentials, host key changed): every surface
+    // shows muxDown first, so a stale "down" would put Start over the error's
+    // own fix (Remove, re-pin). The flag must not outlive the failure.
+    fakeAsync((async) {
+      final t = _Machine(fakeNow(async));
+      final c = connection(t, async)..start();
+      async.elapse(const Duration(milliseconds: 50));
+      expect(c.muxDown, isTrue, reason: 'down detected first');
+
+      t.fatalFailure = const HerdrTransportException('The host key changed.', fatal: true);
+      async.elapse(const Duration(seconds: 2));
+
+      expect(c.state, LinkState.attention);
+      expect(c.muxDown, isFalse, reason: 'unknown, not down: the fatal error is the truth now');
+      c.dispose();
+    });
+  });
+
+  test('going offline drops the claim, which this device cannot make offline', () {
+    fakeAsync((async) {
+      final t = _Machine(fakeNow(async));
+      final c = connection(t, async)..start();
+      async.elapse(const Duration(milliseconds: 50));
+      expect(c.muxDown, isTrue);
+
+      c.goOffline();
+
+      expect(c.state, LinkState.offline);
+      expect(c.muxDown, isFalse, reason: 'a reachability claim dies with the loop');
+      c.dispose();
+    });
   });
 }
