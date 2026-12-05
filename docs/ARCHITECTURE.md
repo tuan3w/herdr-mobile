@@ -196,11 +196,11 @@ Because the helper link is up exactly when the multiplexer is down, the app can
 ask the helper directly: after a failed refresh, `MachineConnection` probes
 `herdrctl.status` (one unix-socket stat, for whichever backend the machine
 runs) to tell mux-down from machine-down. When the socket is gone the
-connection marks `muxDown`, the board, Machines and the machine's own screen say
-"herdr isn't running" (or "rex isn't running", naming the machine's
-`MachineProfile.backend`) and offer **Start** (`herdrctl.start`, which runs the
-server detached and waits for the socket) instead of a Retry that would fail
-the same way. A machine that cannot be reached at all leaves it unknown — no
+connection marks `muxDown`, the board, Machines, the machine's own screen and
+the pane's banner say "herdr isn't running" (or "rex isn't running", naming the
+machine's `MachineProfile.backend`) and offer **Start** (`herdrctl.start`, which
+runs the server detached and waits for the socket) instead of a Retry that would
+fail the same way. A machine that cannot be reached at all leaves it unknown — no
 Start on a guess.
 
 **A machine that runs rex.** Agents run in rex blocks instead of herdr panes.

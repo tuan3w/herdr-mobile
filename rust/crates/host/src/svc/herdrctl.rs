@@ -140,16 +140,32 @@ fn start(ctx: &StreamCtx, backend: Backend) -> Result<Value, WireError> {
 }
 
 /// Runs `herdr server` for the HELLO's session and waits for `path`.
+///
+/// A machine that *pins* an explicit socket (the machine's setting) cannot be
+/// started this way: `herdr server` binds the default socket for the session,
+/// so a start would spawn a stray server at a path the app does not look at,
+/// then time out waiting for the pinned one. It is refused with the reason,
+/// the same treatment rex gets.
 fn start_herdr(ctx: &StreamCtx, path: &std::path::Path) -> Result<Value, WireError> {
+    if ctx
+        .hello()
+        .herdr
+        .socket
+        .as_deref()
+        .is_some_and(|s| !s.is_empty())
+    {
+        return Err(WireError::new(
+            ErrorCode::BadRequest,
+            "this machine pins a herdr socket; `herdr server` binds the default socket instead. Start herdr by hand, or clear the socket path in the machine's settings."
+                .to_string(),
+        ));
+    }
     let home = ctx.home();
     let binary = locate_herdr(home)?;
     let session = &ctx.hello().herdr.session;
     let mut command = Command::new(&binary);
     // Only a named session gets `--session`: the default one is what a bare
-    // `herdr server` serves, and passing it would be noise. The socket override
-    // (if the client set one) is honoured by `status`, not by the command:
-    // `herdr server` creates its socket at the default location for the
-    // session, so an override is an edge case a start cannot reach.
+    // `herdr server` serves, and passing it would be noise.
     if session != "default" {
         if !herdr::is_safe_session(session) {
             return Err(WireError::new(
