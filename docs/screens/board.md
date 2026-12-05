@@ -76,8 +76,13 @@ It answers both from the header and keeps everything else quiet.
   tick, read previews or list sessions (its `TickerMode` is off), and keeps
   its scroll and its picked set for the return.
 - **The connection strip stays a strip** under the title, not words in the
-  status line: it carries the next step (`Retry`, `Approve`, or Machines),
-  which the status line cannot. The status line still says `N not connected`.
+  status line: it carries the next step (`Retry`, `Approve`, `Start`, or
+  Machines), which the status line cannot. When the helper says the machine's
+  multiplexer is not running (its socket is gone while the machine is
+  reachable), the strip says "herdr isn't running" (or "rex isn't running",
+  naming the machine's backend) and offers **Start** — labelled with the
+  machine's multiplexer — not a Retry that would fail the same way. The status
+  line still says `N not connected`.
 
 ## Sections by status, newest first
 

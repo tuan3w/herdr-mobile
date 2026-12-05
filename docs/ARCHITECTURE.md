@@ -108,6 +108,7 @@ download cannot starve a permission answer (`docs/HOST_PROTOCOL.md`):
 | Session log follow (observed omp, Claude Code and Codex sessions: `keeper.follow`, `keeper.blob`) | While a screen shows it | `ssh_log_source.dart` |
 | Files (`fs.stat`, `list`, `read`, `watch`) and uploads (`transfer.*`) | A call or a stream per use; a watch while a viewer is open | `host_files.dart`, `host_transfer.dart` |
 | Ports (`ports.watch`) and Made checks (`made.verify`) | While the Ports sheet or the Made sheet is open; `verify` once when Made opens | `host_ports.dart`, `made_verification.dart` |
+| Multiplexer control (`herdrctl.status`, `herdrctl.start`) | A call each: `status` after a failed refresh to tell mux-down from machine-down, `start` when the person asks for it back. The `backend` arg (`herdr`\|`rex`) picks which one | `herdr_control.dart`, `machine_connection.dart` `_probeMux` |
 | Looking for a session log (Claude Code and Codex: `stat`/`list`/`read` of their own folders; a `pane.process_info` for a Claude pane herdr reports no session for) | When a screen opens the chat, again when the pane's session reference changes, and every 5 s doubling to 30 s while the file does not exist yet | `session_log_locator.dart`, `claude_locator.dart`, `codex_locator.dart` |
 | Session log peek (omp panes: a name when the title is only the folder, the file's date when idle) | A `stat`, plus two reads (16 KB head, 64 KB tail) for a name, when a pane needs it and when its status changes; none in the background | `pane_session_names.dart` |
 | Screen read of a finished omp pane, to see whether its plan review is open (60 rows) | When the pane first shows `done`/`idle` and once more 1.5 s later; on activity or after an answer while the review is up; every 20 s poll at most every 15 s while it is up; none for a working or blocked pane | `screen_waits.dart` |
@@ -191,6 +192,17 @@ retry in 30 s); the helper's other services keep working. A herdr that starts
 later is noticed at the next try, because availability is checked again at
 every open.
 
+Because the helper link is up exactly when the multiplexer is down, the app can
+ask the helper directly: after a failed refresh, `MachineConnection` probes
+`herdrctl.status` (one unix-socket stat, for whichever backend the machine
+runs) to tell mux-down from machine-down. When the socket is gone the
+connection marks `muxDown`, the board, Machines, the machine's own screen and
+the pane's banner say "herdr isn't running" (or "rex isn't running", naming the
+machine's `MachineProfile.backend`) and offer **Start** (`herdrctl.start`, which
+runs the server detached and waits for the socket) instead of a Retry that would
+fail the same way. A machine that cannot be reached at all leaves it unknown — no
+Start on a guess.
+
 **A machine that runs rex.** Agents run in rex blocks instead of herdr panes.
 The helper's `rex` service (`rust/crates/host/src/backend/rex/`) speaks rex's
 control protocol (`rex.control.v1`, JSON over a WebSocket on rex's local unix
@@ -230,6 +242,14 @@ second model in Dart: nothing after the translation changes, and
 - The rex socket is the machine's socket path setting (else
   `$REX_RUNTIME_DIR/server.sock`, else `/run/user/<uid>/rex/server.sock` on
   Linux; macOS needs it set).
+- **Start** runs `rex server run` detached and waits for the derived socket (the
+  same path the rex backend probes), so a started rex lands where the app
+  looks. A machine that *pins* an explicit socket cannot be started that way (a
+  bare `rex server run` would bind the derived socket, not the pinned one), so
+  it is refused with the reason rather than started somewhere the app does not
+  look. The invocation is `rex server run` (the capture script and the spike
+  both ran it this way on a socket); whether it daemonises on its own was not
+  verified, so it is spawned detached the way `herdr server` is.
 - Not built: rex's `rex.ui` prompts (nothing produces them yet, and they are
   not tied to a pane) and the data plane (`rex.data.terminal.v1`).
 
@@ -1034,7 +1054,8 @@ app/lib/
     host/                the host link: wire.dart (frame codec), host_link.dart
                          (streams, credit), host_channels.dart (adapters),
                          host_install.dart, host_files.dart, host_transfer.dart,
-                         host_ports.dart
+                         host_ports.dart, herdr_control.dart (is herdr running,
+                         and start it)
     repositories/        machine_repository.dart, machine_connection.dart,
                          fleet_repository.dart, attention_set.dart,
                          attention_notifier.dart, agent_session_repository.dart,

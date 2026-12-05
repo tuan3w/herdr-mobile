@@ -10,6 +10,7 @@ import '../../../data/repositories/machine_connection.dart';
 import '../../../data/repositories/machine_repository.dart';
 import '../../../data/words/plural.dart';
 import 'approval_button.dart';
+import 'start_mux_button.dart';
 
 import 'package:herdr_mobile/ui/core/kit.dart';
 
@@ -225,7 +226,16 @@ class _MachineRow extends StatelessWidget {
             padding: EdgeInsets.only(left: indent, right: Gap.gutter, bottom: Gap.md),
             child: Align(alignment: Alignment.centerLeft, child: enable),
           ),
-        if (problem && machine.error != null)
+        if (machine.muxDown)
+          Padding(
+            padding: EdgeInsets.only(left: indent, right: Gap.gutter, bottom: Gap.md),
+            child: StatusPanel(
+              color: state.color(ds),
+              message: '${p.backend.label} isn’t running on this machine. Start it to bring the agents back.',
+              trailing: StartMuxButton(machine: machine),
+            ),
+          )
+        else if (problem && machine.error != null)
           Padding(
             padding: EdgeInsets.only(left: indent, right: Gap.gutter, bottom: Gap.md),
             child: StatusPanel(

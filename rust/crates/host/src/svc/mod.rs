@@ -2,6 +2,7 @@
 //! service, each a [`crate::Service`] registered in [`crate::registry`].
 
 pub mod fs;
+pub mod herdrctl;
 pub mod keeper;
 pub mod made;
 pub mod ports;

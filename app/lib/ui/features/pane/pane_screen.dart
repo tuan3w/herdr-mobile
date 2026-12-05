@@ -46,6 +46,7 @@ import '../dictation/dictation_language_sheet.dart';
 import '../dictation/dictation_session.dart';
 import '../files/files_navigation.dart';
 import '../ports/ports_sheet.dart' show showPortsSheet;
+import '../machines/start_mux_button.dart';
 import 'answer_dock.dart';
 import 'connect_chat.dart';
 import 'key_modifiers.dart';
@@ -963,18 +964,36 @@ class _BannerState extends State<_Banner> {
   Widget build(BuildContext context) {
     final ds = context.ds;
     final id = widget.paneId;
-    final link = context.select<MachineConnection, ({LinkState state, String? error, bool open, bool notRunning})>(
-      (m) => (
-        state: m.state,
-        error: m.error,
-        open: m.paneById(id) != null,
-        notRunning: m.paneById(id)?.restoreError != null,
-      ),
-    );
+    final link = context
+        .select<
+          MachineConnection,
+          ({LinkState state, String? error, bool open, bool notRunning, bool muxDown, String mux})
+        >(
+          (m) => (
+            state: m.state,
+            error: m.error,
+            open: m.paneById(id) != null,
+            notRunning: m.paneById(id)?.restoreError != null,
+            muxDown: m.muxDown,
+            mux: m.profile.backend.label,
+          ),
+        );
     final readError = context.select<PaneViewModel, String?>((v) => v.error);
 
     final _Problem? problem;
-    if (link.state != LinkState.online) {
+    if (link.muxDown) {
+      // The machine is reachable; the multiplexer is not running. The way back
+      // is Start, not Retry: retrying would just fail the same way until it is
+      // up. The words name the machine's multiplexer.
+      problem = _Problem(
+        title: '${link.mux} isn’t running',
+        detail: 'Start it to bring this agent back.',
+        color: link.state.color(ds),
+        icon: LucideIcons.serverCrash,
+        retry: false,
+        action: StartMuxButton(machine: context.read<MachineConnection>()),
+      );
+    } else if (link.state != LinkState.online) {
       problem = _Problem(
         title: link.state.label,
         detail: link.error,
