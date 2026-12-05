@@ -179,6 +179,38 @@
       ]
     },
     {
+      "name": "herdrctl",
+      "methods": [
+        {
+          "name": "status",
+          "kind": "call",
+          "class": "interactive",
+          "summary": "Whether the machine's multiplexer is running: `running` when its socket exists and is a socket, `socket` the path looked at. `backend` (OPEN arg, `herdr`|`rex`, default `herdr`) picks which multiplexer and socket.",
+          "args": {
+            "backend": "herdr"
+          },
+          "result": {
+            "running": false,
+            "socket": "/home/me/.config/herdr/herdr.sock"
+          }
+        },
+        {
+          "name": "start",
+          "kind": "call",
+          "class": "interactive",
+          "summary": "Starts the machine's multiplexer for the session the HELLO names (detached, its own process group) and waits up to 15 s for its socket. `started` is false when it was already running. `backend` (OPEN arg, `herdr`|`rex`, default `herdr`): herdr runs `herdr server`; rex runs `rex server run`, which binds the socket rex derives from the host's environment, so a machine that pins an explicit socket is refused (a bare start would bind somewhere else). Errors: bad_request (rex with a pinned socket), unavailable (no binary), failed (it did not start in time; the message says why).",
+          "args": {
+            "backend": "herdr"
+          },
+          "result": {
+            "running": true,
+            "started": true,
+            "socket": "/home/me/.config/herdr/herdr.sock"
+          }
+        }
+      ]
+    },
+    {
       "name": "keeper",
       "methods": [
         {
