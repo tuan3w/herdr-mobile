@@ -216,10 +216,13 @@ fn start_rex(ctx: &StreamCtx, path: &std::path::Path) -> Result<Value, WireError
 /// Spawns `command` detached: its own process group, no inherited descriptors,
 /// so it outlives this stream and the `serve` process, and nothing of the wire
 /// reaches it.
+///
+/// The child is reaped on a background thread: dropping it without waiting
+/// leaves a zombie until `serve` exits, and a start pressed repeatedly would
+/// accumulate them. The thread is detached (it only waits on this one child
+/// and ends when the child does), so it costs nothing while the server runs.
 fn spawn_detached(mut command: Command, what: &str) -> Result<(), WireError> {
-    // Spawned detached (its own process group, no inherited descriptors) and the
-    // child is dropped, not kept: it outlives this stream and `serve`.
-    let child = command
+    let mut child = command
         .process_group(0)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -228,7 +231,9 @@ fn spawn_detached(mut command: Command, what: &str) -> Result<(), WireError> {
         .map_err(|e| {
             WireError::new(ErrorCode::Failed, format!("{what} did not start: {e}")).retryable()
         })?;
-    drop(child);
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
     Ok(())
 }
 
