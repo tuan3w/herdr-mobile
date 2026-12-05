@@ -151,6 +151,7 @@ examples, an availability check, and a handler that runs on the stream's own thr
 | `transfer` | `reserve`, `put`, `sweep` | the **only writes** the helper makes: inside `~/.herdr-mobile/inbox/<12 hex>/`, with names and sizes decided on the host (sanitised name, 0700 folders, 0600 files, 2 GiB cap, sha256 verified, resumable); link rules below |
 | `ports` | `list`, `watch`, `probe` | lists TCP listeners (Linux: `/proc/net/tcp*` and the user's own `/proc/<pid>/fd`; macOS: `lsof`); `watch` remembers which process owns each socket, so a tick in which nothing changed reads only `/proc/net/tcp{,6}` and walks no `/proc/<pid>/fd`; `probe` connects to loopback only |
 | `made` | `verify`: one batch of path and port checks | metadata and listener state only |
+| `herdrctl` | `status`: is the multiplexer's socket there; `start`: run its server detached and wait for the socket (15 s). Both take a `backend` arg (`herdr`\|`rex`, default `herdr`) | the one service that works *while the multiplexer is down* — the helper link is up exactly then, and bringing it back is its job; `start` spawns a detached process and nothing else. rex runs `rex server run` (binds the derived socket); a machine that pins an explicit socket is refused, not started elsewhere |
 
 What the helper deliberately does **not** do: proxy TCP. Port forwarding stays SSH
 `direct-tcpip`, so a host's `AllowTcpForwarding no` still decides. It runs as the SSH
