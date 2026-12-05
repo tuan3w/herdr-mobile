@@ -95,8 +95,6 @@ pub fn socket_path(socket: Option<&str>, runtime_dirs: &RuntimeDirs) -> Result<P
 pub struct RuntimeDirs {
     /// `$REX_RUNTIME_DIR` (the socket is `<dir>/server.sock`).
     pub rex_runtime_dir: Option<PathBuf>,
-    /// `$XDG_RUNTIME_DIR` (the socket is `<dir>/rex/server.sock`).
-    pub xdg_runtime_dir: Option<PathBuf>,
     /// The user's id, for `/run/user/<uid>/rex/server.sock`.
     pub uid: Option<u32>,
 }
@@ -111,20 +109,22 @@ impl RuntimeDirs {
         };
         Self {
             rex_runtime_dir: var("REX_RUNTIME_DIR"),
-            xdg_runtime_dir: var("XDG_RUNTIME_DIR"),
             // A non-login SSH session often has no XDG_RUNTIME_DIR; rex still
             // listens under /run/user/<uid> (spike, question h).
             uid: cfg!(target_os = "linux").then(|| rustix::process::getuid().as_raw()),
         }
     }
 
+    /// The places rex's socket may be, in the order rex itself looks for it.
+    ///
+    /// `$XDG_RUNTIME_DIR` is deliberately not among them: the spike measured
+    /// that `rex server run` ignores it and binds the uid path anyway
+    /// (`docs/research/rex/spike.md`, question h), so probing it would report
+    /// a running rex down — or, for a start, wait on a path rex never binds.
     fn candidates(&self) -> Vec<PathBuf> {
         let mut out = Vec::new();
         if let Some(d) = &self.rex_runtime_dir {
             out.push(d.join("server.sock"));
-        }
-        if let Some(d) = &self.xdg_runtime_dir {
-            out.push(d.join("rex").join("server.sock"));
         }
         if let Some(uid) = self.uid {
             out.push(PathBuf::from(format!("/run/user/{uid}/rex/server.sock")));
@@ -192,8 +192,8 @@ impl Default for RexBackend {
 }
 
 impl RexBackend {
-    /// Reads `$REX_RUNTIME_DIR`, `$XDG_RUNTIME_DIR` and the user id each time the
-    /// socket is looked for.
+    /// Reads `$REX_RUNTIME_DIR` and the user id each time the socket is looked
+    /// for (rex ignores `$XDG_RUNTIME_DIR`, so it is not read).
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -332,7 +332,6 @@ mod tests {
     fn dirs(tmp: &Path) -> RuntimeDirs {
         RuntimeDirs {
             rex_runtime_dir: Some(tmp.join("rexrt")),
-            xdg_runtime_dir: Some(tmp.join("xdg")),
             uid: Some(4242),
         }
     }
@@ -372,19 +371,22 @@ mod tests {
             socket_path(None, &d),
             Ok(tmp.path().join("rexrt/server.sock"))
         );
-        // Only the XDG one exists.
-        std::fs::create_dir_all(tmp.path().join("xdg/rex")).expect("dir");
-        let _l = UnixListener::bind(tmp.path().join("xdg/rex/server.sock")).expect("bind");
+        // The runtime-dir candidate wins when it is the socket.
+        std::fs::create_dir_all(tmp.path().join("rexrt")).expect("dir");
+        let _l = UnixListener::bind(tmp.path().join("rexrt/server.sock")).expect("bind");
         assert_eq!(
             socket_path(None, &d),
-            Ok(tmp.path().join("xdg/rex/server.sock"))
+            Ok(tmp.path().join("rexrt/server.sock"))
         );
         // A file that is not a socket does not count.
-        std::fs::create_dir_all(tmp.path().join("rexrt")).expect("dir");
+        drop(_l);
+        std::fs::remove_file(tmp.path().join("rexrt/server.sock")).expect("remove");
         std::fs::write(tmp.path().join("rexrt/server.sock"), "").expect("file");
+        // The uid path is next, but it is not this machine's, so the first
+        // candidate still names it.
         assert_eq!(
             socket_path(None, &d),
-            Ok(tmp.path().join("xdg/rex/server.sock"))
+            Ok(tmp.path().join("rexrt/server.sock"))
         );
     }
 
