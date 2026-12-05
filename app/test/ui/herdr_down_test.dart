@@ -8,21 +8,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/models/machine_profile.dart';
 import 'package:herdr_mobile/data/services/herdr_transport.dart';
-import 'package:herdr_mobile/ui/core/kit.dart';
-import 'package:herdr_mobile/ui/features/machines/machine_form_view_model.dart' show TransportFactory;
+import 'package:herdr_mobile/ui/features/agents/agents_screen.dart';
 import 'package:herdr_mobile/ui/features/machines/machine_screen.dart';
 import 'package:herdr_mobile/ui/features/machines/machines_screen.dart';
-import 'package:provider/provider.dart';
 
 import '../support/shot.dart' show loadAppFonts;
 import 'ui_harness.dart';
-
-HerdrTransport _noTransport(
-  MachineProfile profile,
-  MachineSecrets secrets,
-  void Function(String) onPin,
-  void Function(String) onNotice,
-) => throw StateError('this test never opens a connection');
 
 const _down = HerdrTransportException('no herdr socket at /home/u/.herdr/default.sock');
 
@@ -41,7 +32,7 @@ Future<void> _flush(WidgetTester tester) async {
 /// A harness whose machine's snapshots fail (the multiplexer's socket is gone)
 /// and whose helper answers `herdrctl.status` with it not running, so the
 /// connection probes and finds it down.
-Future<UiHarness> _pump(WidgetTester tester) async {
+Future<UiHarness> _pump(WidgetTester tester, {Widget home = const MachinesScreen()}) async {
   final h = await UiHarness.create([(profile: _m('box', 'studio'), snapshot: snapshotWith(const []))]);
   final t = h.transports['box']!;
   t.failure = _down;
@@ -52,22 +43,7 @@ Future<UiHarness> _pump(WidgetTester tester) async {
     throw StateError('unexpected host call $service.$method');
   };
   h.fleet.connection('box')!.reconnect();
-  tester.view
-    ..physicalSize = const Size(360, 740) * 2
-    ..devicePixelRatio = 2;
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(
-    MultiProvider(
-      providers: [
-        Provider<TransportFactory>.value(value: _noTransport),
-        ChangeNotifierProvider.value(value: h.machines),
-        ChangeNotifierProvider.value(value: h.fleet),
-        attentionSetProvider(),
-      ],
-      child: MaterialApp(theme: AppTheme.light(), home: const MachinesScreen()),
-    ),
-  );
-  await _flush(tester);
+  await pumpUi(tester, h);
   return h;
 }
 
@@ -96,6 +72,22 @@ void main() {
     expect(find.text('herdr isn’t running on this machine. Start it to bring the agents back.'), findsOneWidget);
     expect(find.text('Start herdr'), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    h.dispose();
+  });
+
+  testWidgets('the board strip shows a sign-in link even while the multiplexer is down', (tester) async {
+    // A stale muxDown must not hide the Approve action: the banner waits for a
+    // person now, and it arrives while a retry is in flight.
+    final h = await _pump(tester, home: const AgentsScreen());
+    expect(h.fleet.connection('box')!.muxDown, isTrue, reason: 'down first');
+
+    h.fleet.connection('box')!.onAuthNotice('visit: https://login.tailscale.com/a/l3503a0535f1bf');
+    await settle(tester);
+
+    expect(find.text('Open sign-in page'), findsOneWidget, reason: 'the approval wins over Start');
+    expect(find.text('Start herdr'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     h.dispose();

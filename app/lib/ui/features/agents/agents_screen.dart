@@ -1056,10 +1056,18 @@ class _ConnectionStrip extends StatelessWidget {
       leading: LinkDot(state: t.state),
       title: t.label,
       detail: muxDown ? '$mux isn’t running' : t.state.label,
-      action: switch ((muxDown, t.approvalUrl)) {
-        (false, final url?) => ApprovalButton(url: url),
-        (true, _) => StartMuxButton(machine: t.machine),
-        _ => AppButton(label: 'Retry', compact: true, kind: AppButtonKind.secondary, onPressed: t.machine.retry),
+      action: switch ((t.approvalUrl, muxDown)) {
+        // A sign-in link is the loudest thing on the strip: it waits for a
+        // person now, so it wins over a Start that a stale muxDown may still
+        // show (the banner arrives while a retry is in flight).
+        (final String url, _) => ApprovalButton(url: url),
+        (null, true) => StartMuxButton(machine: t.machine),
+        (null, false) => AppButton(
+          label: 'Retry',
+          compact: true,
+          kind: AppButtonKind.secondary,
+          onPressed: t.machine.retry,
+        ),
       },
     );
   }
