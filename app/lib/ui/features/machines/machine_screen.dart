@@ -9,6 +9,7 @@ import '../../../data/models/machine_layout.dart';
 import '../../../data/models/machine_profile.dart' show Multiplexer;
 import '../../../data/repositories/machine_connection.dart';
 import 'approval_button.dart';
+import 'start_mux_button.dart';
 import '../../../data/words/place_name.dart';
 
 import 'package:herdr_mobile/ui/core/kit.dart';
@@ -138,7 +139,20 @@ class _MachineViewState extends State<_MachineView> {
                 ),
               ],
             ),
-            if (machine.error != null && !machine.isLive)
+            if (machine.muxDown)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(Gap.gutter, Gap.xs, Gap.gutter, Gap.xs),
+                  child: StatusPanel(
+                    color: state.color(ds),
+                    icon: LucideIcons.serverCrash,
+                    message:
+                        '${machine.profile.backend.label} isn’t running on this machine. Start it to bring the agents back.',
+                    trailing: StartMuxButton(machine: machine),
+                  ),
+                ),
+              )
+            else if (machine.error != null && !machine.isLive)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(Gap.gutter, Gap.xs, Gap.gutter, Gap.xs),

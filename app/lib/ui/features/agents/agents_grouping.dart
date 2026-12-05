@@ -107,6 +107,7 @@ typedef TroubledMachine = ({
   LinkState state,
   String? error,
   String? approvalUrl,
+  bool muxDown,
 });
 
 /// What the board needs from the fleet, and nothing more.
@@ -133,7 +134,14 @@ class AgentsOverview {
         for (final c in connections)
           // A machine the person switched off is not a problem to fix.
           if (c.state != LinkState.online && c.state != LinkState.disabled)
-            (machine: c, label: c.profile.label, state: c.state, error: c.error, approvalUrl: c.approvalUrl),
+            (
+              machine: c,
+              label: c.profile.label,
+              state: c.state,
+              error: c.error,
+              approvalUrl: c.approvalUrl,
+              muxDown: c.muxDown,
+            ),
       ],
     );
   }

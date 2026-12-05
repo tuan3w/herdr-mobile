@@ -21,6 +21,7 @@ import '../../../data/words/elapsed.dart';
 import '../../../data/words/plural.dart';
 import '../../../data/repositories/attention_set.dart';
 import '../machines/approval_button.dart';
+import '../machines/start_mux_button.dart';
 
 import 'package:herdr_mobile/ui/core/kit.dart';
 
@@ -1044,15 +1045,21 @@ class _ConnectionStrip extends StatelessWidget {
       );
     }
     final t = troubled.single;
+    // The multiplexer down is its own truth, not a vague "reconnecting": the
+    // machine is reachable, it is not running, and the way back is Start, not
+    // Retry. The words name the machine's multiplexer.
+    final muxDown = t.muxDown;
+    final mux = t.machine.profile.backend.label;
     return StatusStrip(
       key: ValueKey(t.machine.profile.id),
       color: t.state.color(ds),
       leading: LinkDot(state: t.state),
       title: t.label,
-      detail: t.state.label,
-      action: switch (t.approvalUrl) {
-        final url? => ApprovalButton(url: url),
-        null => AppButton(label: 'Retry', compact: true, kind: AppButtonKind.secondary, onPressed: t.machine.retry),
+      detail: muxDown ? '$mux isn’t running' : t.state.label,
+      action: switch ((muxDown, t.approvalUrl)) {
+        (false, final url?) => ApprovalButton(url: url),
+        (true, _) => StartMuxButton(machine: t.machine),
+        _ => AppButton(label: 'Retry', compact: true, kind: AppButtonKind.secondary, onPressed: t.machine.retry),
       },
     );
   }

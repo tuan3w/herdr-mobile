@@ -191,6 +191,24 @@ void main() {
       expect(troubled.error, 'Host key changed');
     });
 
+    test('a machine whose multiplexer is down carries it into the strip', () async {
+      final h = await _fleet({
+        'a': [_pane(1, 'working')],
+        'b': [_pane(1, 'working')],
+      });
+      addTearDown(h.dispose);
+      // The multiplexer's socket is gone: the snapshot fails, the helper says
+      // it is not running, so the connection probes and marks it down.
+      h.transports['b']!.failure = const HerdrTransportException('no herdr socket at /s');
+      h.transports['b']!.onHostCall = (service, method, args) async => {'running': false, 'socket': '/s'};
+      h.fleet.connections.last.reconnect();
+      await pumpEventQueue(times: 100);
+
+      final troubled = AgentsOverview.of(h.fleet).troubled.single;
+      expect(troubled.label, 'm-b');
+      expect(troubled.muxDown, isTrue, reason: 'the board offers Start, not Retry');
+    });
+
     test('the worst state colours a summary', () {
       expect(worstLinkState([LinkState.offline, LinkState.attention, LinkState.reconnecting]), LinkState.attention);
       expect(worstLinkState([LinkState.offline, LinkState.connecting]), LinkState.connecting);
