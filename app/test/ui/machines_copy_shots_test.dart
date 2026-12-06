@@ -44,6 +44,17 @@ HerdrTransport _noTransport(
 MachineProfile _m(String id, String label) =>
     MachineProfile(id: id, label: label, host: 'h.example', username: 'dev', auth: SshAuth.password);
 
+/// A machine whose multiplexer is killed: reachable, but its socket is gone,
+/// so the helper says it is not running and the way back is Start.
+MachineProfile _muxDown(String id, String label) => MachineProfile(
+  id: id,
+  label: label,
+  host: 'h.example',
+  username: 'dev',
+  auth: SshAuth.password,
+  backend: Multiplexer.rex,
+);
+
 void main() {
   if (Platform.environment['COPY_SHOTS'] == null) {
     test('copy shots are off (set COPY_SHOTS=1)', () {}, skip: 'set COPY_SHOTS=1 to render PNGs');
@@ -138,9 +149,27 @@ void main() {
   Future<UiHarness> noWorkspaces() async =>
       UiHarness.create([(profile: _m('a', 'box'), snapshot: snapshotWith(const [], workspaces: const []))]);
 
+  /// A rex machine whose multiplexer is down: the list row and the machine's
+  /// own screen say "rex isn't running" and offer `Start rex`.
+  Future<UiHarness> muxDown() async {
+    final h = await UiHarness.create([(profile: _muxDown('rex', 'rexbox'), snapshot: snapshotWith(const []))]);
+    final t = h.transports['rex']!;
+    t.failure = const HerdrTransportException('no rex socket at /run/user/1000/rex/server.sock');
+    t.onHostCall = (service, method, args) async {
+      if (service == 'herdrctl' && method == 'status') {
+        return {'running': false, 'socket': '/run/user/1000/rex/server.sock'};
+      }
+      throw StateError('unexpected host call $service.$method');
+    };
+    h.fleet.connection('rex')!.reconnect();
+    return h;
+  }
+
   final cases = <String, (Future<UiHarness> Function(), Widget Function(UiHarness))>{
     'machines-host-key': (twoFailures, (h) => const MachinesScreen()),
     'machine-host-key': (twoFailures, (h) => MachineScreen(machine: h.fleet.connection('key')!)),
+    'machines-mux-down': (muxDown, (h) => const MachinesScreen()),
+    'machine-mux-down': (muxDown, (h) => MachineScreen(machine: h.fleet.connection('rex')!)),
     'machine-no-workspaces': (noWorkspaces, (h) => MachineScreen(machine: h.fleet.connection('a')!)),
     'agents-empty': (noWorkspaces, (h) => const HomeShell()),
     'empty-states': (

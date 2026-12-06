@@ -8,9 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/models/machine_profile.dart';
 import 'package:herdr_mobile/data/services/herdr_transport.dart';
+import 'package:herdr_mobile/ui/core/kit.dart';
 import 'package:herdr_mobile/ui/features/agents/agents_screen.dart';
 import 'package:herdr_mobile/ui/features/machines/machine_screen.dart';
 import 'package:herdr_mobile/ui/features/machines/machines_screen.dart';
+import 'package:provider/provider.dart';
 
 import '../support/shot.dart' show loadAppFonts;
 import 'ui_harness.dart';
@@ -31,7 +33,7 @@ Future<void> _flush(WidgetTester tester) async {
 
 /// A harness whose machine's snapshots fail (the multiplexer's socket is gone)
 /// and whose helper answers `herdrctl.status` with it not running, so the
-/// connection probes and finds it down.
+/// connection probes and finds it down. [home] is the screen under test.
 Future<UiHarness> _pump(WidgetTester tester, {Widget home = const MachinesScreen()}) async {
   final h = await UiHarness.create([(profile: _m('box', 'studio'), snapshot: snapshotWith(const []))]);
   final t = h.transports['box']!;
@@ -43,7 +45,21 @@ Future<UiHarness> _pump(WidgetTester tester, {Widget home = const MachinesScreen
     throw StateError('unexpected host call $service.$method');
   };
   h.fleet.connection('box')!.reconnect();
-  await pumpUi(tester, h);
+  tester.view
+    ..physicalSize = const Size(360, 740) * 2
+    ..devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: h.machines),
+        ChangeNotifierProvider.value(value: h.fleet),
+        attentionSetProvider(),
+      ],
+      child: MaterialApp(theme: AppTheme.light(), home: home),
+    ),
+  );
+  await _flush(tester);
   return h;
 }
 

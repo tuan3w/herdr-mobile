@@ -4,6 +4,14 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
+## [Unreleased]
+
+- A machine whose multiplexer was killed now offers `Start herdr` or
+  `Start rex`, on the board strip, the machine's screen, the machines list and
+  a pane, so you bring a rex machine back, not only a herdr one. A machine
+  that pins its own socket is refused with the reason rather than started
+  where the app does not look.
+
 ## [0.1.77] - 2026-12-04
 
 ### A machine can run rex
