@@ -4,13 +4,27 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
-## [Unreleased]
+## [0.1.78] - 2026-12-06
 
-- A machine whose multiplexer was killed now offers `Start herdr` or
-  `Start rex`, on the board strip, the machine's screen, the machines list and
-  a pane, so you bring a rex machine back, not only a herdr one. A machine
-  that pins its own socket is refused with the reason rather than started
-  where the app does not look.
+### A machine that lost its server comes back
+
+When a machine's multiplexer is killed, the app offers to start it back:
+`Start herdr` or `Start rex`, on the board strip, the machine's screen, the
+machines list and a pane. Before, a rex machine was told "herdr isn't
+running" and offered to start the wrong thing.
+
+> [!TIP]
+> Try it: kill a machine's server, open its screen, and tap `Start rex` (or
+> `Start herdr`) to bring the agents back.
+
+- The words name the machine's own multiplexer, so a rex machine says "rex
+  isn't running", never "herdr".
+- A machine that pins its own socket is refused with the reason rather than
+  started where the app does not look.
+- Starting a rex server is captured from research only; its daemonisation is
+  unverified against a real rex on a phone or over a radio.
+
+![Machines list with a rex machine whose server is down, saying rex isn't running and offering Start rex](https://github.com/tuan3w/herdr-mobile/releases/download/v0.1.78/0.1.78-rex-back.png)
 
 ## [0.1.77] - 2026-12-04
 
