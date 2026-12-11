@@ -120,7 +120,7 @@ Finder _field(String label) => find.descendant(
 );
 
 /// The routes after pi, in the order the form lists them.
-const _newRoutes = ['Kimi', 'OpenCode', 'Cursor', 'Copilot', 'Antigravity', 'Hermes', 'DeepSeek'];
+const _newRoutes = ['fx', 'Kimi', 'OpenCode', 'Cursor', 'Copilot', 'Antigravity', 'Hermes', 'DeepSeek'];
 
 Finder _chip(String label) => find.widgetWithText(AppChip, label);
 

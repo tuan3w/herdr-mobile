@@ -3,6 +3,7 @@
   {"id": "claude", "label": "Claude Code", "binary": "claude-agent-acp", "args": [], "npx": "@agentclientprotocol/claude-agent-acp"},
   {"id": "codex", "label": "Codex", "binary": "codex-acp", "args": [], "npx": "@agentclientprotocol/codex-acp", "air": ["asyncTasks"]},
   {"id": "pi", "label": "pi", "binary": "pi-acp", "args": [], "npx": "pi-acp"},
+  {"id": "fx", "label": "fx", "binary": "fx", "args": ["acp"]},
   {"id": "kimi", "label": "Kimi", "binary": "kimi", "args": ["acp"], "npx": "@moonshot-ai/kimi-code"},
   {"id": "opencode", "label": "OpenCode", "binary": "opencode", "args": ["acp"], "npx": "opencode-ai"},
   {"id": "cursor", "label": "Cursor", "binary": "cursor-agent", "args": ["acp"], "auth": "cursor_login"},

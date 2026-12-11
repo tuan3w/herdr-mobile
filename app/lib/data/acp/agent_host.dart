@@ -76,6 +76,13 @@ const agentRoutes = <AgentRoute>[
   // `IntegrationTarget` ids (the keeper reports `pane report-agent --agent
   // <id>`); herdr has none for DeepSeek. None declares `airCapabilities` or
   // `sessionMeta`: that is only done once an agent was checked.
+  // fx: `fx acp` (fx.sh/docs/using-fx/acp), installed into ~/.local/bin. 0.0.20
+  // probed with `initialize`: loadSession, sessionCapabilities {list, resume,
+  // close, systemPrompt}, prompt images + embeddedContext, no auth methods.
+  // Steering is a `session/prompt` carrying `_meta.fx.steer: true`, not
+  // `_session/steering`, so a message sent during a turn is queued here, not
+  // injected.
+  AgentRoute(id: 'fx', label: 'fx', binary: 'fx', args: ['acp']),
   // kimi: `kimi acp`, probed on kimi 0.26 and kimi-cli 1.29 (loadSession,
   // session/list + resume); installs into ~/.kimi-code/bin. Without it the
   // ACP registry's own launch is used: `npx @moonshot-ai/kimi-code acp` (2.5.3
