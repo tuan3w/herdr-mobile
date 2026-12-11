@@ -4,6 +4,14 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
+## [Unreleased]
+
+- fx is now one of the agents the start form offers: start or resume an
+  `fx acp` session from the phone and switch its mode (`ask`, `auto`,
+  `full-access`). Steering is not wired yet, so a message sent during a turn
+  waits for the turn to end. Built from fx's ACP documentation and its
+  `initialize`; a real turn, permissions and subagents are unverified.
+
 ## [0.1.78] - 2026-12-06
 
 ### A machine that lost its server comes back
