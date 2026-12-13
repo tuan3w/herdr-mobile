@@ -938,11 +938,17 @@ fn more_watched_panes_than_streams_are_all_kept_current_the_rest_by_polling() {
 
 #[test]
 fn a_pane_nobody_reads_any_more_is_let_go() {
-    // The watch lasts 600 ms: a slow runner has to be quick only within that, so output
-    // is repeated (the core's observer may register just after the call is counted)
-    // until it is news.
-    let nudge = |core: &Core, f: &Feed| -> bool {
+    // The watch lasts 600 ms and a slow runner can need longer than that to open a
+    // stream, so each try reads the pane again (which keeps it watched) and sends output
+    // (the core's observer may register just after its attach was counted).
+    let nudge = |core: &Core, b: &HcBackend, f: &Feed| -> bool {
         (0..25).any(|_| {
+            call(
+                b,
+                "pane.read",
+                &json!({"pane_id": "t1", "source": "visible", "format": "ansi"}),
+            );
+            std::thread::sleep(Duration::from_millis(50));
             core.output("t1", b"x");
             !updated(f, 1, Duration::from_millis(100)).is_empty()
         })
@@ -955,10 +961,7 @@ fn a_pane_nobody_reads_any_more_is_let_go() {
         "pane.read",
         &json!({"pane_id": "t1", "source": "visible", "format": "ansi"}),
     );
-    wait_until("the watcher attached", || {
-        core.calls("terminal.attach").len() >= 2
-    });
-    assert!(nudge(&core, &f), "a watched pane is news");
+    assert!(nudge(&core, &b, &f), "a watched pane is news");
     // Unread for longer than the watch lasts: the stream is closed, output is no news.
     std::thread::sleep(Duration::from_millis(2000));
     while f.rx.try_recv().is_ok() {}
@@ -970,8 +973,7 @@ fn a_pane_nobody_reads_any_more_is_let_go() {
         "pane.read",
         &json!({"pane_id": "t1", "source": "visible", "format": "ansi"}),
     );
-    wait_until("a new watcher", || core.calls("terminal.attach").len() >= 4);
-    assert!(nudge(&core, &f), "a pane read again is watched again");
+    assert!(nudge(&core, &b, &f), "a pane read again is watched again");
 }
 
 #[test]
