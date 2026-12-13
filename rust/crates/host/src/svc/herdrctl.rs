@@ -8,19 +8,23 @@
 //! HELLO names exists; `start` runs the multiplexer's server detached and waits
 //! for that socket to appear.
 //!
-//! The backend (`herdr`, the default, or `rex`) comes from the OPEN's `backend`
-//! arg, because the HELLO carries none — only `herdr.session`/`herdr.socket`,
-//! which both backends read the same way. `herdr` runs `herdr server` for the
-//! HELLO's session; `rex` runs `rex server run`, which binds the socket rex
-//! derives from the host's environment (the same derived path the rex backend
-//! probes), so a machine that pins an explicit socket cannot be started safely
-//! by a bare `rex server run` and gets a reason instead of a start.
+//! The backend (`herdr`, the default, `rex` or `core`) comes from the OPEN's
+//! `backend` arg, because the HELLO carries none — only
+//! `herdr.session`/`herdr.socket`, which every backend reads the same way.
+//! `herdr` runs `herdr server` for the HELLO's session; `rex` runs
+//! `rex server run`, which binds the socket rex derives from the host's
+//! environment (the same derived path the rex backend probes), so a machine
+//! that pins an explicit socket cannot be started safely by a bare
+//! `rex server run` and gets a reason instead of a start; `core` runs
+//! `hc server start`, with `HC_SOCKET` set to a pinned socket so the core binds
+//! where the app looks and `HC_SESSION` for a named session.
 //!
 //! Always available: the whole point is to work *while the multiplexer is down*,
 //! and the helper link (`serve`) is up exactly then. It is not part of the
 //! `herdr` service (which the mux owns); it is its own, so a phone that knows
 //! the multiplexer is down can still ask for it back.
 
+use crate::backend::hc::HcBackend;
 use crate::backend::herdr;
 use crate::backend::rex::RexBackend;
 use crate::service::{Class, MethodKind, MethodSpec, Service};
@@ -43,12 +47,14 @@ const POLL_EVERY: Duration = Duration::from_millis(250);
 enum Backend {
     Herdr,
     Rex,
+    Core,
 }
 
 impl Backend {
     fn parse(v: &Value) -> Self {
         match v.get("backend").and_then(Value::as_str) {
             Some("rex") => Backend::Rex,
+            Some("core") => Backend::Core,
             _ => Backend::Herdr,
         }
     }
@@ -59,7 +65,7 @@ static METHODS: &[MethodSpec] = &[
         name: "status",
         kind: MethodKind::Call,
         class: Class::Interactive,
-        summary: "Whether the machine's multiplexer is running: `running` when its socket exists and is a socket, `socket` the path looked at. `backend` (OPEN arg, `herdr`|`rex`, default `herdr`) picks which multiplexer and socket.",
+        summary: "Whether the machine's multiplexer is running: `running` when its socket exists and is a socket, `socket` the path looked at. `backend` (OPEN arg, `herdr`|`rex`|`core`, default `herdr`) picks which multiplexer and socket.",
         args_example: r#"{"backend":"herdr"}"#,
         result_example: r#"{"running":false,"socket":"/home/me/.config/herdr/herdr.sock"}"#,
     },
@@ -67,7 +73,7 @@ static METHODS: &[MethodSpec] = &[
         name: "start",
         kind: MethodKind::Call,
         class: Class::Interactive,
-        summary: "Starts the machine's multiplexer for the session the HELLO names (detached, its own process group) and waits up to 15 s for its socket. `started` is false when it was already running. `backend` (OPEN arg, `herdr`|`rex`, default `herdr`): herdr runs `herdr server`; rex runs `rex server run`, which binds the socket rex derives from the host's environment, so a machine that pins an explicit socket is refused (a bare start would bind somewhere else). Errors: bad_request (rex with a pinned socket), unavailable (no binary), failed (it did not start in time; the message says why).",
+        summary: "Starts the machine's multiplexer for the session the HELLO names (detached, its own process group) and waits up to 15 s for its socket. `started` is false when it was already running. `backend` (OPEN arg, `herdr`|`rex`|`core`, default `herdr`): herdr runs `herdr server`; rex runs `rex server run`, which binds the socket rex derives from the host's environment, so a machine that pins an explicit socket is refused (a bare start would bind somewhere else); core runs `hc server start` (with `HC_SOCKET` set to the pinned socket, if any). Errors: bad_request (rex with a pinned socket), unavailable (no binary), failed (it did not start in time; the message says why).",
         args_example: r#"{"backend":"herdr"}"#,
         result_example: r#"{"running":true,"started":true,"socket":"/home/me/.config/herdr/herdr.sock"}"#,
     },
@@ -116,6 +122,7 @@ fn socket_of(ctx: &StreamCtx, backend: Backend) -> Result<std::path::PathBuf, Wi
     let resolved = match backend {
         Backend::Herdr => herdr::HerdrBackend::new().resolve(ctx.hello()),
         Backend::Rex => RexBackend::new().resolve(ctx.hello()),
+        Backend::Core => HcBackend::new().resolve(ctx.hello()),
     };
     resolved.map_err(|reason| WireError::new(ErrorCode::BadRequest, reason))
 }
@@ -136,6 +143,7 @@ fn start(ctx: &StreamCtx, backend: Backend) -> Result<Value, WireError> {
     match backend {
         Backend::Herdr => start_herdr(ctx, &path),
         Backend::Rex => start_rex(ctx, &path),
+        Backend::Core => start_core(ctx, &path),
     }
 }
 
@@ -213,6 +221,41 @@ fn start_rex(ctx: &StreamCtx, path: &std::path::Path) -> Result<Value, WireError
     wait_for_socket(ctx, path, "rex")
 }
 
+/// Runs `hc server start` and waits for `path`.
+///
+/// `hc server start` starts a stopped core with this process's environment and
+/// returns once it is up; it binds the socket the core derives from `HC_SOCKET`,
+/// the config file and the runtime folder. A machine that pins a socket gets
+/// `HC_SOCKET` set to it, so the core binds where the app looks.
+fn start_core(ctx: &StreamCtx, path: &std::path::Path) -> Result<Value, WireError> {
+    let home = ctx.home();
+    let binary = locate_core(home)?;
+    let mut command = Command::new(&binary);
+    command.args(["server", "start"]);
+    // A second core on this host (`HC_SESSION`) is the machine's session.
+    let session = &ctx.hello().herdr.session;
+    if !crate::backend::hc::is_session_name(session) {
+        return Err(WireError::new(
+            ErrorCode::BadRequest,
+            format!("invalid herdr-core session name {session:?}"),
+        ));
+    }
+    // Always set: the core would otherwise take the session from this process's
+    // own environment, which is not what the machine says.
+    command.env("HC_SESSION", session);
+    if ctx
+        .hello()
+        .herdr
+        .socket
+        .as_deref()
+        .is_some_and(|s| !s.is_empty())
+    {
+        command.env("HC_SOCKET", path);
+    }
+    spawn_detached(command, "herdr-core")?;
+    wait_for_socket(ctx, path, "herdr-core")
+}
+
 /// Spawns `command` detached: its own process group, no inherited descriptors,
 /// so it outlives this stream and the `serve` process, and nothing of the wire
 /// reaches it.
@@ -282,6 +325,12 @@ fn locate_herdr(home: &std::path::Path) -> Result<std::path::PathBuf, WireError>
 /// with no keeper-specific variant to point at.
 fn locate_rex(home: &std::path::Path) -> Result<std::path::PathBuf, WireError> {
     locate("rex", "", home, "rex")
+}
+
+/// The herdr-core command to run: `hc`, else `herdr-core` (the same program;
+/// the desktop app's installer puts both in `~/.local/bin`).
+fn locate_core(home: &std::path::Path) -> Result<std::path::PathBuf, WireError> {
+    locate("hc", "", home, "herdr-core").or_else(|_| locate("herdr-core", "", home, "herdr-core"))
 }
 
 /// Finds `name`: `env_var` when it names an executable, else the first `name` in

@@ -1,9 +1,11 @@
-//! What a multiplexer backend (herdr, rex) gives the generic mux:
+//! What a multiplexer backend (herdr, rex, herdr-core) gives the generic mux:
 //! its own JSON request/response vocabulary and its own event feed. Pipelining,
 //! projection pruning, row deltas and compression live in [`crate::mux`] and
 //! work over any backend; a new backend is one module here, one line in
 //! [`crate::registry`] and a client adapter.
 
+pub mod feed;
+pub mod hc;
 pub mod herdr;
 pub mod rex;
 
@@ -104,4 +106,38 @@ pub trait EventSource: Send {
     /// plan's trait text: without it a cancelled stream would sit in a blocking
     /// read until the backend next speaks.)
     fn closer(&self) -> Box<dyn Fn() + Send + Sync>;
+}
+
+/// A small deterministic generator for the fuzz tests: the same seed is the
+/// same run, so a failure names the seed that reproduces it.
+#[cfg(test)]
+pub(crate) mod testrng {
+    pub struct Rng(u64);
+
+    impl Rng {
+        pub fn new(seed: u64) -> Self {
+            Self(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1)
+        }
+
+        pub fn next(&mut self) -> u64 {
+            // xorshift64*
+            self.0 ^= self.0 >> 12;
+            self.0 ^= self.0 << 25;
+            self.0 ^= self.0 >> 27;
+            self.0.wrapping_mul(0x2545_f491_4f6c_dd1d)
+        }
+
+        /// A number in `0..n` (`n` > 0).
+        pub fn below(&mut self, n: usize) -> usize {
+            usize::try_from(self.next() % n.max(1) as u64).unwrap_or(0)
+        }
+
+        pub fn chance(&mut self, one_in: usize) -> bool {
+            self.below(one_in) == 0
+        }
+
+        pub fn pick<'a, T>(&mut self, items: &'a [T]) -> &'a T {
+            &items[self.below(items.len())]
+        }
+    }
 }

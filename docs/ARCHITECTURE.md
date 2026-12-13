@@ -33,7 +33,7 @@ flowchart LR
     sock[("herdr API socket")]
     keeper["keeper daemon (herdr-host keeper-daemon), one per agent session"]
     agent["ACP agent (omp, Claude Code, Codex, pi)"]
-    fallback["herdr remote-api-bridge or socat, SFTP: only without the helper"]
+    fallback["herdr remote-api-bridge or socat, SFTP: only without the helper (herdr only)"]
     sshd -- "one exec channel" --> serve
     serve --> sock
     serve --> keeper --> agent
@@ -252,6 +252,75 @@ second model in Dart: nothing after the translation changes, and
   verified, so it is spawned detached the way `herdr server` is.
 - Not built: rex's `rex.ui` prompts (nothing produces them yet, and they are
   not tied to a pane) and the data plane (`rex.data.terminal.v1`).
+
+**A machine that runs herdr-core.** The Herdr desktop app does not use the herdr
+TUI's server: it runs on herdr-core (`herdr-core serve`, command `hc`), which keeps
+flat terminals and opaque documents. The helper's `core` service
+(`rust/crates/host/src/backend/hc/`) speaks the core's JSON-RPC (one JSON message
+per line on its local unix socket) and answers the app in **herdr's vocabulary**,
+as the rex backend does, through the same `backend/feed.rs`.
+
+- **Workspace = the app's space, tab = its tab, pane = a terminal** (its address,
+  `t7`). The app keeps its layout in the document `herdr-app` and tags every
+  terminal `herdr.space` / `herdr.tab`; the board uses the labels first, then the
+  document (names, order, split order), then a worker's parent, and puts the rest
+  in "Other terminals". A machine's other cores' terminals (`box/t3`) are left to
+  the phone's own connection to that machine.
+- **One subscription per machine.** `events.subscribe` keeps the model current:
+  status, title, labels, foreground program and document changes arrive as events
+  and are published as herdr's `pane_agent_status_changed`, `pane_updated`,
+  `workspace_renamed`, … Every request uses its own short connection, because
+  `terminal.send` waits out a person's half-typed draft (up to 60 s) and must not
+  hold up a screen read.
+- **Status is the program's own word** (OSC 7501). *Done* is `turn > herdr.seen`,
+  the turn a person last looked at on any client, so a finish seen on the desk is
+  not "done" on the phone; an `error` needs you, as it does on the desktop app, with `Failed: <message>`; a
+  terminal that reports nothing is `unknown`. The core keeps a program's child
+  reports (`build/test`, a sub-agent) apart from its own and rolls nothing up, so
+  the backend does: a blocked child makes the terminal blocked and the line reads
+  `test: run rm -rf dist?` (the strongest status wins, the root on a tie). The
+  line also carries the blocked `kind` when there is no message, and `· 42%` when
+  the program said its progress.
+- **Shared with the desktop app.** `pane.mark_seen` (not a herdr method; herdr
+  and rex answer `unknown variant`) writes `herdr.seen`: the app calls it when the
+  person opens a `done` agent, and with `seen:false` for "mark unread" (the one
+  lower write, the turn before the last). A terminal carrying `herdr.pinned` has
+  `pinned: true` on its pane row, and the board sorts pinned agents first.
+  `server.status` passes on `keeps_running_after_logout`: false means the core and
+  its agents stop when the last login ends, and the machine's screen says how to
+  fix it.
+- **Colour and live output come from a viewer, not from `terminal.read`.** A read
+  that wants colour is the first paint of an *observing* `terminal.attach` (the
+  core repaints a new viewer: a reset, the scrollback asked for, the screen as rows
+  of SGR text, a cursor, and `CSI ? 9001 l`, which ends it), cut into history and
+  screen and read as rows by `backend/hc/vt.rs`; an observer never types or resizes,
+  and the connection is dropped after the paint. A core that cannot paint answers
+  plain text, and the answer's `format` says which. For each pane read in the last
+  15 s (and while a subscriber asks for `pane.updated`) one observing attach stays
+  open, up to six at once, and its output makes a `pane_updated` after 100 ms of
+  quiet (`watch.rs`); the rest are polled about once a second. Measured against a
+  live 0.1.23 core: an event 100 ms after the output, where the poll took up to a
+  second.
+- **Writing**: keys go as `terminal.keys` (`G` is `shift+g`), a line plus Enter as
+  `terminal.send` (forced: the app answers dialogs this way too), a message to an
+  agent as `terminal.send` (refused for a blocked agent, as herdr refuses), and
+  text without Enter as raw input through a framed `terminal.attach` that names the
+  terminal's own size, so it never resizes it. Several lines are sent as a bracketed
+  paste, which a program that did not ask for it shows as `^[[200~`.
+- **Structure**: a new workspace or tab is a `kept` shell started with
+  `herdr.space`/`herdr.tab`/`herdr.seen=0` labels, which the desktop app adopts into
+  its layout; renaming edits the `herdr-app` document (retried on a version
+  conflict); closing a pane, tab or workspace ends its terminals, and the board
+  lists live terminals only, so a stale layout entry is never shown. No worktrees,
+  splits, pane names or agent-hook installs: those answer herdr's `unknown variant`.
+- **Start** runs `hc server start` (or `herdr-core`), with `HC_SOCKET` set when the
+  machine pins a socket and `HC_SESSION` when it names a session (a second core on
+  the host listens on `<session>.sock`). The socket is found as the core finds it: `$HC_SOCKET`,
+  `socket` in `~/.config/herdr-core/config.toml`, `$XDG_RUNTIME_DIR/herdr-core/default.sock`,
+  `/run/user/<uid>` when the variable is unset (a non-login SSH session), else the
+  state folder.
+- **Not checked**: observed chats of Claude Code / Codex (the core does not
+  say which session an agent runs), and a core on another machine added to this one.
 
 ### Liveness, reconnect and backoff
 

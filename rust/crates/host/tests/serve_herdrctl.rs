@@ -289,6 +289,169 @@ fn rex_start_on_a_pinned_socket_is_refused_not_started_elsewhere() {
     assert_eq!(s.finish(None), Some(0));
 }
 
+/// An `hc` stand-in: `server start` binds `$HC_SOCKET`, else
+/// `$XDG_RUNTIME_DIR/herdr-core/default.sock` (what the real core derives) and
+/// stays; any other call exits 0. The folder of the socket is the test's to
+/// make (the script has no `PATH` but its own folder). With `pidfile`, the
+/// script writes the pid of the process it binds.
+fn fake_hc(dir: &Path, pidfile: Option<&Path>) -> PathBuf {
+    let path = dir.join("hc");
+    let pid = match pidfile {
+        Some(p) => format!("echo $$ > {}\n  ", p.display()),
+        None => String::new(),
+    };
+    let script = format!(
+        "#!/bin/sh\n# fake hc for the herdrctl test\nif [ \"$1 $2\" = \"server start\" ]; then\n  s=\"${{HC_SOCKET:-$XDG_RUNTIME_DIR/herdr-core/${{HC_SESSION:-default}}.sock}}\"\n  {pid}exec {} \"$s\"\nfi\nexit 0\n",
+        testkit::bin("fake-herdr").display()
+    );
+    std::fs::write(&path, script).expect("write the fake hc");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    path
+}
+
+/// `herdr-host serve` for a machine on herdr-core: the core's runtime folder is
+/// `runtime`, `PATH` is `path` (where a fake `hc` stands), `hc_socket` is the
+/// machine's pinned socket (in the HELLO).
+fn serve_core(
+    home: &Path,
+    runtime: &Path,
+    path: &str,
+    hc_socket: Option<&str>,
+    session: &str,
+) -> Serve {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_herdr-host"));
+    command
+        .arg("serve")
+        .env("HOME", home)
+        .env("XDG_CONFIG_HOME", home.join("xdg"))
+        .env("XDG_RUNTIME_DIR", runtime)
+        .env("PATH", path)
+        .env_remove("HC_SOCKET")
+        .env_remove("HC_SESSION")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit());
+    let mut child = command.spawn().expect("spawn herdr-host serve");
+    let stdin = child.stdin.take().expect("stdin");
+    let stdout = child.stdout.take().expect("stdout");
+    let mut hello = client_hello(None);
+    hello.herdr.socket = hc_socket.map(str::to_string);
+    hello.herdr.session = session.to_string();
+    let client = Client::connect(stdout, stdin, &hello);
+    Serve { child, client }
+}
+
+#[test]
+fn core_status_looks_where_the_core_listens_and_start_runs_hc_server_start() {
+    let dir = tempfile::tempdir().expect("dir");
+    let home = tempfile::tempdir().expect("home");
+    let runtime = tempfile::tempdir().expect("runtime");
+    let socket = runtime.path().join("herdr-core/default.sock");
+    std::fs::create_dir(runtime.path().join("herdr-core")).expect("the core's folder");
+    let pidfile = dir.path().join("hc.pid");
+    fake_hc(dir.path(), Some(&pidfile));
+    let mut s = serve_core(
+        home.path(),
+        runtime.path(),
+        dir.path().to_str().expect("path"),
+        None,
+        "default",
+    );
+    let id = s
+        .client
+        .open("herdrctl", "status", &json!({"backend": "core"}), false);
+    let answer = s.client.msg(id);
+    s.client.ended(id).expect("clean end");
+    assert_eq!(answer["running"], json!(false));
+    assert_eq!(answer["socket"], json!(socket.display().to_string()));
+    let id = s
+        .client
+        .open("herdrctl", "start", &json!({"backend": "core"}), false);
+    let answer = s.client.msg(id);
+    s.client.ended(id).expect("clean end");
+    assert_eq!(answer["running"], json!(true));
+    assert_eq!(answer["started"], json!(true));
+    assert!(socket.exists(), "the core bound where the app looks");
+    // Running now: a second start starts nothing.
+    let id = s
+        .client
+        .open("herdrctl", "start", &json!({"backend": "core"}), false);
+    assert_eq!(s.client.msg(id)["started"], json!(false));
+    s.client.ended(id).expect("clean end");
+    assert_eq!(s.finish(Some(&pidfile)), Some(0));
+}
+
+#[test]
+fn core_start_on_a_pinned_socket_binds_that_socket() {
+    let dir = tempfile::tempdir().expect("dir");
+    let home = tempfile::tempdir().expect("home");
+    let runtime = tempfile::tempdir().expect("runtime");
+    std::fs::create_dir(dir.path().join("pinned")).expect("the pinned folder");
+    let pinned = dir.path().join("pinned/hc.sock");
+    let pidfile = dir.path().join("hc.pid");
+    fake_hc(dir.path(), Some(&pidfile));
+    let mut s = serve_core(
+        home.path(),
+        runtime.path(),
+        dir.path().to_str().expect("path"),
+        pinned.to_str(),
+        "default",
+    );
+    let id = s
+        .client
+        .open("herdrctl", "start", &json!({"backend": "core"}), false);
+    let answer = s.client.msg(id);
+    s.client.ended(id).expect("clean end");
+    assert_eq!(answer["socket"], json!(pinned.display().to_string()));
+    assert!(pinned.exists(), "the pinned socket, not the derived one");
+    assert!(!runtime.path().join("herdr-core/default.sock").exists());
+    assert_eq!(s.finish(Some(&pidfile)), Some(0));
+}
+
+#[test]
+fn a_named_core_session_is_looked_for_and_started_under_its_own_name() {
+    let dir = tempfile::tempdir().expect("dir");
+    let home = tempfile::tempdir().expect("home");
+    let runtime = tempfile::tempdir().expect("runtime");
+    std::fs::create_dir(runtime.path().join("herdr-core")).expect("the core's folder");
+    let socket = runtime.path().join("herdr-core/scratch.sock");
+    let pidfile = dir.path().join("hc.pid");
+    fake_hc(dir.path(), Some(&pidfile));
+    let mut s = serve_core(
+        home.path(),
+        runtime.path(),
+        dir.path().to_str().expect("path"),
+        None,
+        "scratch",
+    );
+    let id = s
+        .client
+        .open("herdrctl", "start", &json!({"backend": "core"}), false);
+    let answer = s.client.msg(id);
+    s.client.ended(id).expect("clean end");
+    assert_eq!(answer["socket"], json!(socket.display().to_string()));
+    assert!(socket.exists(), "the session's socket, not default.sock");
+    assert_eq!(s.finish(Some(&pidfile)), Some(0));
+}
+
+#[test]
+fn core_start_without_hc_installed_is_unavailable() {
+    let home = tempfile::tempdir().expect("home");
+    let runtime = tempfile::tempdir().expect("runtime");
+    let mut s = serve_core(home.path(), runtime.path(), "", None, "default");
+    let id = s
+        .client
+        .open("herdrctl", "start", &json!({"backend": "core"}), false);
+    let err = s.client.ended(id).expect_err("unavailable");
+    assert_eq!(err.code, ErrorCode::Unavailable);
+    assert!(
+        err.message.contains("herdr-core is not installed"),
+        "{}",
+        err.message
+    );
+    assert_eq!(s.finish(None), Some(0));
+}
+
 /// The default session's socket path under `xdg`.
 fn default_socket(xdg: &Path) -> PathBuf {
     xdg.join("herdr").join("herdr.sock")

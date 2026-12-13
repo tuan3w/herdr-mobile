@@ -11,8 +11,9 @@
 
 use super::conn::{CallError, Conn, Socket};
 use super::model::{BlockState, Model, Need};
-use super::translate::{render, Feed};
-use crate::backend::{BackendError, EventSource};
+use super::translate::render;
+use crate::backend::feed::{EventFeed, Feed, Subscribers};
+use crate::backend::BackendError;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -60,29 +61,6 @@ pub struct PaneLoc {
     pub rows: u32,
 }
 
-pub enum Item {
-    Event(Value),
-    End,
-}
-
-struct SubSpec {
-    /// `pane_updated`: the subscription type `pane.updated`, underscored.
-    event: String,
-    pane_id: Option<String>,
-}
-
-struct Sub {
-    id: u64,
-    tx: Sender<Item>,
-    specs: Vec<SubSpec>,
-}
-
-#[derive(Default)]
-struct Subs {
-    next: u64,
-    list: Vec<Sub>,
-}
-
 struct Core {
     model: Model,
     feed: Feed,
@@ -92,20 +70,13 @@ pub struct Live {
     pub conn: Arc<Conn>,
     pub version: String,
     core: Mutex<Core>,
-    subs: Mutex<Subs>,
+    subs: Arc<Subscribers>,
     dead: AtomicBool,
     tuning: Tuning,
     watched: Mutex<HashMap<String, Instant>>,
     last_total: Mutex<HashMap<String, u64>>,
     polling: AtomicBool,
     nap: (Mutex<bool>, Condvar),
-}
-
-fn event_pane(event: &Value) -> Option<&str> {
-    event
-        .pointer("/data/pane_id")
-        .or_else(|| event.pointer("/data/pane/pane_id"))
-        .and_then(Value::as_str)
 }
 
 impl Live {
@@ -150,7 +121,7 @@ impl Live {
                 model: Model::default(),
                 feed: Feed::default(),
             }),
-            subs: Mutex::new(Subs::default()),
+            subs: Arc::new(Subscribers::default()),
             dead: AtomicBool::new(false),
             tuning,
             watched: Mutex::new(HashMap::new()),
@@ -301,7 +272,7 @@ impl Live {
         let view = render(&core.model);
         let events = core.feed.update(view);
         // Sent while the core is held: two refreshes never reorder their events.
-        self.emit(&events);
+        self.subs.emit(&events);
     }
 
     /// Applies events from rex, answers what they need and publishes the change.
@@ -412,100 +383,28 @@ impl Live {
 
     // ---- subscribers ----
 
-    fn emit(&self, events: &[Value]) {
-        if events.is_empty() {
-            return;
-        }
-        let subs = lock(&self.subs);
-        for e in events {
-            let name = e["event"].as_str().unwrap_or("");
-            let pane = event_pane(e);
-            for s in &subs.list {
-                let wanted = s.specs.iter().any(|x| {
-                    x.event == name && x.pane_id.as_deref().is_none_or(|p| Some(p) == pane)
-                });
-                if wanted {
-                    let _ = s.tx.send(Item::Event(e.clone()));
-                }
-            }
-        }
-    }
-
-    fn has_update_subs(&self) -> bool {
-        lock(&self.subs)
-            .list
-            .iter()
-            .any(|s| s.specs.iter().any(|x| x.event == "pane_updated"))
-    }
-
     /// Opens a feed for `request` (`{"subscriptions": [...]}`).
     ///
-    /// # Errors
-    /// Never for a bad subscription: that is the acknowledgement, as herdr
-    /// answers it.
-    pub fn subscribe(self: &Arc<Self>, request: &Value) -> RexEvents {
-        let ok = json!({"id": "events", "result": {"type": "subscription_started"}});
-        let fail = |code: &str, message: String| {
-            RexEvents::refused(json!({"id": "events", "error": {"code": code, "message": message}}))
-        };
-        let mut specs = Vec::new();
-        for s in request["subscriptions"].as_array().into_iter().flatten() {
-            let Some(kind) = s["type"].as_str().filter(|t| valid_event_type(t)) else {
-                return fail(
-                    "invalid_request",
-                    format!("unknown subscription {}", s["type"]),
-                );
-            };
-            let pane_id = s.get("pane_id").and_then(Value::as_str).map(str::to_string);
-            if let Some(p) = &pane_id {
-                if self.pane_loc(p).is_none() {
-                    return fail("pane_not_found", format!("pane {p} not found"));
-                }
-            }
-            specs.push(SubSpec {
-                event: kind.replace('.', "_"),
-                pane_id,
-            });
-        }
-        let (tx, rx) = channel();
-        let id = {
-            let mut subs = lock(&self.subs);
-            subs.next += 1;
-            let id = subs.next;
-            subs.list.push(Sub {
-                id,
-                tx: tx.clone(),
-                specs,
-            });
-            id
-        };
+    /// Never an error for a bad subscription: that is the acknowledgement, as
+    /// herdr answers it.
+    pub fn subscribe(self: &Arc<Self>, request: &Value) -> EventFeed {
+        let live = Arc::clone(self);
+        let feed = self
+            .subs
+            .open(request, |p| self.pane_loc(p).is_some(), move || drop(live));
         // rex may have hung up between the caller's look and this push: nobody
         // would send this feed its end.
         if self.is_dead() {
-            let _ = tx.send(Item::End);
+            feed.end();
         }
         self.ensure_poller();
-        RexEvents {
-            ack: ok,
-            live: Some(Arc::clone(self)),
-            id,
-            tx,
-            rx: Some(rx),
-            done: false,
-        }
-    }
-
-    fn unsubscribe(&self, id: u64) {
-        lock(&self.subs).list.retain(|s| s.id != id);
+        feed
     }
 
     /// rex hung up: every feed ends (the app resubscribes), the next call dials.
     fn ended(&self) {
         self.dead.store(true, Ordering::SeqCst);
-        let subs = std::mem::take(&mut lock(&self.subs).list);
-        for s in subs {
-            let _ = s.tx.send(Item::End);
-        }
+        self.subs.end_all();
         self.wake_poller();
     }
 
@@ -534,7 +433,7 @@ impl Live {
         let mut w = lock(&self.watched);
         let keep = self.tuning.watch_for;
         w.retain(|_, at| at.elapsed() < keep);
-        !w.is_empty() && !self.is_dead() && self.has_update_subs()
+        !w.is_empty() && !self.is_dead() && self.subs.wants_updates()
     }
 
     fn ensure_poller(self: &Arc<Self>) {
@@ -599,7 +498,7 @@ impl Live {
             if before.is_some_and(|b| b != seen) {
                 let mut core = lock(&self.core);
                 if let Some(e) = core.feed.touch(&pane) {
-                    self.emit(&[e]);
+                    self.subs.emit(&[e]);
                 }
             }
         }
@@ -623,12 +522,6 @@ impl Drop for Live {
     fn drop(&mut self) {
         self.conn.close("closed");
     }
-}
-
-fn valid_event_type(t: &str) -> bool {
-    let mut parts = t.split('.');
-    let ok = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
-    matches!((parts.next(), parts.next(), parts.next()), (Some(a), Some(b), None) if ok(a) && ok(b))
 }
 
 fn poller(weak: &Weak<Live>) {
@@ -700,65 +593,6 @@ fn worker(weak: &Weak<Live>, rx: &Receiver<(u64, Value)>, barrier: u64) {
     }
     if let Some(live) = weak.upgrade() {
         live.ended();
-    }
-}
-
-/// A feed of herdr-shaped events from a [`Live`].
-pub struct RexEvents {
-    ack: Value,
-    live: Option<Arc<Live>>,
-    id: u64,
-    tx: Sender<Item>,
-    rx: Option<Receiver<Item>>,
-    done: bool,
-}
-
-impl RexEvents {
-    /// A feed that only carries the refusal.
-    fn refused(ack: Value) -> Self {
-        let (tx, _) = channel();
-        Self {
-            ack,
-            live: None,
-            id: 0,
-            tx,
-            rx: None,
-            done: true,
-        }
-    }
-}
-
-impl EventSource for RexEvents {
-    fn ack(&self) -> Value {
-        self.ack.clone()
-    }
-
-    fn next_event(&mut self) -> Option<Result<Value, BackendError>> {
-        if self.done {
-            return None;
-        }
-        match self.rx.as_ref()?.recv() {
-            Ok(Item::Event(e)) => Some(Ok(e)),
-            Ok(Item::End) | Err(_) => {
-                self.done = true;
-                None
-            }
-        }
-    }
-
-    fn closer(&self) -> Box<dyn Fn() + Send + Sync> {
-        let tx = self.tx.clone();
-        Box::new(move || {
-            let _ = tx.send(Item::End);
-        })
-    }
-}
-
-impl Drop for RexEvents {
-    fn drop(&mut self) {
-        if let Some(live) = self.live.take() {
-            live.unsubscribe(self.id);
-        }
     }
 }
 

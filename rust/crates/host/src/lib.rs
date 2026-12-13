@@ -24,6 +24,7 @@ pub fn registry() -> Registry {
     Registry::new(vec![
         Arc::new(mux::MuxService::new(backend::herdr::HerdrBackend::new())),
         Arc::new(mux::MuxService::new(backend::rex::RexBackend::new())),
+        Arc::new(mux::MuxService::new(backend::hc::HcBackend::new())),
         Arc::new(svc::ports::PortsService::new()),
         Arc::new(svc::made::MadeService::new()),
         Arc::new(svc::fs::FsService::new()),

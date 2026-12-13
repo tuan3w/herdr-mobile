@@ -146,12 +146,14 @@ examples, an availability check, and a handler that runs on the stream's own thr
 | service | what it does | trust |
 | --- | --- | --- |
 | `herdr` | `mux`: herdr's API with pipelining, answers cut to the fields the app reads, and row deltas for repeated screen reads; `events`: the subscription, cut the same way, with optional `coalesce_ms` (below) | the client sends the projections; the host knows no field names |
+| `rex` | the same `mux` and `events` as `herdr`, answered from a rex server's control plane | read-write like herdr's (keys, text, closes); rex's socket, `herdr.socket` or its default |
+| `core` | the same `mux` and `events` as `herdr`, answered from herdr-core (`hc`), the daemon of the Herdr desktop app | read-write like herdr's; the core's socket, `herdr.socket` or its default (`$HC_SOCKET`, `socket` in its config, `$XDG_RUNTIME_DIR/herdr-core/default.sock`); it also writes the desktop app's layout document `herdr-app` to rename a workspace or tab, and starts labelled shells for a new one; the HELLO's `herdr.session` names the core session; extra herdr-shaped methods: `pane.mark_seen`, `server.status` |
 | `keeper` | `probe`, `list`, `start`, `history`, `kill`, `attach`, `follow`, `blob`: agent sessions and the log reader | every client string is validated (agent is a route id, folder exists, keeper id shape, log path absolute, `.jsonl`, under the home folder) |
 | `fs` | `stat`, `list`, `real_path`, `read`, `watch`, `thumb`, `search` | **read-only**; reads what the SSH user can read, as SFTP did; `thumb` decodes a picture and `search` walks folders, both bounded (below) |
 | `transfer` | `reserve`, `put`, `sweep` | the **only writes** the helper makes: inside `~/.herdr-mobile/inbox/<12 hex>/`, with names and sizes decided on the host (sanitised name, 0700 folders, 0600 files, 2 GiB cap, sha256 verified, resumable); link rules below |
 | `ports` | `list`, `watch`, `probe` | lists TCP listeners (Linux: `/proc/net/tcp*` and the user's own `/proc/<pid>/fd`; macOS: `lsof`); `watch` remembers which process owns each socket, so a tick in which nothing changed reads only `/proc/net/tcp{,6}` and walks no `/proc/<pid>/fd`; `probe` connects to loopback only |
 | `made` | `verify`: one batch of path and port checks | metadata and listener state only |
-| `herdrctl` | `status`: is the multiplexer's socket there; `start`: run its server detached and wait for the socket (15 s). Both take a `backend` arg (`herdr`\|`rex`, default `herdr`) | the one service that works *while the multiplexer is down* — the helper link is up exactly then, and bringing it back is its job; `start` spawns a detached process and nothing else. rex runs `rex server run` (binds the derived socket); a machine that pins an explicit socket is refused, not started elsewhere |
+| `herdrctl` | `status`: is the multiplexer's socket there; `start`: run its server detached and wait for the socket (15 s). Both take a `backend` arg (`herdr`\|`rex`\|`core`, default `herdr`) | the one service that works *while the multiplexer is down* — the helper link is up exactly then, and bringing it back is its job; `start` spawns a detached process and nothing else. rex runs `rex server run` (binds the derived socket); a machine that pins an explicit socket is refused, not started elsewhere; core runs `hc server start`, with `HC_SOCKET` set to a pinned socket so it binds where the app looks and `HC_SESSION` for a named session |
 
 What the helper deliberately does **not** do: proxy TCP. Port forwarding stays SSH
 `direct-tcpip`, so a host's `AllowTcpForwarding no` still decides. It runs as the SSH
@@ -245,11 +247,13 @@ carries a backend's own JSON vocabulary: its service name, discovery (is it here
 where), `call` (one native request, one native response) and `subscribe` (an ack and
 an event source). `MuxService<B: Backend>` (`src/mux.rs`) serves `mux` and `events`
 for any `B`: pipelining, projection pruning, the delta cache and compression are
-generic. Adding rex means one module implementing `Backend` (its socket, its
+generic. Adding rex or herdr-core meant one module implementing `Backend` (its socket, its
 control-plane client), one line in `registry()` (`rust/crates/host/src/lib.rs`), and a
 Dart adapter that maps the app's neutral board model onto it
 (`docs/research/rex/rex-protocol.md` sketches that model); nothing in `serve`, the
-wire, or the other services changes.
+wire, or the other services changes. `backend/feed.rs` is the half every
+non-herdr backend shares: it takes the backend's own view of workspaces, tabs and
+panes and makes herdr's `session.snapshot` and events from it.
 
 ## Changing the protocol
 

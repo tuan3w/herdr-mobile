@@ -3,6 +3,7 @@
 //! exchanges recorded in `fixtures/mux_golden.json`.
 #![allow(dead_code)]
 
+pub mod hc;
 pub mod rex;
 
 use serde_json::{json, Value};
@@ -288,5 +289,34 @@ fn serve_one(
         .flatten();
     if let Some(answer) = answer {
         let _ = out.write_all(format!("{answer}\n").as_bytes());
+    }
+}
+
+/// A small deterministic generator for the fuzz tests: the same seed is the
+/// same run, so a failure names the seed that reproduces it.
+pub struct Rng(u64);
+
+impl Rng {
+    pub fn new(seed: u64) -> Self {
+        Self(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1)
+    }
+
+    pub fn next(&mut self) -> u64 {
+        self.0 ^= self.0 >> 12;
+        self.0 ^= self.0 << 25;
+        self.0 ^= self.0 >> 27;
+        self.0.wrapping_mul(0x2545_f491_4f6c_dd1d)
+    }
+
+    pub fn below(&mut self, n: usize) -> usize {
+        usize::try_from(self.next() % n.max(1) as u64).unwrap_or(0)
+    }
+
+    pub fn chance(&mut self, one_in: usize) -> bool {
+        self.below(one_in) == 0
+    }
+
+    pub fn pick<'a, T>(&mut self, items: &'a [T]) -> &'a T {
+        &items[self.below(items.len())]
     }
 }
