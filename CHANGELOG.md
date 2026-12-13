@@ -4,6 +4,28 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
+## [0.1.81] - 2026-12-13
+
+### omp and Codex open as a chat on herdr-core machines
+
+An omp or Codex terminal on a machine that runs herdr-core can be read as a
+chat, live, as it can on a herdr machine. The host finds the agent's session
+file by itself; there is nothing to install in the agent.
+
+> [!TIP]
+> Try it: open an omp or Codex terminal on a herdr-core machine, then its
+> menu and `Show chat`.
+
+- The chat appears once the agent has started a session, and follows it when
+  the agent starts another (`/new`, resume). A terminal that stops running the
+  agent goes back to a plain terminal.
+- When no session is found, the pane says so and stays a terminal; for
+  Claude Code and Codex `Read as chat…` is dimmed with its reason.
+- The machine's host helper is updated by the app when it next connects.
+- Not checked on a phone, against a running herdr-core or a real Codex (that
+  it keeps its session file open is assumed); on macOS it looks the file up
+  with `lsof`, which was not run there.
+
 ## [0.1.80] - 2026-12-13
 
 ### A machine can run herdr-core, the Herdr desktop app's daemon
