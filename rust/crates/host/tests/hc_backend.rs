@@ -938,8 +938,17 @@ fn more_watched_panes_than_streams_are_all_kept_current_the_rest_by_polling() {
 
 #[test]
 fn a_pane_nobody_reads_any_more_is_let_go() {
+    // The watch lasts 600 ms: a slow runner has to be quick only within that, so output
+    // is repeated (the core's observer may register just after the call is counted)
+    // until it is news.
+    let nudge = |core: &Core, f: &Feed| -> bool {
+        (0..25).any(|_| {
+            core.output("t1", b"x");
+            !updated(f, 1, Duration::from_millis(100)).is_empty()
+        })
+    };
     let core = many(1);
-    let b = tuned(&core, Duration::from_millis(300));
+    let b = tuned(&core, Duration::from_millis(600));
     let f = feed(&b, &json!([{"type": "pane.updated"}]));
     call(
         &b,
@@ -949,10 +958,10 @@ fn a_pane_nobody_reads_any_more_is_let_go() {
     wait_until("the watcher attached", || {
         core.calls("terminal.attach").len() >= 2
     });
-    core.output("t1", b"x");
-    assert_eq!(updated(&f, 1, Duration::from_secs(3)).len(), 1);
+    assert!(nudge(&core, &f), "a watched pane is news");
     // Unread for longer than the watch lasts: the stream is closed, output is no news.
-    std::thread::sleep(Duration::from_millis(1200));
+    std::thread::sleep(Duration::from_millis(2000));
+    while f.rx.try_recv().is_ok() {}
     core.output("t1", b"y");
     assert!(updated(&f, 1, Duration::from_millis(500)).is_empty());
     // Read again: watched again.
@@ -962,9 +971,7 @@ fn a_pane_nobody_reads_any_more_is_let_go() {
         &json!({"pane_id": "t1", "source": "visible", "format": "ansi"}),
     );
     wait_until("a new watcher", || core.calls("terminal.attach").len() >= 4);
-    std::thread::sleep(Duration::from_millis(100));
-    core.output("t1", b"z");
-    assert_eq!(updated(&f, 1, Duration::from_secs(3)).len(), 1);
+    assert!(nudge(&core, &f), "a pane read again is watched again");
 }
 
 #[test]
