@@ -74,8 +74,9 @@ const agentRoutes = <AgentRoute>[
   AgentRoute(id: 'pi', label: 'pi', binary: 'pi-acp', npxPackage: 'pi-acp'),
   // The routes below launch the vendor's own ACP server. Ids equal herdr's
   // `IntegrationTarget` ids (the keeper reports `pane report-agent --agent
-  // <id>`); herdr has none for DeepSeek. None declares `airCapabilities` or
-  // `sessionMeta`: that is only done once an agent was checked.
+  // <id>`); herdr has none for DeepSeek or fx. None declares
+  // `airCapabilities` or `sessionMeta`: that is only done once an agent was
+  // checked.
   // fx: `fx acp` (fx.sh/docs/using-fx/acp), installed into ~/.local/bin. 0.0.20
   // probed with `initialize`: loadSession, sessionCapabilities {list, resume,
   // close, systemPrompt}, prompt images + embeddedContext, no auth methods.
