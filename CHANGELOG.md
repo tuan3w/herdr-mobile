@@ -4,7 +4,7 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
-## [Unreleased]
+## [0.1.80] - 2026-12-13
 
 ### A machine can run herdr-core, the Herdr desktop app's daemon
 
@@ -31,6 +31,8 @@ spaces, tabs and terminals show up, with the agents that report on them.
 - `Start herdr-core` brings a stopped core back. A chat started from the phone
   opens on the desk as a terminal of the desktop app when there is no `herdr`
   command on the machine.
+- An agent that reports an error is under `Needs you`, with its reason
+  (`Failed: …`), as on the desktop app.
 - A tool or sub-agent that asks for permission shows as the agent needing you,
   with its own words (`test: run rm -rf dist?`), a blocked agent that says only
   what kind of answer it wants shows that (`permission`), and a progress the
@@ -45,7 +47,8 @@ spaces, tabs and terminals show up, with the agents that report on them.
 - Not offered on herdr-core: worktrees, splits, naming a pane, hook installs,
   and `Read as chat…` for Claude Code and Codex.
 - Checked against herdr-core 0.1.23 on a desk, with a stand-in core for the
-  rest; not measured on a phone or over a real radio.
+  rest, and the coloured reader against 1,900 random programs on a real core;
+  not measured on a phone or over a real radio.
 
 ## [0.1.79] - 2026-12-13
 
