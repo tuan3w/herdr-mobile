@@ -273,6 +273,22 @@ class HerdrApi {
     ];
   }
 
+  /// Tells the machine whether the person looked at the finished turn of
+  /// [paneId] (`pane.mark_seen`): herdr-core shares that between its clients.
+  /// Throws [HerdrUnsupportedException] on herdr and rex.
+  Future<void> markSeen(String paneId, {bool seen = true}) =>
+      _call('pane.mark_seen', {'pane_id': paneId, 'seen': seen});
+
+  /// What the machine says about itself (`server.status`), or null when it
+  /// does not ([HerdrUnsupportedException]: herdr and rex).
+  Future<ServerStatus?> serverStatus() async {
+    try {
+      return ServerStatus.fromJson(await _call('server.status', const {}));
+    } on HerdrUnsupportedException {
+      return null;
+    }
+  }
+
   /// Installs herdr's hook for the agent [target] (`omp`, `claude`, `codex`)
   /// on the machine and returns what herdr says about it
   /// (`integration.install`). Throws [HerdrUnsupportedException] on a herdr
@@ -367,4 +383,22 @@ class HerdrApi {
   void setBackground(bool background) => _transport.setBackground(background);
 
   Future<void> close() => _transport.close();
+}
+
+/// `server.status`: whether the machine's programs outlive the last login.
+class ServerStatus {
+  const ServerStatus({this.keepsRunningAfterLogout, this.logoutLingerUser});
+
+  factory ServerStatus.fromJson(Map<String, dynamic> j) => ServerStatus(
+    keepsRunningAfterLogout: j['keeps_running_after_logout'] is bool ? j['keeps_running_after_logout'] as bool : null,
+    logoutLingerUser: j['logout_linger_user'] is String && (j['logout_linger_user'] as String).isNotEmpty
+        ? j['logout_linger_user'] as String
+        : null,
+  );
+
+  /// Null when the machine cannot tell.
+  final bool? keepsRunningAfterLogout;
+
+  /// The user whose programs stop at logout, for the command that fixes it.
+  final String? logoutLingerUser;
 }

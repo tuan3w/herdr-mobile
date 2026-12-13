@@ -17,8 +17,9 @@ import 'machine_form_view_model.dart';
 
 final _sessionName = RegExp(r'^[A-Za-z0-9._-]+$');
 
-/// rex's socket must be an absolute path (empty is allowed: rex's default).
-String? _rexSocketError(String? v) {
+/// rex's and herdr-core's socket must be an absolute path (empty is allowed:
+/// their default).
+String? _muxSocketError(String? v) {
   final t = v?.trim() ?? '';
   if (t.isEmpty) return null;
   if (!t.startsWith('/')) return 'Use an absolute path';
@@ -28,6 +29,8 @@ String? _rexSocketError(String? v) {
 
 String? _sessionError(String? v) {
   final t = v?.trim() ?? '';
+  // `.` and `..` match the pattern but name a folder, not a session.
+  if (t == '.' || t == '..') return 'Not . or ..';
   return t.isNotEmpty && !_sessionName.hasMatch(t) ? 'Letters, digits, . _ - only' : null;
 }
 
@@ -87,15 +90,20 @@ class _FormState extends State<_Form> with RestorationMixin {
   late final _hostR = RestorableTextEditingController(text: widget.existing?.host);
   late final _portR = RestorableTextEditingController(text: '${widget.existing?.port ?? 22}');
   late final _userR = RestorableTextEditingController(text: widget.existing?.username);
-  late final _sessionR = RestorableTextEditingController(text: widget.existing?.session ?? 'default');
-  // One socket field per backend: herdr's API socket and rex's socket are not
-  // the same thing, and typing one must not leak into the other.
-  late final _socketR = RestorableTextEditingController(
-    text: widget.existing?.backend == Multiplexer.rex ? null : widget.existing?.socketPath,
-  );
-  late final _rexSocketR = RestorableTextEditingController(
-    text: widget.existing?.backend == Multiplexer.rex ? widget.existing?.socketPath : null,
-  );
+  // A session per backend too: herdr's session and herdr-core's HC_SESSION are
+  // different names on the same machine.
+  RestorableTextEditingController _sessionField(Multiplexer b) =>
+      RestorableTextEditingController(text: widget.existing?.backend == b ? widget.existing?.session : 'default');
+  late final _sessionR = _sessionField(Multiplexer.herdr);
+  late final _coreSessionR = _sessionField(Multiplexer.core);
+  // One socket field per backend: herdr's API socket, rex's socket and
+  // herdr-core's socket are not the same thing, and typing one must not leak
+  // into the others.
+  RestorableTextEditingController _socketField(Multiplexer b) =>
+      RestorableTextEditingController(text: widget.existing?.backend == b ? widget.existing?.socketPath : null);
+  late final _socketR = _socketField(Multiplexer.herdr);
+  late final _rexSocketR = _socketField(Multiplexer.rex);
+  late final _coreSocketR = _socketField(Multiplexer.core);
   late final _authR = RestorableInt((widget.existing?.auth ?? SshAuth.key).index);
   late final _backendR = RestorableInt((widget.existing?.backend ?? Multiplexer.herdr).index);
   late final _advancedR = RestorableBool(
@@ -116,8 +124,13 @@ class _FormState extends State<_Form> with RestorationMixin {
   TextEditingController get _host => _hostR.value;
   TextEditingController get _port => _portR.value;
   TextEditingController get _user => _userR.value;
-  TextEditingController get _session => _sessionR.value;
-  TextEditingController get _socket => _backend == Multiplexer.rex ? _rexSocketR.value : _socketR.value;
+  TextEditingController get _session => _backend == Multiplexer.core ? _coreSessionR.value : _sessionR.value;
+  TextEditingController get _socket => _socketOf(_backend);
+  TextEditingController _socketOf(Multiplexer b) => switch (b) {
+    Multiplexer.herdr => _socketR.value,
+    Multiplexer.rex => _rexSocketR.value,
+    Multiplexer.core => _coreSocketR.value,
+  };
   SshAuth get _auth => SshAuth.values[_authR.value];
   Multiplexer get _backend => Multiplexer.values[_backendR.value];
   bool get _advanced => _advancedR.value;
@@ -140,8 +153,10 @@ class _FormState extends State<_Form> with RestorationMixin {
     registerForRestoration(_portR, 'port');
     registerForRestoration(_userR, 'user');
     registerForRestoration(_sessionR, 'session');
+    registerForRestoration(_coreSessionR, 'core_session');
     registerForRestoration(_socketR, 'socket');
     registerForRestoration(_rexSocketR, 'rex_socket');
+    registerForRestoration(_coreSocketR, 'core_socket');
     registerForRestoration(_authR, 'auth');
     registerForRestoration(_backendR, 'backend');
     registerForRestoration(_advancedR, 'advanced');
@@ -175,7 +190,7 @@ class _FormState extends State<_Form> with RestorationMixin {
 
   @override
   void dispose() {
-    for (final r in [_labelR, _hostR, _portR, _userR, _sessionR, _socketR, _rexSocketR]) {
+    for (final r in [_labelR, _hostR, _portR, _userR, _sessionR, _coreSessionR, _socketR, _rexSocketR, _coreSocketR]) {
       r.dispose();
     }
     _authR.dispose();
@@ -258,7 +273,8 @@ class _FormState extends State<_Form> with RestorationMixin {
   bool _validate() {
     final hiddenProblem =
         !_advanced &&
-        (_backend == Multiplexer.rex ? _rexSocketError(_socket.text) : _sessionError(_session.text)) != null;
+        ((_backend.hasBridge || _backend == Multiplexer.core) && _sessionError(_session.text) != null ||
+            !_backend.hasBridge && _muxSocketError(_socket.text) != null);
     if (hiddenProblem) {
       setState(() => _advancedR.value = true);
       _validateOnceMounted();
@@ -349,9 +365,9 @@ class _FormState extends State<_Form> with RestorationMixin {
         _host.text != (e?.host ?? '') ||
         _port.text != '${e?.port ?? 22}' ||
         _user.text != (e?.username ?? '') ||
-        _session.text != (e?.session ?? 'default') ||
-        _socketR.value.text != (e?.backend == Multiplexer.rex ? '' : e?.socketPath ?? '') ||
-        _rexSocketR.value.text != (e?.backend == Multiplexer.rex ? e?.socketPath ?? '' : '') ||
+        _sessionR.value.text != (e?.backend == Multiplexer.herdr ? e?.session ?? 'default' : 'default') ||
+        _coreSessionR.value.text != (e?.backend == Multiplexer.core ? e?.session ?? 'default' : 'default') ||
+        Multiplexer.values.any((b) => _socketOf(b).text != (e?.backend == b ? e?.socketPath ?? '' : '')) ||
         _auth != (e?.auth ?? SshAuth.key) ||
         _backend != (e?.backend ?? Multiplexer.herdr) ||
         _key.text.trim().isNotEmpty ||
@@ -369,9 +385,11 @@ class _FormState extends State<_Form> with RestorationMixin {
       _host,
       _port,
       _user,
-      _session,
+      _sessionR.value,
+      _coreSessionR.value,
       _socketR.value,
       _rexSocketR.value,
+      _coreSocketR.value,
       _authR,
       _backendR,
       _key,
@@ -644,7 +662,7 @@ class _FormState extends State<_Form> with RestorationMixin {
                                       vm.invalidateTest();
                                     },
                                   ),
-                                  if (_backend == Multiplexer.herdr) ...[
+                                  if (_backend.hasBridge) ...[
                                     LabeledField(
                                       key: _sessionKey,
                                       label: 'herdr session',
@@ -658,15 +676,32 @@ class _FormState extends State<_Form> with RestorationMixin {
                                       hint: '~/.config/herdr/herdr.sock',
                                       helper: 'Only used when herdr lacks remote-api-bridge',
                                     ),
-                                  ] else
+                                  ] else if (_backend == Multiplexer.rex)
                                     LabeledField(
                                       key: _socketKey,
                                       label: 'Rex socket path (optional)',
                                       controller: _rexSocketR.value,
                                       hint: '/run/user/1000/rex/server.sock',
                                       helper: 'Needed on macOS, or when rex isn’t at its default location',
-                                      validator: _rexSocketError,
+                                      validator: _muxSocketError,
+                                    )
+                                  else ...[
+                                    LabeledField(
+                                      key: _sessionKey,
+                                      label: 'herdr-core session (optional)',
+                                      controller: _session,
+                                      helper: 'Only for a second core started with HC_SESSION',
+                                      validator: _sessionError,
                                     ),
+                                    LabeledField(
+                                      key: _socketKey,
+                                      label: 'herdr-core socket path (optional)',
+                                      controller: _coreSocketR.value,
+                                      hint: '/run/user/1000/herdr-core/default.sock',
+                                      helper: 'Only needed when herdr-core isn’t at its default location',
+                                      validator: _muxSocketError,
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

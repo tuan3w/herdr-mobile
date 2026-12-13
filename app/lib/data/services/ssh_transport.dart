@@ -201,7 +201,7 @@ class SshTransport implements HerdrTransport {
   DateTime? _muxRetryAt;
   static const _muxRetryDelay = Duration(seconds: 30);
   // Why the mux (or the event subscription) was refused, for a machine that
-  // has no bridge to fall back on (rex).
+  // has no bridge to fall back on (rex, herdr-core).
   String? _muxReason;
 
   /// The mux or an event subscription was refused: the bridge takes the next
@@ -209,19 +209,22 @@ class SshTransport implements HerdrTransport {
   void _muxDown(String reason) {
     _muxReason = reason;
     // The window exists to keep requests off a mux that is not there and on the
-    // bridge. rex has no bridge: holding the verdict for 30 s would only keep
+    // bridge. rex and herdr-core have none: holding the verdict for 30 s would only keep
     // saying "not running" after the person started it.
-    if (profile.backend == Multiplexer.herdr) _muxRetryAt = DateTime.now().add(_muxRetryDelay);
+    if (profile.backend.hasBridge) _muxRetryAt = DateTime.now().add(_muxRetryDelay);
   }
 
-  /// What a rex machine answers where a herdr machine falls back to its
-  /// bridge: there is none, and the person is told what the host said (rex not
-  /// running, no socket) instead of being shown a herdr failure.
-  HerdrTransportException _rexUnavailable() {
+  /// What a rex or herdr-core machine answers where a herdr machine falls back
+  /// to its bridge: there is none, and the person is told what the host said
+  /// (not running, no socket) instead of being shown a herdr failure.
+  HerdrTransportException _noBridge() {
+    final backend = profile.backend;
     final why = _muxReason ?? 'the agent helper could not reach it';
-    final startsWithRex = why.toLowerCase().startsWith('rex');
+    final startsWithName = why.toLowerCase().startsWith(backend.label);
     return HerdrTransportException(
-      startsWithRex ? '${why[0].toUpperCase()}${why.substring(1)}' : 'Rex isn’t available here: $why',
+      startsWithName
+          ? '${backend.sentenceLabel}${why.substring(backend.label.length)}'
+          : '${backend.sentenceLabel} isn’t available here: $why',
       plain: true,
     );
   }
@@ -884,8 +887,8 @@ class SshTransport implements HerdrTransport {
   }
 
   Future<Map<String, dynamic>> _bridgeRequest(String method, Map<String, dynamic> params) async {
-    // The bridge speaks herdr's socket protocol: rex has no such channel.
-    if (profile.backend == Multiplexer.rex) throw _rexUnavailable();
+    // The bridge speaks herdr's socket protocol: rex and herdr-core have no such channel.
+    if (!profile.backend.hasBridge) throw _noBridge();
     final session = await _open(_command);
     final stderr = utf8.decodeStream(session.stderr).catchError((Object _) => '');
     try {
@@ -960,7 +963,7 @@ class SshTransport implements HerdrTransport {
     // One channel per subscription through the bridge command, for a host
     // without the helper (or while herdr's socket is not there for it).
     Future<void> subscribeBridge() async {
-      if (profile.backend == Multiplexer.rex) throw _rexUnavailable();
+      if (!profile.backend.hasBridge) throw _noBridge();
       final s = session = await _open(_command);
       if (out.isClosed || cancelled) {
         s.close();

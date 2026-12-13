@@ -1,3 +1,4 @@
+import '../models/machine_profile.dart' show Multiplexer;
 import '../models/herdr_models.dart';
 import '../models/remote_file.dart';
 import '../repositories/fleet_agent.dart';
@@ -28,10 +29,11 @@ final class Unlinked extends LogLocation {
   final String why;
 }
 
-/// Why a pane of a rex machine cannot be read as a chat: rex does not say which
-/// session an agent runs (herdr's hook does), so the app cannot find its log.
-String rexUnlinkedWhy(String agent) =>
-    'Rex doesn’t tell the app which session this $agent runs, so it can’t be read as a chat. Use the terminal.';
+/// Why a pane of a rex or herdr-core machine cannot be read as a chat: neither
+/// says which session an agent runs (herdr's hook does), so the app cannot find
+/// its log.
+String noSessionWhy(Multiplexer backend, String agent) =>
+    '${backend.sentenceLabel} doesn’t tell the app which session this $agent runs, so it can’t be read as a chat. Use the terminal.';
 
 /// Finds the log of the agent in a pane. Every file access goes through
 /// `machine.files` (SFTP): nothing is put in a shell, and every path built from

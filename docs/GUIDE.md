@@ -150,10 +150,18 @@ the phone and the machine is not what it was, and do not reconnect until you
 know why. To accept a new key, remove the machine and add it again.
 
 **Advanced.** `Runs` says what the machine's agents run in: `herdr` (the
-default) or `rex`. For a machine that runs both, add it twice. With `rex` the
-`herdr session` field goes away and `Rex socket path (optional)` takes its
-place: leave it blank unless rex is not at its default place (always set it on
-macOS). Two optional fields for herdr:
+default), `rex` or `herdr-core` (what the Herdr desktop app runs on: choose it
+for a machine where you use that app). For a machine that runs more than one,
+add it once per choice. With `rex` the `herdr session` field goes away and
+`Rex socket path (optional)` takes its place: leave it blank unless rex is not
+at its default place (always set it on macOS). With `herdr-core` there are
+`herdr-core session (optional)`, for a second core started with `HC_SESSION`
+(letters, digits, `.`, `_`, `-`; blank is the default core), and
+`herdr-core socket path (optional)`, blank unless herdr-core is not at its
+default place. herdr-core stops when your last login on the machine ends,
+unless the machine keeps your programs running: the machine's screen then says
+so and shows the fix, `sudo loginctl enable-linger <user>`. A pinned agent
+stays first in its section on the board. Two optional fields for herdr:
 
 - `herdr session`: a named herdr session. Named sessions need herdr 0.9+ on
   the machine. Blank means the default session.

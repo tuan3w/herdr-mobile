@@ -243,6 +243,12 @@ class MachineConnection extends ChangeNotifier {
   /// Whether the machine's multiplexer is known to be down (see [_muxDown]).
   bool get muxDown => _muxDown == true;
 
+  /// Whether herdr-core says its programs stop when the last login ends: the
+  /// user to name in the fix, or null when nothing is wrong or unknown. Asked
+  /// once per connect.
+  ({String? user})? get logoutStops => _logoutStops;
+  ({String? user})? _logoutStops;
+
   LinkState get state => _state;
   String? get error => _error;
 
@@ -466,15 +472,32 @@ class MachineConnection extends ChangeNotifier {
 
   /// The person looked at (opened, answered) [paneId]: if herdr says it is
   /// done, that finished state is reviewed and shows as idle from now on.
-  /// herdr is not told. Returns whether anything changed.
+  /// herdr is not told (it keeps no such state); herdr-core is, so the
+  /// desktop app sees it too. Returns whether anything changed.
   bool markReviewed(String paneId) {
     final reviewed = _reviewed;
     if (reviewed == null) return false;
     for (final p in _raw.panes) {
       if (p.id != paneId) continue;
-      return p.status == AgentStatus.done && reviewed.review(profile.id, paneId, _completionKey(p));
+      if (p.status != AgentStatus.done) return false;
+      final changed = reviewed.review(profile.id, paneId, _completionKey(p));
+      if (changed) _tellCore(paneId, seen: true);
+      return changed;
     }
     return false;
+  }
+
+  /// Tells herdr-core whether the person looked at [paneId]'s finished turn.
+  /// Best effort: never awaited, never throws, never blocks the screen.
+  void _tellCore(String paneId, {required bool seen}) {
+    if (profile.backend != Multiplexer.core) return;
+    unawaited(() async {
+      try {
+        await _api.markSeen(paneId, seen: seen);
+      } on Object {
+        // The review stands on the phone; the desktop app just keeps its own.
+      }
+    }());
   }
 
   /// Takes back [markReviewed]: the pane's current finished state shows as done
@@ -489,6 +512,7 @@ class MachineConnection extends ChangeNotifier {
         return false;
       }
       reviewed.unmark(profile.id, paneId);
+      _tellCore(paneId, seen: false);
       _onReviewedChanged();
       return true;
     }
@@ -698,6 +722,7 @@ class MachineConnection extends ChangeNotifier {
           if (!alive()) return;
           _set(LinkState.online);
           if (_muxDown != false) _muxDown = false;
+          unawaited(_askLogout(epoch));
           final liveAt = _clock();
           final eventsBefore = _events;
           try {
@@ -751,6 +776,22 @@ class MachineConnection extends ChangeNotifier {
     } finally {
       if (epoch == _epoch) _looping = false;
     }
+  }
+
+  /// herdr-core only: does it stop with the last SSH login? A failed or
+  /// unsupported request shows nothing.
+  Future<void> _askLogout(int epoch) async {
+    if (profile.backend != Multiplexer.core) return;
+    ({String? user})? stops;
+    try {
+      final status = await _api.serverStatus();
+      if (status?.keepsRunningAfterLogout == false) stops = (user: status!.logoutLingerUser);
+    } on Object {
+      return;
+    }
+    if (_disposed || epoch != _epoch || stops == _logoutStops) return;
+    _logoutStops = stops;
+    notifyListeners();
   }
 
   Future<void> _sleep(Duration d) async {

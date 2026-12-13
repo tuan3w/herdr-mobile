@@ -56,6 +56,7 @@ AgentRowData _row(String key, AgentStatus status, MachineConnection machine) => 
   stale: false,
   since: null,
   quietMinutes: 0,
+  pinned: false,
 );
 
 void main() {
@@ -384,7 +385,7 @@ void main() {
       h.dispose();
     });
 
-    AgentRowData at(String key, AgentStatus status, Duration? ago, {bool stale = false}) => (
+    AgentRowData at(String key, AgentStatus status, Duration? ago, {bool stale = false, bool pinned = false}) => (
       key: key,
       machine: m,
       paneId: key,
@@ -395,6 +396,7 @@ void main() {
       stale: stale,
       since: ago == null ? null : StatusTime.exact(noon.subtract(ago)),
       quietMinutes: 0,
+      pinned: pinned,
     );
 
     String keyOf(BoardItem i) => switch (i) {
@@ -441,6 +443,24 @@ void main() {
         ['working', 'w-new', 'w-old'],
         ['done', 'd-new', 'd-old'],
         ['idle', 'i-12m', 'i-21h', 'i-undated', 'i-3d'],
+      ]);
+    });
+
+    test('a pinned agent is first in its section, whatever its time', () {
+      final layout = boardLayout(
+        [
+          at('w-new', AgentStatus.working, const Duration(minutes: 3)),
+          at('w-pinned', AgentStatus.working, const Duration(hours: 9), pinned: true),
+          at('d-new', AgentStatus.done, const Duration(minutes: 1)),
+          at('d-pinned', AgentStatus.done, const Duration(hours: 5), pinned: true),
+        ],
+        const [],
+        attention,
+        now: noon,
+      );
+      expect(boardOf(layout), [
+        ['working', 'w-pinned', 'w-new'],
+        ['done', 'd-pinned', 'd-new'],
       ]);
     });
 
@@ -719,6 +739,7 @@ void main() {
               stale: false,
               since: null,
               quietMinutes: 14,
+              pinned: false,
             ),
           ),
         ),

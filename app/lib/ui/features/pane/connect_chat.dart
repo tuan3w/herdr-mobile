@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../data/models/machine_profile.dart' show Multiplexer;
 import '../../../data/repositories/machine_connection.dart';
 import '../../../data/services/herdr_api.dart' show HerdrUnsupportedException;
 import '../../../data/services/herdr_transport.dart' show HerdrApiException, HerdrTransportException;
@@ -42,7 +41,7 @@ Future<void> showConnectChat(BuildContext context, MachineConnection machine, St
             'agent hook installs',
             herdr: 'This herdr is too old to install it. Run herdr integration install $target on the machine.',
           ) +
-          (machine.profile.backend == Multiplexer.rex ? ' Agent status comes from the agent itself.' : ''),
+          (!machine.profile.backend.hasBridge ? ' Agent status comes from the agent itself.' : ''),
       kind: ToastKind.failed,
     );
   } on HerdrApiException catch (e) {

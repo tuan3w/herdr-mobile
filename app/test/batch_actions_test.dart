@@ -223,6 +223,13 @@ void main() {
       expect([for (final f in (await runBatch(plan)).failed) f.message], ['Rex doesn’t offer that action.']);
     });
 
+    test('a herdr-core machine that lacks a method names herdr-core', () async {
+      final plan = BatchPlan.of(BatchAction.stop, [
+        _t('1', log: [], fail: const HerdrUnsupportedException('pane.send_keys'), backend: Multiplexer.core),
+      ]);
+      expect([for (final f in (await runBatch(plan)).failed) f.message], ['herdr-core doesn’t offer that action.']);
+    });
+
     test('offline targets are listed as skipped and never called', () async {
       final log = <String>[];
       final plan = BatchPlan.of(BatchAction.message, [

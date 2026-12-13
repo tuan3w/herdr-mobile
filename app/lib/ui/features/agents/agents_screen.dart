@@ -334,7 +334,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
               child: EmptyState(
                 mark: const BrandMark(),
                 title: 'No machines yet',
-                message: 'Add a machine running herdr or rex and its agents show here.',
+                message: 'Add a machine running herdr, rex or herdr-core and its agents show here.',
                 action: AppButton(label: 'Add your first machine', icon: LucideIcons.plus, onPressed: _addMachine),
               ),
             ),
@@ -456,7 +456,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
                 padding: EdgeInsets.only(bottom: inset),
                 child: const EmptyState(
                   title: 'No agents running',
-                  message: 'Start one in herdr or rex and it shows here.',
+                  message: 'Start one in herdr, rex or herdr-core and it shows here.',
                 ),
               ),
             )

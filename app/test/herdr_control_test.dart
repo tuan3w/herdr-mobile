@@ -27,6 +27,16 @@ void main() {
       expect(t.hostCalls, ['herdrctl.status']);
     });
 
+    test('a herdr-core machine is asked about as core', () async {
+      final t = FakeTransport()
+        ..onHostCall = (service, method, args) async {
+          expect(args, {'backend': 'core'});
+          return {'running': true, 'socket': '/run/user/1000/herdr-core/default.sock'};
+        };
+      final state = await HerdrControl(t, Multiplexer.core).status();
+      expect(state.socket, '/run/user/1000/herdr-core/default.sock');
+    });
+
     test('a rex machine is asked about as rex', () async {
       final t = FakeTransport()
         ..onHostCall = (service, method, args) async {

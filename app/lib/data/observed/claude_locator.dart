@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import '../models/herdr_models.dart';
-import '../models/machine_profile.dart' show Multiplexer;
 import '../models/remote_file.dart';
 import '../repositories/fleet_agent.dart';
 import '../repositories/machine_connection.dart';
@@ -48,9 +47,11 @@ class ClaudeLocator implements SessionLogLocator {
   @override
   Future<LogLocation> locate(MachineConnection machine, Pane pane) async {
     final found = await locateWith(machine.files, machine.api.paneProcessInfo, pane);
-    // Claude's own pid file names its session, with no hook: that works under
-    // rex too. What does not is herdr's report, so the failure says so.
-    if (found is Unlinked && machine.profile.backend == Multiplexer.rex) return Unlinked(rexUnlinkedWhy('Claude Code'));
+    // Claude's own pid file names its session, with no hook: that works
+    // without herdr too. What does not is herdr's report, so the failure says so.
+    if (found is Unlinked && !machine.profile.backend.hasBridge) {
+      return Unlinked(noSessionWhy(machine.profile.backend, 'Claude Code'));
+    }
     return found;
   }
 

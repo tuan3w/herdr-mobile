@@ -98,6 +98,9 @@ typedef AgentRowData = ({
   // Whole minutes a working agent has been quiet, as of the machine's last
   // refresh and 0 below its threshold: the row says `quiet 14m`.
   int quietMinutes,
+
+  // Pinned on the machine (herdr-core): first in its section.
+  bool pinned,
 });
 
 /// A machine that is not connected, and why.
@@ -206,6 +209,7 @@ AgentRowData agentRow(FleetAgent a, {required bool showMachine}) {
     stale: a.stale,
     since: since,
     quietMinutes: pane.status == AgentStatus.working ? a.machine.quietMinutes(pane.id) : 0,
+    pinned: pane.pinned,
   );
 }
 
@@ -293,7 +297,15 @@ Map<AgentStatus, List<AgentRowData>> groupByStatus(Iterable<AgentRowData> agents
   };
 }
 
-Comparator<AgentRowData> _within(AgentStatus status, DateTime now) => switch (status) {
+/// Pinned agents first, then [order].
+Comparator<AgentRowData> _pinnedFirst(Comparator<AgentRowData> order) => (a, b) {
+  if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+  return order(a, b);
+};
+
+Comparator<AgentRowData> _within(AgentStatus status, DateTime now) => _pinnedFirst(_order(status, now));
+
+Comparator<AgentRowData> _order(AgentStatus status, DateTime now) => switch (status) {
   AgentStatus.blocked => _longestWaiting,
   // No state to date.
   AgentStatus.unknown => _byPlace,
@@ -480,6 +492,8 @@ BoardLayout boardLayout(
   List<BoardItem> newestFirst(List<BoardItem> items, {bool reachableFirst = false}) {
     final indexed = items.indexed.toList()
       ..sort((a, b) {
+        final byPin = (_pinned(a.$2) ? 0 : 1).compareTo(_pinned(b.$2) ? 0 : 1);
+        if (byPin != 0) return byPin;
         if (reachableFirst) {
           final byReach = (_reachable(a.$2) ? 0 : 1).compareTo(_reachable(b.$2) ? 0 : 1);
           if (byReach != 0) return byReach;
@@ -515,6 +529,11 @@ BoardLayout boardLayout(
     ],
   );
 }
+
+/// Whether the person pinned this agent on its machine (herdr-core): pinned
+/// agents lead their section, then the usual order. Needs you keeps the
+/// attention order, which the triage sheet and the decision card walk.
+bool _pinned(BoardItem item) => item is PaneItem && item.row.pinned;
 
 /// One line of the agents list.
 sealed class AgentEntry {

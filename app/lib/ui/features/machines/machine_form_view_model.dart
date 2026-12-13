@@ -91,7 +91,7 @@ class MachineFormViewModel extends ChangeNotifier {
   String? get fingerprint => _fingerprint;
   String? get version => _version;
 
-  /// What the last passing test connected to (`herdr`, `rex`).
+  /// What the last passing test connected to (`herdr`, `rex`, `herdr-core`).
   String get testedBackend => (_tested?.backend ?? Multiplexer.herdr).label;
   int get workspaceCount => _workspaces;
   bool get saving => _saving;

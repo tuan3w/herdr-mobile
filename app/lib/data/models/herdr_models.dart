@@ -352,6 +352,7 @@ class Pane {
     this.stateLabels = const {},
     this.tokens = const {},
     this.restoreError,
+    this.pinned = false,
   });
 
   factory Pane.fromJson(Map<String, dynamic> j) {
@@ -379,6 +380,7 @@ class Pane {
       stateLabels: _textMap(j['state_labels']),
       tokens: _textMap(j['tokens']),
       restoreError: _hostText(j['restore_error']),
+      pinned: j['pinned'] == true,
     );
   }
 
@@ -423,6 +425,10 @@ class Pane {
   /// running pane. Such a pane stays listed but answers no `pane.read`.
   final String? restoreError;
 
+  /// Pinned by the person on the machine (herdr-core): sorts first in its board
+  /// section.
+  final bool pinned;
+
   bool get isAgent => agent != null;
 
   Map<String, dynamic> toJson() => {
@@ -442,6 +448,7 @@ class Pane {
     if (stateLabels.isNotEmpty) 'state_labels': stateLabels,
     if (tokens.isNotEmpty) 'tokens': tokens,
     if (restoreError != null) 'restore_error': restoreError,
+    if (pinned) 'pinned': true,
   };
 
   @override
@@ -462,7 +469,8 @@ class Pane {
       other.displayAgent == displayAgent &&
       mapEquals(other.stateLabels, stateLabels) &&
       mapEquals(other.tokens, tokens) &&
-      other.restoreError == restoreError;
+      other.restoreError == restoreError &&
+      other.pinned == pinned;
 
   @override
   int get hashCode => Object.hash(
@@ -482,6 +490,7 @@ class Pane {
     _mapHash(stateLabels),
     _mapHash(tokens),
     restoreError,
+    pinned,
   );
 
   Pane withStatus(AgentStatus status) => Pane(
@@ -501,6 +510,7 @@ class Pane {
     stateLabels: stateLabels,
     tokens: tokens,
     restoreError: restoreError,
+    pinned: pinned,
   );
 
   Pane withCompletionSeq(int? seq) => Pane(
@@ -520,6 +530,7 @@ class Pane {
     stateLabels: stateLabels,
     tokens: tokens,
     restoreError: restoreError,
+    pinned: pinned,
   );
 }
 
@@ -544,6 +555,7 @@ const paneWireFields = <String, Object>{
   'state_labels': true,
   'tokens': true,
   'restore_error': true,
+  'pinned': true,
 };
 
 /// What of a `session.snapshot` the models above read, as a projection the

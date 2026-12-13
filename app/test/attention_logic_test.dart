@@ -1155,6 +1155,7 @@ void main() {
       stale: false,
       since: since,
       quietMinutes: quiet,
+      pinned: false,
     );
 
     final noon = DateTime.utc(2026, 1, 1, 12);

@@ -40,6 +40,24 @@ void main() {
       expect(Multiplexer.herdr.service, 'herdr');
       expect(Multiplexer.rex.service, 'rex');
       expect(Multiplexer.rex.label, 'rex');
+      expect(Multiplexer.core.service, 'core');
+      expect(Multiplexer.core.label, 'herdr-core');
+      expect(Multiplexer.parse('core'), Multiplexer.core);
+      expect(Multiplexer.parse('nonsense'), Multiplexer.herdr);
+    });
+
+    test('herdr-core survives a round trip, with its socket', () {
+      const core = MachineProfile(
+        id: 'c',
+        label: 'c',
+        host: 'h',
+        username: 'u',
+        backend: Multiplexer.core,
+        socketPath: '/run/user/1000/herdr-core/default.sock',
+      );
+      final back = MachineProfile.fromJson(core.toJson());
+      expect(back.backend, Multiplexer.core);
+      expect(back.socketPath, core.socketPath);
     });
   });
 }

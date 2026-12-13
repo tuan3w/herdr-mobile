@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../../../data/models/herdr_models.dart';
 import '../../../data/models/machine_layout.dart';
-import '../../../data/models/machine_profile.dart' show Multiplexer;
 import '../../../data/repositories/machine_connection.dart';
 import 'approval_button.dart';
 import 'start_mux_button.dart';
@@ -185,6 +184,19 @@ class _MachineViewState extends State<_MachineView> {
                   ),
                 ),
               ),
+            if (machine.logoutStops case final stops? when machine.isLive)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(Gap.gutter, Gap.xs, Gap.gutter, Gap.xs),
+                  child: StatusPanel(
+                    color: ds.textSecondary,
+                    icon: LucideIcons.info,
+                    message:
+                        'herdr-core stops when your last login on this machine ends. '
+                        'Run: sudo loginctl enable-linger ${stops.user ?? r'$USER'}',
+                  ),
+                ),
+              ),
             if (approval != null)
               SliverToBoxAdapter(
                 child: Padding(
@@ -206,8 +218,8 @@ class _MachineViewState extends State<_MachineView> {
                 hasScrollBody: false,
                 child: EmptyState(
                   title: 'No workspaces',
-                  message: machine.profile.backend == Multiplexer.rex
-                      ? 'Start an agent in rex and it will show up here.'
+                  message: !machine.profile.backend.hasBridge
+                      ? 'Start an agent in ${machine.profile.backend.label} and it will show up here.'
                       : 'Create a workspace in herdr and it will show up here.',
                 ),
               )

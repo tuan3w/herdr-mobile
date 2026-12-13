@@ -1,5 +1,4 @@
 import '../models/herdr_models.dart';
-import '../models/machine_profile.dart' show Multiplexer;
 import '../models/remote_file.dart';
 import '../repositories/fleet_agent.dart';
 import '../repositories/machine_connection.dart';
@@ -41,7 +40,7 @@ class CodexLocator implements SessionLogLocator {
 
   @override
   Future<LogLocation> locate(MachineConnection machine, Pane pane) async {
-    if (machine.profile.backend == Multiplexer.rex) return Unlinked(rexUnlinkedWhy('Codex'));
+    if (!machine.profile.backend.hasBridge) return Unlinked(noSessionWhy(machine.profile.backend, 'Codex'));
     return locateWith(machine.files, pane, machineId: machine.profile.id);
   }
 

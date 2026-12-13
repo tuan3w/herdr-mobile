@@ -60,7 +60,7 @@ String _apiWords(String code, String message, String name) {
 
 /// What a machine says when it cannot do [what]. herdr is too old, so [herdr]
 /// (the site's own sentence, which says what to update) is shown as it was;
-/// rex never has it, so there is nothing to update and the answer is short.
+/// rex and herdr-core never have it, so there is nothing to update and the answer is short.
 /// Why a parameter and not one sentence: each site says what it was doing.
 String unsupportedOn(Multiplexer backend, String what, {required String herdr}) =>
-    backend == Multiplexer.rex ? 'Rex doesn’t offer $what.' : herdr;
+    backend.hasBridge ? herdr : '${backend.sentenceLabel} doesn’t offer $what.';

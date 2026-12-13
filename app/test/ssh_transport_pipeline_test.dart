@@ -392,6 +392,37 @@ void main() {
     },
   );
 
+  test('a herdr-core machine that is not running is told so in its own name, and no bridge is opened', () async {
+    const why = 'herdr-core isn\'t running (no socket at /x)';
+    machine.onServe = (h, i) {
+      var greeted = false;
+      h.onFrame = (f) {
+        if (f.kind != FrameKind.open) return;
+        if (!greeted) {
+          greeted = true;
+          h.greet(
+            services: {
+              'core': {'available': false, 'reason': why},
+            },
+          );
+        }
+        h.sendJson(FrameKind.end, f.stream, {
+          'error': {'code': 'unavailable', 'message': why, 'retryable': true},
+        });
+      };
+    };
+    t = _transport(
+      machine,
+      profile: const MachineProfile(id: 'c', label: 'c', host: 'h', username: 'u', backend: Multiplexer.core),
+    );
+    await expectLater(
+      t.request('ping'),
+      throwsA(isA<HerdrTransportException>().having((e) => e.message, 'message', startsWith('herdr-core isn'))),
+    );
+    expect(machine.bridges, isEmpty);
+    expect(machine.installs, 0);
+  });
+
   group('a rex machine', () {
     const rex = MachineProfile(id: 'r', label: 'r', host: 'h', username: 'u', backend: Multiplexer.rex);
 

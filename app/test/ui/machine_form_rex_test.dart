@@ -91,6 +91,57 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('choosing herdr-core asks for its own socket, keeps what was typed for rex, and saves as core', (
+    tester,
+  ) async {
+    final repo = await _pump(tester);
+    await _fillMachine(tester);
+    await _chooseRex(tester);
+    await tester.enterText(find.byType(TextFormField).last, '/run/user/1000/rex/server.sock');
+    await _tap(tester, find.text('herdr-core'));
+    expect(find.text('herdr session'), findsNothing);
+    expect(find.text('herdr-core socket path (optional)'), findsOneWidget);
+    expect(find.text('/run/user/1000/rex/server.sock'), findsNothing, reason: 'it is rex\'s, not herdr-core\'s');
+    await tester.enterText(find.byType(TextFormField).last, 'core.sock');
+    await _tap(tester, find.widgetWithText(AppButton, 'Add machine'));
+    expect(find.text('Use an absolute path'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).last, '/run/user/1000/herdr-core/default.sock');
+    await _tap(tester, find.text('rex'));
+    expect(find.text('/run/user/1000/rex/server.sock'), findsWidgets, reason: 'rex still has its own');
+    await _tap(tester, find.text('herdr-core'));
+    await _tap(tester, find.widgetWithText(AppButton, 'Add machine'));
+    final saved = repo.machines.single;
+    expect(saved.backend, Multiplexer.core);
+    expect(saved.socketPath, '/run/user/1000/herdr-core/default.sock');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('herdr-core shows its session field, refuses a bad name and saves a good one; rex has none', (
+    tester,
+  ) async {
+    final repo = await _pump(tester);
+    await _fillMachine(tester);
+    await _tap(tester, find.text('Advanced'));
+    await _tap(tester, find.text('herdr-core'));
+    expect(find.text('herdr-core session (optional)'), findsOneWidget);
+    expect(find.text('herdr session'), findsNothing);
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'default'), 'bad name');
+    await _tap(tester, find.widgetWithText(AppButton, 'Add machine'));
+    expect(find.text('Letters, digits, . _ - only'), findsOneWidget);
+    expect(repo.machines, isEmpty);
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'bad name'), 'second.core-1');
+    await _tap(tester, find.text('rex'));
+    expect(find.text('herdr-core session (optional)'), findsNothing);
+    await _tap(tester, find.text('herdr-core'));
+    expect(find.text('second.core-1'), findsOneWidget, reason: 'what was typed for the core is still there');
+    await _tap(tester, find.widgetWithText(AppButton, 'Add machine'));
+    expect(repo.machines.single.backend, Multiplexer.core);
+    expect(repo.machines.single.session, 'second.core-1');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a rex socket that is not an absolute path is refused where it is typed, and nothing is saved', (
     tester,
   ) async {

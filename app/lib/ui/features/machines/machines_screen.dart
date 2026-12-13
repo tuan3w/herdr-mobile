@@ -64,7 +64,7 @@ class MachinesScreen extends StatelessWidget {
                         icon: HerdrIcons.machines,
                         title: 'No machines yet',
                         message:
-                            'Add a machine that runs herdr or rex. You can connect as many as '
+                            'Add a machine that runs herdr, rex or herdr-core. You can connect as many as '
                             'you like and see them all together.',
                         action: AppButton(
                           label: 'Add machine',
