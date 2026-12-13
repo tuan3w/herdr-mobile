@@ -637,6 +637,18 @@ per session (`workspace create`, `workspace close`) is tested against a scripted
 `herdr` that answers with the shape of `docs/herdr-api.schema.json`; it was not
 run against a live herdr.
 
+**On herdr-core (the Herdr desktop app).** Without a `herdr` command the keeper
+looks for `hc` (or `herdr-core`) and opens the session as one terminal that runs
+`herdr-tui attach <id>`, kept, with a `herdr.space`/`herdr.tab` label pair of its
+own: the desktop app adopts a labelled terminal into a space (it has no command to
+chain, `docs/labels.md` of herdr-app). Its address is the session's pane id, and
+ending the session on request kills that terminal. herdr, when installed, is used
+as before. Not done: `herdr-tui` reports its state to herdr with `herdr pane
+report-agent`, which a core terminal has no use for; it would say it with OSC 7501
+(`printf '\e]7501;state=working:app=…\e\\'`), so the desk's agent list shows these
+sessions without a status until it does. Verified against `hc 0.1.23` with a stand-in
+`hc`, not against a running desktop app.
+
 ## Session lifecycle in the app
 
 `AcpAgentSession` (`app/lib/data/repositories/acp_agent_session.dart`) owns one

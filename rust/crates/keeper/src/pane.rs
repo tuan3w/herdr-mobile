@@ -51,8 +51,10 @@ pub struct Locate<'a> {
 /// The programs the chain runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Programs {
+    /// `herdr`, or `hc` when `core`: the herdr-core command.
     pub herdr: PathBuf,
     pub tui: PathBuf,
+    pub core: bool,
 }
 
 /// Why no pane is opened.
@@ -75,7 +77,9 @@ impl Skip {
             Skip::Disabled => {
                 "no herdr pane: switched off (HERDR_MOBILE_NO_PANE or no-panes)".into()
             }
-            Skip::NoHerdr => "no herdr pane: herdr is not installed on this host".into(),
+            Skip::NoHerdr => {
+                "no herdr pane: neither herdr nor herdr-core (hc) is installed on this host".into()
+            }
             Skip::NoTui => "no herdr pane: herdr-tui is not installed on this host".into(),
             Skip::Untypable(p) => {
                 format!("no herdr pane: the herdr-tui path cannot be typed into a shell: {p:?}")
@@ -93,16 +97,28 @@ pub fn locate(cx: &Locate<'_>) -> Result<Programs, Skip> {
         return Err(Skip::Disabled);
     }
     let mut dirs = search::dirs(cx.path_env, cx.home);
-    let herdr = match cx.herdr.filter(|h| !h.is_empty()) {
-        Some(h) => PathBuf::from(h),
-        None => search::which("herdr", &dirs).ok_or(Skip::NoHerdr)?,
+    // herdr when it is installed; else herdr-core, whose desktop app has
+    // no command to open a workspace but adopts a labelled terminal. A
+    // named herdr is herdr.
+    let (herdr, core) = match cx.herdr.filter(|h| !h.is_empty()) {
+        Some(h) => (PathBuf::from(h), false),
+        None => match search::which("herdr", &dirs) {
+            Some(h) => (h, false),
+            None => {
+                let hc = search::which("hc", &dirs)
+                    .or_else(|| search::which("herdr-core", &dirs))
+                    .ok_or(Skip::NoHerdr)?;
+                (hc, true)
+            }
+        },
     };
     dirs.push(cx.home.join(".herdr-mobile").join("bin"));
     let tui = search::which("herdr-tui", &dirs).ok_or(Skip::NoTui)?;
-    if !typable(&tui) {
+    // herdr's pane types the path into a shell; the core starts it as a program.
+    if !core && !typable(&tui) {
         return Err(Skip::Untypable(tui.to_string_lossy().into_owned()));
     }
-    Ok(Programs { herdr, tui })
+    Ok(Programs { herdr, tui, core })
 }
 
 /// Whether `'<path>'` is one shell word: absolute, no quote, no control
@@ -135,6 +151,8 @@ enum Then {
     Made { workspace: bool },
     /// `pane run` answered; the tab is renamed after it.
     Rename { tid: String },
+    /// `hc run --bg` answered: the terminal it made is the session's pane.
+    CoreRun,
     /// The last command of a chain.
     End,
 }
@@ -167,6 +185,9 @@ pub struct Pane {
     workspace: Option<String>,
     /// The pane the session was put in, until the daemon has recorded it.
     new_pane: Option<String>,
+    /// The herdr-core terminal that shows the session (on a machine without
+    /// the herdr TUI), killed when the session is ended on request.
+    core_terminal: Option<String>,
 }
 
 impl Pane {
@@ -188,17 +209,76 @@ impl Pane {
             job: None,
             tab: None,
             workspace: None,
+            core_terminal: None,
             new_pane: None,
         };
         let mut log = Vec::new();
-        pane.call(
-            &["workspace", "list"],
-            Then::Workspaces,
-            None,
-            PROBE_TIMEOUT,
-            &mut log,
-        );
+        if pane.programs.core {
+            pane.open_in_core(&mut log);
+        } else {
+            pane.call(
+                &["workspace", "list"],
+                Then::Workspaces,
+                None,
+                PROBE_TIMEOUT,
+                &mut log,
+            );
+        }
         (pane, log)
+    }
+
+    /// On herdr-core the desktop app has no commands to chain: one terminal
+    /// running `herdr-tui attach <id>`, labelled with a space of its own, is
+    /// what the app adopts into its layout (`herdr.space`, docs/labels.md of
+    /// herdr-app). `--keep` brings it back after a restart; killing it is how
+    /// the session's place is closed.
+    fn open_in_core(&mut self, log: &mut Vec<String>) {
+        let (Some(space), Some(tab)) = (new_id("sp"), new_id("tb")) else {
+            log.push("no herdr pane: cannot make an id".into());
+            return;
+        };
+        let tui = self.programs.tui.to_string_lossy().into_owned();
+        let (cwd, id) = (self.cwd.clone(), self.id.clone());
+        self.call(
+            &[
+                "run",
+                "--bg",
+                "--keep",
+                "--no-parent",
+                "--no-notify",
+                "--cwd",
+                &cwd,
+                "--label",
+                &format!("herdr.space={space}"),
+                "--label",
+                &format!("herdr.tab={tab}"),
+                "--label",
+                "herdr.seen=0",
+                "--",
+                &tui,
+                "attach",
+                &id,
+            ],
+            Then::CoreRun,
+            None,
+            HERDR_TIMEOUT,
+            log,
+        );
+    }
+
+    /// `hc run --bg` answered with the terminal it made: that is the pane.
+    fn on_core_run(&mut self, out: &[u8], log: &mut Vec<String>) {
+        let address = serde_json::from_slice::<Value>(out)
+            .ok()
+            .and_then(|v| v.get("address").and_then(Value::as_str).map(str::to_string));
+        match address {
+            Some(address) => {
+                log.push(format!("herdr-core terminal {address} shows the session"));
+                self.core_terminal = Some(address.clone());
+                self.new_pane = Some(address);
+            }
+            None => log.push("no herdr pane: hc run answered without a terminal address".into()),
+        }
     }
 
     /// The pane the chain put the session in, once.
@@ -288,7 +368,14 @@ impl Pane {
         if rc.is_none() {
             kill_job(&mut job);
         }
-        let name = format!("herdr {}", job.args[..job.args.len().min(2)].join(" "));
+        let name = format!(
+            "{} {}",
+            self.programs
+                .herdr
+                .file_name()
+                .map_or_else(|| "herdr".into(), |n| n.to_string_lossy()),
+            job.args[..job.args.len().min(2)].join(" ")
+        );
         let failed = rc != Some(0);
         match rc {
             None => log.push(format!("{name} did not answer in time")),
@@ -324,6 +411,7 @@ impl Pane {
                     log,
                 );
             }
+            Then::CoreRun => self.on_core_run(&job.out, log),
             Then::End => {}
         }
     }
@@ -520,18 +608,26 @@ impl Pane {
     }
 
     /// The session was ended on request: the workspace this chain made goes
-    /// too, or its tab when it is in a workspace of the person's. Waits for
-    /// herdr, at most three seconds. Returns the sentences for the diagnostic
-    /// log.
+    /// too, or its tab when it is in a workspace of the person's; on
+    /// herdr-core, the terminal that shows it. Waits for herdr, at most three
+    /// seconds. Returns the sentences for the diagnostic log.
     pub fn close(&mut self) -> Vec<String> {
         self.stop();
-        let (kind, target) = match (self.workspace.take(), self.tab.take()) {
-            (Some(workspace), _) => ("workspace", workspace),
-            (None, Some(tab)) => ("tab", tab),
-            (None, None) => return Vec::new(),
+        let (what, args): (&str, Vec<String>) = match (
+            self.core_terminal.take(),
+            self.workspace.take(),
+            self.tab.take(),
+        ) {
+            (Some(terminal), _, _) => ("terminal kill", vec!["kill".into(), terminal]),
+            (None, Some(workspace), _) => (
+                "workspace close",
+                vec!["workspace".into(), "close".into(), workspace],
+            ),
+            (None, None, Some(tab)) => ("tab close", vec!["tab".into(), "close".into(), tab]),
+            (None, None, None) => return Vec::new(),
         };
         let mut cmd = Command::new(&self.programs.herdr);
-        cmd.args([kind, "close", &target])
+        cmd.args(&args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -539,7 +635,7 @@ impl Pane {
         fds::close_inherited(&mut cmd, fds::Strategy::from_env());
         let mut child = match cmd.spawn() {
             Ok(c) => c,
-            Err(e) => return vec![format!("herdr {kind} close failed: {e}")],
+            Err(e) => return vec![format!("herdr {what} failed: {e}")],
         };
         let end = Instant::now() + CLOSE_TIMEOUT;
         loop {
@@ -550,7 +646,7 @@ impl Pane {
                         spawn::kill_group_hard(pid);
                     }
                     let _ = child.wait();
-                    return vec![format!("herdr {kind} close failed: timed out")];
+                    return vec![format!("herdr {what} failed: timed out")];
                 }
                 Ok(None) => std::thread::sleep(Duration::from_millis(10)),
             }
@@ -580,6 +676,17 @@ fn kill_job(job: &mut Job) {
         spawn::kill_group_hard(pid);
     }
     let _ = job.child.wait();
+}
+
+/// A desktop-app id: two letters and 32 hex digits, as `herdr.space` and
+/// `herdr.tab` carry them.
+fn new_id(prefix: &str) -> Option<String> {
+    let mut bytes = [0u8; 16];
+    std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| Read::read_exact(&mut f, &mut bytes))
+        .ok()?;
+    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    Some(format!("{prefix}{hex}"))
 }
 
 /// `.result` of what a herdr CLI command printed (`{}` when it is not that).
@@ -784,7 +891,8 @@ mod tests {
             locate(&cx(None, None)),
             Ok(Programs {
                 herdr: herdr.clone(),
-                tui: tui.clone()
+                tui: tui.clone(),
+                core: false,
             })
         );
         assert_eq!(locate(&cx(Some("1"), None)), Err(Skip::Disabled));
@@ -800,6 +908,66 @@ mod tests {
         // `no-panes` wins over everything.
         std::fs::write(home.path().join(".herdr-mobile").join("no-panes"), "").expect("no-panes");
         assert_eq!(locate(&cx(None, Some(&named))), Err(Skip::Disabled));
+    }
+
+    #[test]
+    fn without_herdr_the_pane_is_a_labelled_herdr_core_terminal_killed_with_the_session() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = tempfile::tempdir().expect("home");
+        let bin = home.path().join("bin");
+        std::fs::create_dir_all(&bin).expect("bin");
+        let record = home.path().join("calls");
+        // An `hc` that records its command line and answers as `hc run --bg` does.
+        let hc = bin.join("hc");
+        std::fs::write(
+            &hc,
+            format!(
+                "#!/bin/sh\necho \"$@\" >> {}\nif [ \"$1\" = run ]; then echo '{{\"address\":\"t9\",\"state\":\"live\"}}'; fi\n",
+                record.display()
+            ),
+        )
+        .expect("hc");
+        let tui = bin.join("herdr-tui");
+        std::fs::write(&tui, "#!/bin/sh\n").expect("tui");
+        for p in [&hc, &tui] {
+            std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        }
+        let path = bin.to_string_lossy().into_owned();
+        let programs = locate(&Locate {
+            home: home.path(),
+            path_env: &path,
+            no_pane: None,
+            herdr: None,
+        })
+        .expect("hc is enough");
+        assert!(programs.core && programs.herdr == hc);
+        let (mut pane, log) = Pane::open(programs, "sess-1", "/work/app", "omp");
+        assert!(log.is_empty(), "{log:?}");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while pane.busy() {
+            assert!(Instant::now() < deadline, "the run never ended");
+            let _ = pane.poll();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        // The terminal the core made is the session's pane.
+        assert_eq!(pane.take_pane_id().as_deref(), Some("t9"));
+        let run = std::fs::read_to_string(&record).expect("calls");
+        let run = run.lines().next().expect("a run");
+        assert!(
+            run.starts_with(
+                "run --bg --keep --no-parent --no-notify --cwd /work/app --label herdr.space=sp"
+            ),
+            "{run}"
+        );
+        assert!(run.contains(" --label herdr.tab=tb"), "{run}");
+        assert!(
+            run.ends_with(&format!("-- {} attach sess-1", tui.display())),
+            "{run}"
+        );
+        // Ending the session on request kills that terminal and nothing else.
+        assert!(pane.close().is_empty());
+        let calls = std::fs::read_to_string(&record).expect("calls");
+        assert_eq!(calls.lines().last(), Some("kill t9"));
     }
 
     #[test]
