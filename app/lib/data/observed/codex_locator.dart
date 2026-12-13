@@ -40,8 +40,13 @@ class CodexLocator implements SessionLogLocator {
 
   @override
   Future<LogLocation> locate(MachineConnection machine, Pane pane) async {
-    if (!machine.profile.backend.hasBridge) return Unlinked(noSessionWhy(machine.profile.backend, 'Codex'));
-    return locateWith(machine.files, pane, machineId: machine.profile.id);
+    final found = await locateWith(machine.files, pane, machineId: machine.profile.id);
+    // herdr-core's host reports the rollout file Codex holds open; a pane it could
+    // not report one for cannot be linked by any other means.
+    if (found is Unlinked && !machine.profile.backend.hasBridge) {
+      return Unlinked(noSessionWhy(machine.profile.backend, 'Codex'));
+    }
+    return found;
   }
 
   Future<LogLocation> locateWith(RemoteFiles files, Pane pane, {String machineId = ''}) async {

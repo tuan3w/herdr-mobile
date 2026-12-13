@@ -12,6 +12,7 @@
 
 use super::model::{render, Applied, Model, LAYOUT_DOC};
 use super::rpc::{self, CallError};
+use super::session::Finder;
 use super::watch::Watching;
 use crate::backend::feed::{EventFeed, Feed, Subscribers};
 use crate::backend::BackendError;
@@ -113,6 +114,7 @@ impl Live {
             .and_then(|h| h["version"].as_str().map(str::to_string))
             .unwrap_or_default();
         let mut model = Model::default();
+        model.finder = Finder::for_this_machine();
         model.set_terminals(&terminals_of(&snapshot));
         // After subscribing: a snapshot holds terminals only, and a change made
         // from here on arrives as an event.

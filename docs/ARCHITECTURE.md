@@ -272,6 +272,19 @@ as the rex backend does, through the same `backend/feed.rs`.
   `workspace_renamed`, … Every request uses its own short connection, because
   `terminal.send` waits out a person's half-typed draft (up to 60 s) and must not
   hold up a screen read.
+- **omp's and Codex's chat.** herdr learns an agent's session log from the agent's
+  hook; the core has none. For a terminal whose foreground program is omp or Codex,
+  the helper lists the files that process holds open (`/proc/<pid>/fd`, or `lsof -p`
+  on macOS, asked at most every 3 s per terminal and waited for 2 s at most;
+  `hc/session.rs`) and reports the
+  session `.jsonl` as `agent_session` (`kind: path`), as herdr does, so the pane
+  opens as a chat. It looks again on every foreground, status and turn event (an
+  agent opens a new file for a new session). omp's subagent files sit in a
+  subfolder and are skipped; Codex's is `sessions/YYYY/MM/DD/rollout-*.jsonl`, the
+  earliest one it holds (a subagent's rollout is named later).
+  Claude Code is found by its own pid file. Checked against a fake `/proc` and the
+  format of `lsof -Fn` on Linux; **not** against a running core, a real Codex
+  (that it holds its rollout file open is assumed) or macOS.
 - **Status is the program's own word** (OSC 7501). *Done* is `turn > herdr.seen`,
   the turn a person last looked at on any client, so a finish seen on the desk is
   not "done" on the phone; an `error` needs you, as it does on the desktop app, with `Failed: <message>`; a

@@ -29,11 +29,13 @@ final class Unlinked extends LogLocation {
   final String why;
 }
 
-/// Why a pane of a rex or herdr-core machine cannot be read as a chat: neither
-/// says which session an agent runs (herdr's hook does), so the app cannot find
-/// its log.
-String noSessionWhy(Multiplexer backend, String agent) =>
-    '${backend.sentenceLabel} doesn’t tell the app which session this $agent runs, so it can’t be read as a chat. Use the terminal.';
+/// Why a pane of a rex or herdr-core machine cannot be read as a chat. rex does not
+/// say which session an agent runs (herdr's hook does). herdr-core does not either:
+/// the host helper finds omp's and Codex's from the file the agent holds open, so
+/// a pane it could not find one for has none yet (no first message, another system).
+String noSessionWhy(Multiplexer backend, String agent) => backend == Multiplexer.core
+    ? 'The host could not find which session this $agent runs. It is found from the file the agent has open, so it shows once the agent has started a session. Use the terminal.'
+    : '${backend.sentenceLabel} doesn’t tell the app which session this $agent runs, so it can’t be read as a chat. Use the terminal.';
 
 /// Finds the log of the agent in a pane. Every file access goes through
 /// `machine.files` (SFTP): nothing is put in a shell, and every path built from

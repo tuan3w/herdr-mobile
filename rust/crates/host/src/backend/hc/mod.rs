@@ -36,6 +36,7 @@ mod methods;
 mod model;
 mod read;
 mod rpc;
+mod session;
 mod vt;
 mod watch;
 

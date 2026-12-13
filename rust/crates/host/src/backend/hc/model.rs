@@ -12,6 +12,7 @@
 //! OSC 7501 word, never read from the screen; a terminal no program reports on
 //! is `unknown`.
 
+use super::session;
 use crate::backend::feed::{app_name, rollup, PaneView, Status, View, AGENT_PROCESSES};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -53,6 +54,10 @@ pub struct Model {
     terminals: BTreeMap<(u64, String), Value>,
     /// The layout document's value (`{"spaces": [...]}`), or null.
     pub layout: Value,
+    /// How this machine lists a process's open files, when it can: an agent's
+    /// session log is found in the files its process holds open (`session.rs`).
+    /// None looks nowhere.
+    pub finder: Option<session::Finder>,
 }
 
 /// Takes the named fields of an event's `data` into the record. Only those: an
@@ -78,6 +83,12 @@ fn set(record: &mut Value, key: &str, value: Value) {
     }
 }
 
+fn unset(record: &mut Value, key: &str) {
+    if let Some(r) = record.as_object_mut() {
+        r.remove(key);
+    }
+}
+
 impl Model {
     /// Replaces every terminal by `list` (a snapshot).
     pub fn set_terminals(&mut self, list: &[Value]) {
@@ -90,7 +101,11 @@ impl Model {
     /// Adds or replaces one terminal record; another machine's is ignored.
     pub fn upsert(&mut self, record: &Value) {
         if let Some(a) = record["address"].as_str().filter(|a| is_local(a)) {
-            self.terminals.insert(address_key(a), record.clone());
+            let mut record = record.clone();
+            if let Some(finder) = &mut self.finder {
+                session::link(&mut record, finder);
+            }
+            self.terminals.insert(address_key(a), record);
         }
     }
 
@@ -167,6 +182,7 @@ impl Model {
                 Applied::Nothing
             };
         }
+        let finder = self.finder.as_mut();
         let Some(record) = self.terminals.get_mut(&key) else {
             return Applied::Nothing;
         };
@@ -175,11 +191,13 @@ impl Model {
                 take(record, data, ENDING);
                 set(record, "pid", Value::Null);
                 set(record, "foreground", Value::Null);
+                unset(record, "agent_session");
             }
             "finished" => {
                 take(record, data, ENDING);
                 set(record, "state", json!("finished"));
                 set(record, "foreground", Value::Null);
+                unset(record, "agent_session");
             }
             "keep" => take(record, data, &["keep"]),
             "turn" => take(record, data, &["turn"]),
@@ -192,7 +210,15 @@ impl Model {
                     .get("record")
                     .filter(|r| r["address"] == address && r["state"].is_string())
                 {
-                    Some(whole) => *record = whole.clone(),
+                    Some(whole) => {
+                        // The core knows nothing of the session: keep the one
+                        // found (a throttled look would not find it again).
+                        let found = record.get("agent_session").cloned();
+                        *record = whole.clone();
+                        if let Some(found) = found {
+                            set(record, "agent_session", found);
+                        }
+                    }
                     None => take(record, data, &["labels"]),
                 }
             }
@@ -203,6 +229,11 @@ impl Model {
             ),
             "foreground" => set(record, "foreground", data.clone()),
             _ => return Applied::Nothing,
+        }
+        // An agent opens another file when its session changes: look again
+        // whenever the terminal's program, status or turn moves.
+        if let (Some(finder), "foreground" | "status" | "turn" | "labels") = (finder, kind) {
+            session::link(record, finder);
         }
         Applied::Changed
     }
@@ -394,6 +425,9 @@ fn pane_view(space: &str, tab: &str, record: &Value) -> Option<PaneView> {
     j.insert("label".into(), Value::Null);
     if pinned(record) {
         j.insert("pinned".into(), json!(true));
+    }
+    if let Some(session) = record.get("agent_session").filter(|s| s.is_object()) {
+        j.insert("agent_session".into(), session.clone());
     }
     if let Some(t) = &d.title {
         j.insert("title".into(), json!(t));
@@ -898,6 +932,65 @@ mod tests {
         let mut m = Model::default();
         m.upsert(&term("box/t3", &json!({})));
         assert_eq!(m.live().count(), 0);
+    }
+
+    #[test]
+    fn an_omp_terminal_reaches_the_board_with_its_session_log_like_herdrs() {
+        let log = "/home/me/.omp/agent/sessions/--work--/2026-12-13T10-02-27-631Z_01a2.jsonl";
+        let procfs = tempfile::tempdir().expect("tempdir");
+        let fd = procfs.path().join("42/fd");
+        std::fs::create_dir_all(&fd).expect("fd dir");
+        std::os::unix::fs::symlink(log, fd.join("9")).expect("symlink");
+        let mut m = Model {
+            finder: Some(session::Finder::Procfs(procfs.path().to_path_buf())),
+            ..Model::default()
+        };
+        m.upsert(&term("t1", &json!({})));
+        let session = |m: &Model| render(m).panes[0].json["agent_session"].clone();
+        assert_eq!(session(&m), Value::Null);
+        let omp = json!({"pid": 42, "name": "omp", "argv": ["omp"], "cwd": "/work"});
+        m.apply(&json!({"type": "foreground", "terminal": "t1", "data": omp}));
+        assert_eq!(
+            session(&m),
+            json!({"source": "herdr-mobile", "agent": "omp", "kind": "path", "value": log})
+        );
+        let shell = json!({"pid": 42, "name": "bash", "argv": ["bash"]});
+        m.apply(&json!({"type": "foreground", "terminal": "t1", "data": shell}));
+        assert_eq!(session(&m), Value::Null);
+    }
+
+    #[test]
+    fn a_session_survives_a_whole_record_but_not_the_terminal_being_lost_or_finished() {
+        let log = "/home/me/.omp/agent/sessions/--work--/2026-12-13T10-02-27-631Z_01a2.jsonl";
+        let procfs = tempfile::tempdir().expect("tempdir");
+        let fd = procfs.path().join("42/fd");
+        std::fs::create_dir_all(&fd).expect("fd dir");
+        std::os::unix::fs::symlink(log, fd.join("9")).expect("symlink");
+        let omp = json!({"pid": 42, "name": "omp", "argv": ["omp"]});
+        let session = |m: &Model| {
+            render(m)
+                .panes
+                .first()
+                .map_or(Value::Null, |p| p.json["agent_session"]["value"].clone())
+        };
+        for ending in ["lost", "finished"] {
+            let mut m = Model::default();
+            m.upsert(&term("t1", &json!({"foreground": omp})));
+            // Found once; a core that cannot be asked again (`Lsof` within its
+            // pause) must not lose it when the core sends the whole record.
+            m.finder = Some(session::Finder::Procfs(procfs.path().to_path_buf()));
+            m.apply(&json!({"type": "foreground", "terminal": "t1", "data": omp}));
+            assert_eq!(session(&m), json!(log));
+            m.finder = Some(session::Finder::Procfs("/nonexistent".into()));
+            let whole = term(
+                "t1",
+                &json!({"foreground": omp, "labels": {"herdr.pinned": "1"}}),
+            );
+            m.apply(&json!({"type": "labels", "terminal": "t1", "data": {"record": whole}}));
+            assert_eq!(session(&m), json!(log), "{ending}");
+            m.apply(&json!({"type": ending, "terminal": "t1", "data": {}}));
+            assert_eq!(session(&m), Value::Null, "{ending}");
+        }
     }
 
     #[test]
