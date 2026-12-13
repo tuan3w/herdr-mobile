@@ -4,13 +4,24 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
-## [Unreleased]
+## [0.1.79] - 2026-12-13
 
-- fx is now one of the agents the start form offers: start or resume an
-  `fx acp` session from the phone and switch its mode (`ask`, `auto`,
-  `full-access`). Steering is not wired yet, so a message sent during a turn
-  waits for the turn to end. Built from fx's ACP documentation and its
-  `initialize`; a real turn, permissions and subagents are unverified.
+### fx is one more agent you can start
+
+`New agent session` now offers `fx`. Start or resume an `fx` session from
+the phone and switch its mode: `ask`, `auto` or `full-access`.
+
+> [!TIP]
+> Try it: open `New agent session` and pick `fx` under `Agent`. One that is
+> not installed on that machine stays dimmed, and the line under the chips
+> names it.
+
+- Steering is not wired for `fx` yet: a message sent while it works waits
+  for the turn to end instead of going into it.
+- A machine that has another program called `fx` (the JSON viewer) offers the
+  chip too, and starting there is expected to fail.
+- Built from fx's documentation and its `initialize` on fx 0.0.20. A real
+  turn, its permission questions and its subagents are not verified.
 
 ## [0.1.78] - 2026-12-06
 
