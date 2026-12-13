@@ -4,6 +4,49 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
+## [Unreleased]
+
+### A machine can run herdr-core, the Herdr desktop app's daemon
+
+The Herdr desktop app no longer talks to the herdr server, so its machines
+showed nothing on the board. Add the machine again as `herdr-core` and its
+spaces, tabs and terminals show up, with the agents that report on them.
+
+> [!TIP]
+> Try it: in `Add machine`, open `Advanced` and choose `herdr-core` under
+> `Runs`. Leave `herdr-core socket path (optional)` blank unless the core is
+> not at its default place, then `Test connection`.
+
+- A space is a workspace, a tab is a tab. A terminal the desktop app has not
+  placed (an agent's helper) is listed under `Other terminals`.
+- An agent that finished is `done` until it is seen on the desktop app (which
+  records what was seen), then `idle`.
+- The terminal screen is in colour, with its scrollback, and updates about a
+  tenth of a second after the program prints (up to six panes at once; others
+  refresh about once a second). Typing, keys and messages to an agent work; a
+  message to an agent that is waiting for an answer is refused, as in herdr.
+- A new workspace or tab is a shell the desktop app takes into its layout when
+  it runs. Renaming one changes the desktop app's layout; it must have placed it
+  there already.
+- `Start herdr-core` brings a stopped core back. A chat started from the phone
+  opens on the desk as a terminal of the desktop app when there is no `herdr`
+  command on the machine.
+- A tool or sub-agent that asks for permission shows as the agent needing you,
+  with its own words (`test: run rm -rf dist?`), a blocked agent that says only
+  what kind of answer it wants shows that (`permission`), and a progress the
+  program reports shows as `· 42%`.
+- Opening a finished agent on the phone marks it seen on the desktop app too
+  (and `Mark unread` marks it unread there). Pinned agents sort first on the
+  board.
+- A second core on a machine (`HC_SESSION`) is reached by naming its session in
+  the machine's settings.
+- A machine whose core stops when your last login ends says so on its screen,
+  with the one command that fixes it.
+- Not offered on herdr-core: worktrees, splits, naming a pane, hook installs,
+  and `Read as chat…` for Claude Code and Codex.
+- Checked against herdr-core 0.1.23 on a desk, with a stand-in core for the
+  rest; not measured on a phone or over a real radio.
+
 ## [0.1.79] - 2026-12-13
 
 ### fx is one more agent you can start
