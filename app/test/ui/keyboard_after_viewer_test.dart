@@ -24,6 +24,7 @@ void main() {
     addTearDown(field.dispose);
     await tester.pumpWidget(
       MaterialApp(
+        navigatorObservers: [FocusRouteObserver()],
         theme: AppTheme.light(),
         home: Scaffold(
           body: Builder(
