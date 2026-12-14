@@ -214,14 +214,12 @@ Future<void> showSessionOptions(BuildContext context, AgentSessionView session) 
 /// The agent's settings as a sheet: each mode and option as a row showing its
 /// current choice (tap to pick; a long list such as a model catalogue scrolls
 /// lazily and can be searched) or a switch. [at] is the chip that was tapped:
-/// the sheet opens on that setting's choices. True when a choice was picked
-/// (the sheet closes on a pick).
-Future<bool> showSessionSettings(BuildContext context, AgentSessionView session, {SessionChip? at}) async =>
-    await showAppSheet<bool>(
+/// the sheet opens on that setting's choices, and closes on a pick.
+Future<void> showSessionSettings(BuildContext context, AgentSessionView session, {SessionChip? at}) =>
+    showAppSheet<void>(
       context,
       builder: (ctx) => _SettingsSheet(session: session, at: at),
-    ) ==
-    true;
+    );
 
 class _OptionsSheet extends StatefulWidget {
   const _OptionsSheet({required this.session});
@@ -480,7 +478,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
     } else {
       widget.session.setConfigOption(setting.id, choice.value);
     }
-    Navigator.of(context).pop(true);
+    Navigator.of(context).pop();
   }
 
   @override

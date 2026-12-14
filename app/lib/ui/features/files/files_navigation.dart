@@ -402,8 +402,6 @@ Future<void> openRemoteFile(
     Toaster.of(context).show('Files are not available on this machine.', kind: ToastKind.failed);
     return;
   }
-  // The keyboard would come back with Back, over the history someone is reading.
-  FocusManager.instance.primaryFocus?.unfocus();
   final key = (navigator, 'path\u0000${cwd ?? ''}\u0000$path');
   if (!_opening.add(key)) return;
   try {

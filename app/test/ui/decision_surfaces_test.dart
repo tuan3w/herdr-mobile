@@ -32,6 +32,7 @@ Future<void> pumpScreen(
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   Widget app = MaterialApp(
+    navigatorObservers: [FocusRouteObserver()],
     theme: AppTheme.light(),
     darkTheme: AppTheme.dark(),
     themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
@@ -345,22 +346,23 @@ void main() {
       expect(session.configs, [('model', 'opus')]);
     });
 
-    // Seen on a phone: a model changed from the chip, and the person had to
-    // tap the field to write with it. A pick from the chip now always puts
-    // them back in the field with the keyboard up, focused before or not.
-    testWidgets('a pick from the chip puts the person in the message field, keyboard up', (tester) async {
+    // Seen on a phone: back from the sheet the keyboard came up over the
+    // transcript the person was reading. Typing is one tap on the field away.
+    testWidgets('a pick from the chip leaves the keyboard down', (tester) async {
       final session = withOptions([modeOption('default'), modelOption]);
       await pumpScreen(tester, session);
       final composer = tester.state<EditableTextState>(find.byType(EditableText).first).widget.focusNode;
-      expect(composer.hasFocus, isFalse);
+      await tester.tap(find.byType(EditableText).first);
+      await tester.pump();
+      expect(composer.hasFocus, isTrue);
 
       await tester.tap(find.widgetWithText(AppChip, 'Claude Sonnet'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Claude Opus'));
       await tester.pumpAndSettle();
       expect(session.configs, [('model', 'opus')]);
-      expect(composer.hasFocus, isTrue);
-      expect(tester.testTextInput.isVisible, isTrue);
+      expect(composer.hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
     });
 
     testWidgets('closing the sheet without a pick leaves the field as it was', (tester) async {
@@ -377,7 +379,7 @@ void main() {
       expect(composer.hasFocus, isFalse);
     });
 
-    testWidgets('after a pick found through the search the message field has the focus again', (tester) async {
+    testWidgets('after a pick found through the search the keyboard of the search goes with the sheet', (tester) async {
       final session = withOptions([
         modeOption('default'),
         SelectConfigOption(
@@ -390,21 +392,17 @@ void main() {
       ]);
       await pumpScreen(tester, session);
       final composer = tester.state<EditableTextState>(find.byType(EditableText).first).widget.focusNode;
-      await tester.tap(find.byType(EditableText).first);
-      await tester.pump();
-      expect(composer.hasFocus, isTrue);
 
       await tester.tap(find.widgetWithText(AppChip, 'Model 0'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Search 40 choices'), findsOneWidget);
       await tester.tap(find.byType(EditableText).last);
       await tester.enterText(find.byType(EditableText).last, 'Model 33');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Model 33').last);
       await tester.pumpAndSettle();
       expect(session.configs, [('model', 'm33')]);
-      expect(composer.hasFocus, isTrue);
-      expect(tester.testTextInput.isVisible, isTrue, reason: 'the keyboard comes back with it');
+      expect(composer.hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
     });
 
     testWidgets('a mode the agent lists only as modes opens the same picker', (tester) async {

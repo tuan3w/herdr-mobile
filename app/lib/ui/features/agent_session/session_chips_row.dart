@@ -11,7 +11,6 @@ import '../../../data/words/plural.dart';
 
 import 'package:herdr_mobile/ui/core/kit.dart';
 
-import '../composer/composer_frame.dart' show showComposerKeyboard;
 import 'session_bar.dart' show showSessionSettings;
 import 'session_select.dart';
 
@@ -31,17 +30,13 @@ import 'session_select.dart';
 /// only, so a streaming answer rebuilds nothing here, and the composer leaves
 /// it out in the compact layout.
 ///
-/// A pick from the sheet puts the person back in [focus] with the keyboard
-/// up: a model or mode is changed to write the next message with it. Only
-/// focus already there came back, so a field that had lost it (the chat
-/// scrolled, the keyboard put away) left the person tapping it again.
+/// A pick does not raise the keyboard: the person changed a setting, often to
+/// glance at the agent and leave, and the keyboard would cover the transcript
+/// they came to read. The field is one tap away.
 class SessionChipsRow extends StatelessWidget {
-  const SessionChipsRow({super.key, required this.session, this.focus});
+  const SessionChipsRow({super.key, required this.session});
 
   final AgentSessionView session;
-
-  /// The message field the chips belong to.
-  final FocusNode? focus;
 
   @override
   Widget build(BuildContext context) => SessionSelect<(List<ConfigOption>, ModeState?, AgentLink, bool)>(
@@ -64,7 +59,7 @@ class SessionChipsRow extends StatelessWidget {
           : AppChip(
               label: '+$overflow',
               semanticLabel: '$overflow more ${plural(overflow, 'setting')}',
-              onTap: live ? () => unawaited(_choose(context, session, focus)) : null,
+              onTap: live ? () => unawaited(showSessionSettings(context, session)) : null,
             );
       final maxWidth = AppChip.maxRowWidth(context);
       return SizedBox(
@@ -88,7 +83,7 @@ class SessionChipsRow extends StatelessWidget {
                         constraints: BoxConstraints(
                           maxWidth: chip.risk == ModeRisk.dangerous ? double.infinity : maxWidth,
                         ),
-                        child: _ChipView(chip: chip, session: session, live: live, focus: focus),
+                        child: _ChipView(chip: chip, session: session, live: live),
                       ),
                     ],
                   ],
@@ -103,20 +98,12 @@ class SessionChipsRow extends StatelessWidget {
   );
 }
 
-/// The settings sheet ([at]: on that chip's choices); a pick sends the person
-/// back to the message field with the keyboard up.
-Future<void> _choose(BuildContext context, AgentSessionView session, FocusNode? focus, {SessionChip? at}) async {
-  final picked = await showSessionSettings(context, session, at: at);
-  if (picked && focus != null && context.mounted) showComposerKeyboard(focus);
-}
-
 class _ChipView extends StatelessWidget {
-  const _ChipView({required this.chip, required this.session, required this.live, this.focus});
+  const _ChipView({required this.chip, required this.session, required this.live});
 
   final SessionChip chip;
   final AgentSessionView session;
   final bool live;
-  final FocusNode? focus;
 
   @override
   Widget build(BuildContext context) {
@@ -176,5 +163,5 @@ class _ChipView extends StatelessWidget {
   String _said(String head) => chip.reason == null ? head : '$head. ${chip.reason}';
 
   VoidCallback? _open(BuildContext context) =>
-      live ? () => unawaited(_choose(context, session, focus, at: chip)) : null;
+      live ? () => unawaited(showSessionSettings(context, session, at: chip)) : null;
 }

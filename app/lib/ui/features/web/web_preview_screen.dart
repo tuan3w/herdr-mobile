@@ -84,7 +84,6 @@ final class WebsitePage extends WebPage {
 /// Shows [page] of [machine] in herdr ([WebPreviewScreen]). The screen goes
 /// up at once and asks the machine inside it.
 Future<void> openWebPreview(BuildContext context, MachineConnection machine, WebPage page) {
-  FocusManager.instance.primaryFocus?.unfocus();
   return Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => WebPreviewScreen(machine: machine, page: page),
@@ -96,7 +95,6 @@ Future<void> openWebPreview(BuildContext context, MachineConnection machine, Web
 /// link to the web opens, but for a sign-in ([needsOwnBrowser]) and the
 /// person's own `Open in browser`.
 Future<void> openWebsite(BuildContext context, Uri link) {
-  FocusManager.instance.primaryFocus?.unfocus();
   return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WebPreviewScreen(page: WebsitePage(link))));
 }
 

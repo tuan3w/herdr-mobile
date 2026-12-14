@@ -14,6 +14,7 @@ export 'count_badge.dart';
 export 'draw_check.dart';
 export 'fields.dart';
 export 'floating_pill.dart';
+export 'focus_route_observer.dart';
 export 'form_sections.dart';
 export 'gesture_math.dart';
 export 'glyphs.dart';

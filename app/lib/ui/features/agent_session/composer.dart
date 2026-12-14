@@ -214,7 +214,7 @@ class Composer extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SessionChipsRow(session: session, focus: focusNode),
+                  SessionChipsRow(session: session),
                   if (live) QuickPhrasesRow(input: controller, focus: focusNode, commands: commands),
                   if (live) _QueueShare(child: QueuedMessages(session: session)),
                 ],

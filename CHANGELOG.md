@@ -4,6 +4,23 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
+## [0.1.82] - 2026-12-14
+
+### The keyboard stays down when you come back
+
+Opening the subagents, the mode and model settings, a file, a photo or
+any other sheet or page from a chat or terminal, then going back, no longer
+brings the keyboard up over the agent's progress. Tap the message field when
+you want to type.
+
+- Picking a mode or model no longer raises the keyboard either; the sheet
+  closes and the chat stays in view.
+- Back from the attach sheet leaves the keyboard down too.
+- Tapping the message field, picking a slash command or a quick phrase, and
+  sheets made for typing (rename, edit a queued message) still bring it up.
+- Not checked on a phone; a test cannot draw the keyboard, so there is no
+  picture or clip for this release.
+
 ## [0.1.81] - 2026-12-13
 
 ### omp and Codex open as a chat on herdr-core machines

@@ -210,6 +210,9 @@ class _HerdrMobileAppState extends State<HerdrMobileApp> with WidgetsBindingObse
   /// Lets a toast step aside for a sheet or dialog.
   final _toastRoutes = ToastRouteObserver();
 
+  /// Keeps Back from bringing the keyboard up over the screen it returns to.
+  final _focusRoutes = FocusRouteObserver();
+
   /// Opens Machines and Settings over home, from its header and from a
   /// link's toast.
   late final _pages = HomePages(update: widget.update);
@@ -340,7 +343,7 @@ class _HerdrMobileAppState extends State<HerdrMobileApp> with WidgetsBindingObse
           ),
         ),
         navigatorKey: _links.navigatorKey,
-        navigatorObservers: [_toastRoutes],
+        navigatorObservers: [_toastRoutes, _focusRoutes],
         home: _home,
       ),
     ),

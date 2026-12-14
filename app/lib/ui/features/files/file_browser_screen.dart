@@ -231,7 +231,6 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> implements _Brows
 
   void _open(RemoteEntry e, {List<RemoteEntry>? siblings}) {
     Haptics.tick();
-    FocusManager.instance.primaryFocus?.unfocus();
     if (e.isDirectory) {
       unawaited(
         _push(
