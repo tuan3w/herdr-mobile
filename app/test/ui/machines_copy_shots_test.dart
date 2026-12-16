@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/models/machine_profile.dart';
+import 'package:herdr_mobile/data/repositories/machine_offers.dart';
 import 'package:herdr_mobile/data/repositories/notification_settings.dart';
 import 'package:herdr_mobile/data/repositories/pane_previews.dart';
 import 'package:herdr_mobile/data/services/notifier.dart';
@@ -106,6 +107,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => NotificationSettings(MemoryNotificationStore())),
           Provider<Notifier>.value(value: const NullNotifier()),
           attentionSetProvider(),
+          ChangeNotifierProvider(create: (_) => MachineOffers(h.machines)..watch(h.fleet)),
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
@@ -163,6 +165,73 @@ void main() {
     };
     h.fleet.connection('rex')!.reconnect();
     return h;
+  }
+
+  /// A machine whose desktop herdr-core knows nine more, with worst-case
+  /// names and addresses, two of them reached through another machine.
+  Future<UiHarness> offer() async {
+    final h = await UiHarness.create([
+      (
+        profile: const MachineProfile(
+          id: 'u',
+          label: 'ubuntu-desktop-workstation',
+          host: 'iki',
+          port: 2224,
+          username: 'pawan',
+        ),
+        snapshot: snapshotWith(const []),
+      ),
+    ]);
+    h.transports['u']!.onHostCall = (service, method, args) async {
+      if (service != 'machines') throw StateError('unexpected host call $service.$method');
+      return {
+        'machines': [
+          {'name': 'rei', 'target': 'rei', 'host': '127.0.0.1', 'port': 2222, 'user': 'pawan'},
+          {'name': 'ichi', 'target': 'ichi', 'host': '127.0.0.1', 'port': 2223, 'user': 'pawan'},
+          {'name': 'niri', 'target': 'pawan@192.168.1.100', 'host': '192.168.1.100', 'port': 22, 'user': 'pawan'},
+          {'name': 'm1', 'target': 'pavan@m1', 'host': 'm1', 'port': 22, 'user': 'pavan'},
+          {'name': 'm1-rei', 'target': 'ssh://rei@m1:32222', 'host': 'm1', 'port': 32222, 'user': 'rei'},
+          {
+            'name': 'build-server-with-a-very-long-name-in-the-datacenter',
+            'target': 'build',
+            'host': 'build-01.eu-central-1.compute.internal.example.com',
+            'port': 65022,
+            'user': 'deployment-automation',
+          },
+          {'name': 'gpu', 'target': 'gpu', 'host': 'gpu.lan', 'port': 22, 'user': 'pawan'},
+          {'name': 'vps', 'target': 'vps', 'unsupported': 'reached through another machine'},
+          {'name': 'bastion-hidden-box', 'target': 'hidden', 'unsupported': 'ssh could not resolve it'},
+        ],
+      };
+    };
+    return h;
+  }
+
+  for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)]) {
+    for (final b in Brightness.values) {
+      final tag = '${b.name} ${size.width.toInt()}x${size.height.toInt()} x$scale';
+      testWidgets('machines-offer $tag', (tester) async {
+        await shoot(tester, 'machines-offer', b, size, scale, (h) => const MachinesScreen(), harness: offer);
+      });
+      testWidgets('machines-offer-sheet $tag', (tester) async {
+        await shoot(
+          tester,
+          'machines-offer-sheet',
+          b,
+          size,
+          scale,
+          (h) => const MachinesScreen(),
+          harness: offer,
+          after: (tester, h) async {
+            await tester.tap(find.textContaining('Add 7 machines'));
+            await flush(tester);
+            // One unticked: the button counts what is ticked.
+            await tester.tap(find.text('gpu'));
+            await flush(tester);
+          },
+        );
+      });
+    }
   }
 
   final cases = <String, (Future<UiHarness> Function(), Widget Function(UiHarness))>{

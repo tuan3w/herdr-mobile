@@ -1,0 +1,71 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:herdr_mobile/data/host/host_machines.dart';
+import 'package:herdr_mobile/data/models/machine_profile.dart';
+import 'package:herdr_mobile/data/repositories/machine_offers.dart';
+import 'package:herdr_mobile/data/repositories/machine_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/memory_stores.dart';
+
+const _ubuntu = MachineProfile(id: 'u', label: 'ubuntu', host: 'iki', port: 2224, username: 'pawan');
+
+// The desktop's real list, as the helper answered it on WSL.
+const _list = [
+  HostMachine(name: 'rei', target: 'rei', host: '127.0.0.1', port: 2222, user: 'pawan'),
+  HostMachine(name: 'ubuntu', target: 'ubuntu', host: '127.0.0.1', port: 2224, user: 'pawan'),
+  HostMachine(name: 'm1', target: 'pavan@m1', host: 'm1', port: 22, user: 'pavan'),
+  HostMachine(name: 'far', target: 'far', unsupported: 'reached through another machine'),
+];
+
+Future<(MachineOffers, MachineRepository, MemorySecretStore)> _setUp({List<MachineProfile> more = const []}) async {
+  SharedPreferences.setMockInitialValues({});
+  final secrets = MemorySecretStore()..secrets['u'] = const MachineSecrets(privateKeyPem: 'PEM', passphrase: 'pw');
+  final repo = MachineRepository(profiles: MemoryProfileStore()..profiles = [_ubuntu, ...more], secrets: secrets);
+  await repo.load();
+  final offers = MachineOffers(repo)..heard('u', _list);
+  return (offers, repo, secrets);
+}
+
+void main() {
+  test('offers the machines the phone lacks, a loopback one at the source\'s address', () async {
+    final (offers, _, _) = await _setUp();
+    final offer = offers.offers.single;
+    // ubuntu itself (127.0.0.1:2224 is iki:2224) is not offered.
+    expect(offer.machines.map((m) => m.address), ['pawan@iki:2222', 'pavan@m1']);
+    expect(offer.unavailable.single.reason, 'reached through another machine');
+  });
+
+  test('a machine already on the phone is not offered, whatever its name', () async {
+    final (offers, _, _) = await _setUp(
+      more: [const MachineProfile(id: 'r', label: 'work', host: 'IKI', port: 2222, username: 'pawan')],
+    );
+    expect(offers.offers.single.machines.map((m) => m.name), ['m1']);
+  });
+
+  test('adding copies the source key, as herdr-core, and declines what was unticked', () async {
+    final (offers, repo, secrets) = await _setUp();
+    final offer = offers.offers.single;
+    final added = await offers.add(offer, {offer.machines.first.key});
+    expect(added, 1);
+    final rei = repo.machines.firstWhere((m) => m.label == 'rei');
+    expect((rei.host, rei.port, rei.username, rei.backend), ('iki', 2222, 'pawan', Multiplexer.core));
+    expect(secrets.secrets[rei.id]?.privateKeyPem, 'PEM');
+    expect(secrets.secrets[rei.id]?.passphrase, 'pw');
+    // m1 was left unticked: not offered again, here or after a restart.
+    expect(offers.offers, isEmpty);
+    final again = MachineOffers(repo);
+    await pumpEventQueue();
+    again.heard('u', _list);
+    expect(again.offers, isEmpty);
+  });
+
+  test('a source that signs in with a password offers nothing (there is no key to borrow)', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = MachineRepository(
+      profiles: MemoryProfileStore()..profiles = [_ubuntu.copyWith(auth: SshAuth.password)],
+      secrets: MemorySecretStore(),
+    );
+    await repo.load();
+    expect((MachineOffers(repo)..heard('u', _list)).offers, isEmpty);
+  });
+}
