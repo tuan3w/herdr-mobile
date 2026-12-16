@@ -309,6 +309,25 @@ app). For a build you will not publish, pass
 keystore backed up: an update only installs over an earlier release if it is
 signed with the same key.
 
+### A branch build on the phone
+
+A feature is not done until it has run on the owner's phone. Install it as the
+`.work` app, which sits beside the real one and keeps its own machines, so a
+branch build never replaces or breaks the released app:
+
+```bash
+cd app
+flutter build apk --release --target-platform android-arm64 --android-project-arg=appIdSuffix=.work
+adb connect <phone>:<port>   # Developer options > Wireless debugging; `adb devices` may already list it
+adb -s <device> install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+The port changes each time wireless debugging is turned on. Use the address
+`adb devices` shows if it already lists the phone. A `.work` update keeps its
+data only when it is signed with the same debug key as the build already
+installed. If `adb install` says the signatures don't match, ask the owner
+before uninstalling: uninstalling removes the machines and keys saved in it.
+
 ### What the in-app update reads from a release
 
 Settings > Update (`data/repositories/app_update.dart`) offers whatever
