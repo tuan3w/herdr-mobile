@@ -328,6 +328,13 @@ data only when it is signed with the same debug key as the build already
 installed. If `adb install` says the signatures don't match, ask the owner
 before uninstalling: uninstalling removes the machines and keys saved in it.
 
+A branch that changes the helper also needs its helper on the machine. The
+app downloads the *released* helper for its version, which lacks the branch's
+methods. A call to a missing method fails quietly, so a missing feature looks
+like "nothing to show" (found on the sync-machines branch, 2026-12-16). Install
+the branch's helper with the `install-host.sh` steps below, then reconnect the
+phone. A helper that is already running keeps the old binary until then.
+
 ### What the in-app update reads from a release
 
 Settings > Update (`data/repositories/app_update.dart`) offers whatever
