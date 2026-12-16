@@ -100,25 +100,36 @@ fn read_list(file: &Path, from: &str, ssh: &str) -> Vec<Value> {
     let Ok(Value::Array(rows)) = serde_json::from_str::<Value>(&text) else {
         return Vec::new();
     };
-    rows.iter()
-        .filter_map(|row| {
-            let name = row.get("name")?.as_str()?;
-            let target = row.get("target")?.as_str()?;
-            let via = row
-                .get("via")
-                .is_some_and(|v| v.as_bool() != Some(false) && !v.is_null());
-            let mut entry = json!({"name": name, "target": target, "from": from});
-            match resolve(ssh, target, via) {
-                Ok((host, port, user)) => {
-                    entry["host"] = json!(host);
-                    entry["port"] = json!(port);
-                    entry["user"] = json!(user);
-                }
-                Err(reason) => entry["unsupported"] = json!(reason),
-            }
-            Some(entry)
-        })
-        .collect()
+    // Resolved side by side: each `ssh -G` may take up to RUN_TIMEOUT through
+    // Windows interop, and the phone waits for the whole list.
+    std::thread::scope(|scope| {
+        let jobs: Vec<_> = rows
+            .iter()
+            .map(|row| scope.spawn(move || entry(row, from, ssh)))
+            .collect();
+        jobs.into_iter()
+            .filter_map(|job| job.join().ok().flatten())
+            .collect()
+    })
+}
+
+/// One `machines.json` row with its address, or why it has none.
+fn entry(row: &Value, from: &str, ssh: &str) -> Option<Value> {
+    let name = row.get("name")?.as_str()?;
+    let target = row.get("target")?.as_str()?;
+    let via = row
+        .get("via")
+        .is_some_and(|v| v.as_bool() != Some(false) && !v.is_null());
+    let mut entry = json!({"name": name, "target": target, "from": from});
+    match resolve(ssh, target, via) {
+        Ok((host, port, user)) => {
+            entry["host"] = json!(host);
+            entry["port"] = json!(port);
+            entry["user"] = json!(user);
+        }
+        Err(reason) => entry["unsupported"] = json!(reason),
+    }
+    Some(entry)
 }
 
 /// `target`'s host, port and user as `ssh -G` resolves them.
@@ -127,12 +138,7 @@ fn resolve(ssh: &str, target: &str, via: bool) -> Result<(String, u16, String), 
     if via {
         return Err(THROUGH);
     }
-    // The target comes from a file, not the phone, but it still must not read
-    // as an option to ssh.
-    if target.is_empty()
-        || target.starts_with('-')
-        || target.chars().any(|c| c.is_whitespace() || c.is_control())
-    {
+    if !safe_target(target) {
         return Err("ssh could not resolve it");
     }
     let out =
@@ -140,6 +146,18 @@ fn resolve(ssh: &str, target: &str, via: bool) -> Result<(String, u16, String), 
     parse_ssh_g(&out)
         .ok_or("ssh could not resolve it")?
         .map_err(|()| THROUGH)
+}
+
+/// Whether `target` may reach `ssh -G`. It comes from a file, not the phone,
+/// but it must not read as an option to ssh, nor carry shell characters into a
+/// `Match exec` `%h` (older OpenSSH, Windows' among them, passes them through:
+/// CVE-2023-51385).
+fn safe_target(target: &str) -> bool {
+    !target.is_empty()
+        && !target.starts_with('-')
+        && target
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._-@:/[]".contains(c))
 }
 
 /// `ssh -G` output to host, port and user; `Err` when the target goes through
@@ -253,6 +271,16 @@ mod tests {
             resolve("/nonexistent-ssh", "a b", false),
             Err("ssh could not resolve it")
         );
+        // The forms a real herdr-core list holds pass.
+        for fine in ["rei", "pawan@192.168.1.100", "ssh://rei@m1:32222", "[::1]"] {
+            assert!(safe_target(fine), "{fine}");
+        }
+        for evil in ["a;touch x", "$(id)", "`id`", "a|b", "a&b", "a'b"] {
+            assert_eq!(
+                resolve("/nonexistent-ssh", evil, false),
+                Err("ssh could not resolve it")
+            );
+        }
         assert_eq!(
             resolve("/nonexistent-ssh", "rei", true),
             Err("reached through another machine")

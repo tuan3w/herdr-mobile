@@ -55,7 +55,8 @@ class MachineOffers extends ChangeNotifier {
   final MachineRepository _machines;
   final Map<String, List<HostMachine>> _lists = {};
   Set<String> _declined = {};
-  final _watched = Expando<bool>();
+  final _watched = Expando<VoidCallback>();
+  var _disposed = false;
   FleetRepository? _fleet;
 
   static const _declinedKey = 'machineOffers.declined.v1';
@@ -69,8 +70,7 @@ class MachineOffers extends ChangeNotifier {
 
   void _watchNew() {
     for (final c in _fleet?.connections ?? const <MachineConnection>[]) {
-      if (_watched[c] == true) continue;
-      _watched[c] = true;
+      if (_watched[c] != null) continue;
       var wasOnline = false;
       void check() {
         final online = c.state == LinkState.online;
@@ -78,6 +78,7 @@ class MachineOffers extends ChangeNotifier {
         wasOnline = online;
       }
 
+      _watched[c] = check;
       c.addListener(check);
       check();
     }
@@ -86,7 +87,8 @@ class MachineOffers extends ChangeNotifier {
   Future<void> _ask(MachineConnection c) async {
     if (c.profile.auth != SshAuth.key) return; // the new machines borrow its key
     try {
-      heard(c.profile.id, await c.hostMachines.list());
+      final list = await c.hostMachines.list();
+      if (!_disposed) heard(c.profile.id, list);
     } on Object {
       // Best effort: an old helper or a dropped link offers nothing; asked
       // again at the next connect.
@@ -173,7 +175,7 @@ class MachineOffers extends ChangeNotifier {
     } on Object {
       return; // no store: everything is offered, which only costs a tap
     }
-    if (saved == null) return;
+    if (saved == null || _disposed) return;
     _declined = {..._declined, ...saved};
     notifyListeners();
   }
@@ -182,6 +184,11 @@ class MachineOffers extends ChangeNotifier {
   void dispose() {
     _machines.removeListener(notifyListeners);
     _fleet?.removeListener(_watchNew);
+    for (final c in _fleet?.connections ?? const <MachineConnection>[]) {
+      final check = _watched[c];
+      if (check != null) c.removeListener(check);
+    }
+    _disposed = true;
     super.dispose();
   }
 }
