@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/host/host_link.dart';
 import 'package:herdr_mobile/data/models/machine_profile.dart';
 import 'package:herdr_mobile/data/models/work_record.dart';
+import 'package:herdr_mobile/ui/features/work/work_views.dart';
 
 import 'ui/ui_harness.dart';
 
@@ -71,6 +72,11 @@ void main() {
       })!.current,
       isNull,
     );
+  });
+
+  test('a PR never looked up says so, not that it has no checks', () {
+    expect(ciWord(WorkPr.tryParse({'number': 26})!), 'not checked');
+    expect(ciWord(WorkPr.tryParse({'number': 26, 'state': 'open', 'ci': 'none'})!), 'no checks');
   });
 
   test('records differ only by what is shown', () {

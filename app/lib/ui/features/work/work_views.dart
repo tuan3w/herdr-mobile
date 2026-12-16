@@ -28,12 +28,15 @@ const _prStaleAfter = Duration(minutes: 10);
 const _readStaleAfter = Duration(minutes: 3);
 
 /// `CI pass`, `CI fail`, `CI running`, `no checks`; `merged`, `closed` once the PR is.
+/// A PR the Stop hook has not looked up yet (no `ci`, seen on rei) is `not checked`,
+/// never `no checks`, which would claim something unknown.
 String ciWord(WorkPr pr) => switch ((pr.state, pr.ci)) {
   ('merged', _) => 'merged',
   ('closed', _) => 'closed',
   (_, 'pass') => 'CI pass',
   (_, 'fail') => 'CI fail',
   (_, 'running') => 'CI running',
+  (_, '') => 'not checked',
   _ => 'no checks',
 };
 
