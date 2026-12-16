@@ -31,5 +31,6 @@ pub fn registry() -> Registry {
         Arc::new(svc::transfer::TransferService::new()),
         Arc::new(svc::keeper::KeeperService::new()),
         Arc::new(svc::herdrctl::HerdrCtlService::new()),
+        Arc::new(svc::machines::MachinesService::new()),
     ])
 }

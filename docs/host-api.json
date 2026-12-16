@@ -402,6 +402,36 @@
       ]
     },
     {
+      "name": "machines",
+      "methods": [
+        {
+          "name": "list",
+          "kind": "call",
+          "class": "interactive",
+          "summary": "The machines herdr-core on this computer knows (`hc machine ls`), each target resolved by `ssh -G` to host, port and user. Read from this machine's herdr-core state (`$XDG_STATE_HOME`, else `~/.local/state`, `herdr-core/default/machines.json`) and, on WSL, from the Windows user's (`%LOCALAPPDATA%\\herdr-core\\default\\machines.json`, resolved with Windows' `ssh.exe`); `from` says which (`here`|`windows`). `unsupported` is set, with the reason, for a machine reached through another (a herdr-core `via`, a ProxyJump or ProxyCommand) or whose target ssh could not resolve; host/port/user are then absent. A loopback host is returned as is. No args. An empty list when there is none.",
+          "args": {},
+          "result": {
+            "machines": [
+              {
+                "name": "rei",
+                "target": "rei",
+                "from": "windows",
+                "host": "127.0.0.1",
+                "port": 2222,
+                "user": "pawan"
+              },
+              {
+                "name": "vps",
+                "target": "vps",
+                "from": "here",
+                "unsupported": "reached through another machine"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "made",
       "methods": [
         {

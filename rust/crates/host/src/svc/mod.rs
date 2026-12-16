@@ -4,6 +4,7 @@
 pub mod fs;
 pub mod herdrctl;
 pub mod keeper;
+pub mod machines;
 pub mod made;
 pub mod ports;
 pub mod search;
