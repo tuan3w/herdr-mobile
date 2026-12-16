@@ -49,14 +49,14 @@ Color ciInk(Ds ds, WorkPr pr) => switch ((pr.state, pr.ci)) {
 /// `phase 2/4 Build`, or the record's status when no change is planned.
 String phaseWord(WorkProgress p) => 'phase ${p.phase}/${p.phases}${p.phaseTitle.isEmpty ? '' : ' ${p.phaseTitle}'}';
 
-/// `4m`, `2h`, `3d`.
-String ageWord(Duration d) => d.inMinutes < 1
-    ? 'now'
+/// `just now`, `4m ago`, `2h ago`, `3d ago`.
+String agoWord(Duration d) => d.inMinutes < 1
+    ? 'just now'
     : d.inHours < 1
-    ? '${d.inMinutes}m'
+    ? '${d.inMinutes}m ago'
     : d.inDays < 2
-    ? '${d.inHours}h'
-    : '${d.inDays}d';
+    ? '${d.inHours}h ago'
+    : '${d.inDays}d ago';
 
 /// One 4px segment per task, phases 4px apart: verified, ticked, open, and the
 /// task the work is on.
@@ -81,12 +81,14 @@ class WorkBar extends StatelessWidget {
       child: SizedBox(
         height: Gap.xs,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (var p = 0; p < grid.length; p++) ...[
               if (p > 0) const SizedBox(width: Gap.xs),
               Expanded(
                 flex: grid[p].isEmpty ? 1 : grid[p].length,
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (var t = 0; t < grid[p].length; t++) ...[
                       if (t > 0) const SizedBox(width: Gap.hair),
@@ -332,7 +334,7 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            [r.status, if (readAge > _readStaleAfter) 'read ${ageWord(readAge)} ago'].join(' · '),
+            [r.status, if (readAge > _readStaleAfter) 'read ${agoWord(readAge)}'].join(' · '),
             style: Type.captionStrong.copyWith(color: r.status == 'blocked' ? ds.blockedText : ds.textSecondary),
           ),
           if (r.summary.isNotEmpty) ...[
@@ -373,9 +375,7 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
                       ),
                       if (prAge != null)
                         Text(
-                          prAge > _prStaleAfter
-                              ? 'stale · checked ${ageWord(prAge)} ago'
-                              : 'checked ${ageWord(prAge)} ago',
+                          prAge > _prStaleAfter ? 'stale · checked ${agoWord(prAge)}' : 'checked ${agoWord(prAge)}',
                           style: Type.caption.copyWith(color: prAge > _prStaleAfter ? ds.blockedText : ds.textMuted),
                         ),
                     ],
@@ -593,8 +593,8 @@ class WorkScreen extends StatelessWidget {
                     label: machine.profile.label,
                     trailing: Text(
                       !machine.isLive || now.difference(read.readAt) > _readStaleAfter
-                          ? 'stale · read ${ageWord(now.difference(read.readAt))} ago'
-                          : 'read ${ageWord(now.difference(read.readAt))} ago',
+                          ? 'stale · read ${agoWord(now.difference(read.readAt))}'
+                          : 'read ${agoWord(now.difference(read.readAt))}',
                       style: Type.caption.copyWith(
                         color: !machine.isLive || now.difference(read.readAt) > _readStaleAfter
                             ? ds.blockedText
@@ -668,21 +668,17 @@ class _WorkRow extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Gap.hair),
+          // Outcome only: the branch is one tap down, in the sheet (beside the PR it was squeezed to `fe…`).
           Row(
             children: [
-              Expanded(
+              Flexible(
                 child: Text(
-                  r.branch,
+                  pr != null ? '#${pr.number} ${ciWord(pr)}' : 'no PR',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Mono.small.copyWith(color: ds.textMuted),
+                  style: pr != null ? caption.copyWith(color: ciInk(ds, pr)) : caption,
                 ),
               ),
-              const SizedBox(width: Gap.sm),
-              if (pr != null)
-                Text('#${pr.number} ${ciWord(pr)}', style: caption.copyWith(color: ciInk(ds, pr)))
-              else
-                Text('no PR', style: caption),
               if (p != null && p.total > 0) ...[
                 const SizedBox(width: Gap.sm),
                 Text(
