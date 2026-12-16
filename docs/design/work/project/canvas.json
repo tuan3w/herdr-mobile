@@ -1,0 +1,14 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-16T17:30:00Z"},"title":"herdr mobile: work on the phone","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"Board: agents with their work line","is_interactive":true},
+"Agent.dc.html":{"x":470,"y":0,"w":390,"h":844,"title":"Agent: work chips under the session bar"},
+"Sheet.dc.html":{"x":940,"y":0,"w":390,"h":844,"title":"Work sheet: PR, CI, phases, tasks, next","is_interactive":true},
+"Work.dc.html":{"x":1410,"y":0,"w":390,"h":844,"title":"Work tab: every record, lanes included"}
+},
+"order":["Main.dc.html","Agent.dc.html","Sheet.dc.html","Work.dc.html"],
+"notes":{
+"t":{"x":0,"y":-300,"text":"herdr mobile × work: what the phone adds","kind":"title1","maxW":1800},
+"n1":{"x":0,"y":904,"w":560,"text":"Data: one host call per machine, `work feed` (denkit). Records join panes by worktree path (longest prefix, like the desktop recFor). PR and CI age from pr.checked_at; older than 10 min shows as stale. No record for a pane: the card looks exactly as upstream draws it.","fill":"gray"},
+"n2":{"x":620,"y":904,"w":560,"text":"Colour is status only, as on the desktop: amber needs you and the current task, green CI pass and verified tasks, red CI fail, blue in progress. Labels lowercase; machines rei, ichi.","fill":"gray"}
+},
+"designSystems":[]}

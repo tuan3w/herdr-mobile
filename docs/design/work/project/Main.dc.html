@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Board with work lines</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}button{font:inherit}a{color:#8fb3ff}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #131716; color: #d4d8d6; font-family: Inter, sans-serif; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; overflow: hidden">
+
+  <header style="flex: none; padding: 16px 16px 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #232927">
+    <h1 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: #eef1ef">Agents</h1>
+    <span style="font-size: 13px; color: #9aa29f">rei · ichi · psh</span>
+    <button aria-label="Search" style="all: unset; margin-left: auto; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 8px; cursor: pointer">
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#c4cac7" stroke-width="1.4" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path></svg>
+    </button>
+  </header>
+
+  <main style="flex: 1; overflow-y: auto; padding: 8px 12px 16px; display: flex; flex-direction: column; gap: 8px">
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+      <h2 style="margin: 8px 4px 0; font-size: 13px; line-height: 20px; font-weight: 500; color: {{g.ink}}">{{g.name}} · {{g.count}}</h2>
+      <sc-for list="{{g.cards}}" as="c" hint-placeholder-count="2">
+        <article style="background: #1a1f1d; border: 1px solid {{c.edge}}; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; align-items: baseline; gap: 8px">
+            <span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 500; color: #eef1ef; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.title}}</span>
+            <span style="flex: none; font-size: 12px; color: #9aa29f">{{c.age}}</span>
+          </div>
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 16px; color: #9aa29f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.where}}</div>
+          <sc-if value="{{c.ask}}" hint-placeholder-val="{{false}}">
+            <div style="font-size: 13px; color: #c4cac7">{{c.ask}}</div>
+            <div style="display: flex; gap: 8px">
+              <button style="all: unset; box-sizing: border-box; height: 44px; padding: 0 16px; border-radius: 8px; background: #3a2e17; color: #f0b44c; font-weight: 500; display: flex; align-items: center; cursor: pointer">Yes</button>
+              <button style="all: unset; box-sizing: border-box; height: 44px; padding: 0 16px; border-radius: 8px; background: #1f2422; border: 1px solid #2c3331; color: #c4cac7; display: flex; align-items: center; cursor: pointer">No, and tell it why</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{c.work}}" hint-placeholder-val="{{true}}">
+            <a href="Sheet.dc.html" aria-label="Open work for {{c.title}}" style="text-decoration: none; display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid #232927">
+              <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; color: #9aa29f">
+                <span style="font-family: 'JetBrains Mono', monospace; color: #c4cac7">#{{c.pr}}</span>
+                <span style="color: {{c.ciInk}}">{{c.ci}}</span>
+                <span style="margin-left: auto">{{c.phase}}</span>
+                <span style="font-family: 'JetBrains Mono', monospace; color: #c4cac7">{{c.tasks}}</span>
+              </div>
+              <div style="display: flex; gap: 4px; height: 4px">
+                <sc-for list="{{c.bar}}" as="p" hint-placeholder-count="4">
+                  <div style="flex: {{p.n}}; display: flex; gap: 2px">
+                    <sc-for list="{{p.segs}}" as="s" hint-placeholder-count="3">
+                      <div style="flex: 1; border-radius: 1px; background: {{s.bg}}"></div>
+                    </sc-for>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="font-size: 12px; line-height: 16px; color: #9aa29f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Now <span style="color: #d4d8d6">{{c.now}}</span></div>
+            </a>
+          </sc-if>
+        </article>
+      </sc-for>
+    </sc-for>
+  </main>
+
+  <nav aria-label="Main" style="flex: none; height: 64px; border-top: 1px solid #232927; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; color: #eef1ef; font-size: 12px; font-weight: 500">
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 3h12M2 8h12M2 13h8"></path></svg>Agents</a>
+    <a href="Work.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; color: #9aa29f; font-size: 12px">
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 2.5h10v11H3z M5.5 6h5 M5.5 9h3"></path></svg>Work</a>
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; color: #9aa29f; font-size: 12px">
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 3h12v8H2z M6 14h4 M8 11v3"></path></svg>Machines</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  bar(grid, cur) {
+    // grid: one string per phase, 2 verified, 1 ticked, 0 open; cur = "phase.task" index of the current task
+    const ink = { '2': '#7fc99a', '1': '#4f7d62', '0': '#2c3331' };
+    return grid.map((ph, i) => ({ n: ph.length, segs: ph.split('').map((t, j) => ({ bg: cur && cur[0] === i && cur[1] === j ? '#f0b44c' : ink[t] })) }));
+  }
+  renderVals() {
+    const ci = { pass: ['CI pass', '#7fc99a'], fail: ['CI fail', '#f06a63'], running: ['CI running', '#6aa7ff'], none: ['no checks', '#9aa29f'] };
+    const card = (o) => ({ edge: '#232927', ask: '', work: !!o.pr, ...o, ci: o.pr ? ci[o.ciState][0] : '', ciInk: o.pr ? ci[o.ciState][1] : '' });
+    return {
+      groups: [
+        { name: 'Needs you', count: 1, ink: '#f0b44c', cards: [card({
+          title: 'Export invoices as CSV', age: '4m', edge: '#4a3c1e', where: 'rei · web · feat/invoice-csv · claude',
+          ask: 'Run pnpm test billing --run?', pr: 412, ciState: 'running', phase: 'phase 2/4 Build', tasks: '5/9',
+          bar: this.bar(['222', '2110', '00', '0'], [1, 3]), now: '2.4 Stream rows instead of buffering' })] },
+        { name: 'Working', count: 2, ink: '#9aa29f', cards: [
+          card({ title: 'Retry webhooks with backoff', age: '12m', where: 'ichi · api · fix/webhook-retry · claude',
+            pr: 88, ciState: 'fail', phase: 'phase 3/3 Verify', tasks: '7/8', bar: this.bar(['222', '2222', '20'], [2, 1]), now: '3.2 Load test the retry queue' }),
+          card({ title: 'Dark mode for settings', age: '1m', where: 'psh · denkit · feat/settings-dark · claude' }) ] },
+        { name: 'Done', count: 1, ink: '#9aa29f', cards: [card({
+          title: 'Audit log filters', age: '38m', where: 'rei · web · feat/audit-filters · claude',
+          pr: 405, ciState: 'pass', phase: 'review', tasks: '11/11', bar: this.bar(['2222', '2222', '222'], null), now: 'Waiting for review' })] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
