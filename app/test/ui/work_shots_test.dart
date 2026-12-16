@@ -31,7 +31,8 @@ List<Map<String, Object?>> _phases(List<String> grid) => [
   for (var p = 0; p < grid.length; p++)
     {
       'id': '${p + 1}',
-      'name': '${p + 1}. ${['Schema and migrations for the export pipeline', 'Build', 'Đồng bộ dữ liệu giữa các máy', 'Ship'][p % 4]}',
+      'name':
+          '${p + 1}. ${['Schema and migrations for the export pipeline', 'Build', 'Đồng bộ dữ liệu giữa các máy', 'Ship'][p % 4]}',
       'tasks': [
         for (var t = 0; t < grid[p].length; t++)
           {
@@ -58,7 +59,8 @@ Map<String, Object?> _record(
 }) => {
   'slug': slug,
   'title': title,
-  'summary': 'Export the audit log as CSV from the phone and the desktop, with filters, for the compliance review due Friday.',
+  'summary':
+      'Export the audit log as CSV from the phone and the desktop, with filters, for the compliance review due Friday.',
   'next': 'Fix the failing CI job, then hand off for review',
   'status': status,
   'repo': 'herdr-mobile',
@@ -97,7 +99,14 @@ final _records = [
     'app--export',
     '/home/dev/src/app.export',
     title: 'Export the audit log as CSV with filters, date ranges and a progress toast for large accounts',
-    pr: {'number': 12412, 'state': 'open', 'ci': 'fail', 'review': 'changes_requested', 'conflict': true, 'checked_at': '2026-12-16T09:58:00+0000'},
+    pr: {
+      'number': 12412,
+      'state': 'open',
+      'ci': 'fail',
+      'review': 'changes_requested',
+      'conflict': true,
+      'checked_at': '2026-12-16T09:58:00+0000',
+    },
     grid: ['2222222222', '22110000000000', '000000', '0', '00000000', '000'],
     running: 'pnpm test --filter @app/export -- --run --reporter=verbose',
   ),
@@ -108,7 +117,13 @@ final _records = [
     pr: {'number': 7, 'state': 'open', 'draft': true, 'ci': 'running'},
     grid: ['1', '0'],
   ),
-  _record('app--nopr', '/home/dev/src/app.nopr', title: 'Đồng bộ dữ liệu giữa các máy chủ', grid: const [], status: 'idle'),
+  _record(
+    'app--nopr',
+    '/home/dev/src/app.nopr',
+    title: 'Đồng bộ dữ liệu giữa các máy chủ',
+    grid: const [],
+    status: 'idle',
+  ),
   _record(
     'app--merged',
     '/home/dev/src/app.merged',
@@ -233,10 +248,17 @@ void main() {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final cwd in ['/home/dev/src/app.export', '/home/dev/src/app.x', '/home/dev/src/app.nopr', '/home/dev/src/app.merged'])
+            for (final cwd in [
+              '/home/dev/src/app.export',
+              '/home/dev/src/app.x',
+              '/home/dev/src/app.nopr',
+              '/home/dev/src/app.merged',
+            ])
               Padding(
                 padding: const EdgeInsets.only(bottom: Gap.md),
-                child: Wrap(children: [WorkChips(machine: h.fleet.connection('a')!, cwd: cwd)]),
+                child: Wrap(
+                  children: [WorkChips(machine: h.fleet.connection('a')!, cwd: cwd)],
+                ),
               ),
           ],
         ),
