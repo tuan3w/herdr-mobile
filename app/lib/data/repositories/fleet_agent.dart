@@ -1,5 +1,6 @@
 import '../models/herdr_models.dart';
 import '../models/pane_name.dart';
+import '../models/work_record.dart';
 import 'machine_connection.dart';
 
 /// An agent pane together with where it lives.
@@ -10,6 +11,7 @@ class FleetAgent {
     required this.workspace,
     this.sessionName,
     this.lastActive,
+    this.work,
   });
 
   final MachineConnection machine;
@@ -23,6 +25,9 @@ class FleetAgent {
   /// When the agent's session file was last written, read for an idle pane
   /// (`PaneSessionNames`): the moment its last turn ended. Null when not known.
   final DateTime? lastActive;
+
+  /// The work record of the worktree the pane is in (`WorkRecords`), or null.
+  final WorkRecord? work;
 
   /// Stale when its machine is not currently online.
   bool get stale => !machine.isLive;

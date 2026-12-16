@@ -4,6 +4,7 @@ import '../../../data/acp/session_state.dart' show AgentPhase;
 import '../../../data/models/herdr_models.dart';
 import '../../../data/models/pane_name.dart';
 import '../../../data/models/status_time.dart';
+import '../../../data/models/work_record.dart';
 import '../../../data/repositories/agent_session.dart';
 import '../../../data/repositories/attention_set.dart';
 import '../../../data/repositories/fleet_repository.dart';
@@ -101,6 +102,10 @@ typedef AgentRowData = ({
 
   // Pinned on the machine (herdr-core): first in its section.
   bool pinned,
+
+  // The work record of the pane's worktree (PR, CI, phases, tasks), or null:
+  // the row then looks as it always did.
+  WorkRecord? work,
 });
 
 /// A machine that is not connected, and why.
@@ -210,6 +215,7 @@ AgentRowData agentRow(FleetAgent a, {required bool showMachine}) {
     since: since,
     quietMinutes: pane.status == AgentStatus.working ? a.machine.quietMinutes(pane.id) : 0,
     pinned: pane.pinned,
+    work: a.work,
   );
 }
 

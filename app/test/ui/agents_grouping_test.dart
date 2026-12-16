@@ -57,6 +57,7 @@ AgentRowData _row(String key, AgentStatus status, MachineConnection machine) => 
   since: null,
   quietMinutes: 0,
   pinned: false,
+  work: null,
 );
 
 void main() {
@@ -397,6 +398,7 @@ void main() {
       since: ago == null ? null : StatusTime.exact(noon.subtract(ago)),
       quietMinutes: 0,
       pinned: pinned,
+      work: null,
     );
 
     String keyOf(BoardItem i) => switch (i) {
@@ -740,6 +742,7 @@ void main() {
               since: null,
               quietMinutes: 14,
               pinned: false,
+              work: null,
             ),
           ),
         ),

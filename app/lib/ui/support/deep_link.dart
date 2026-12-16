@@ -402,6 +402,7 @@ class DeepLinks with WidgetsBindingObserver {
               HomePage.agents => 'Open Agents',
               HomePage.machines => 'Open Machines',
               HomePage.settings => 'Open Settings',
+              HomePage.work => 'Open Work',
             }, () => unawaited(_show(next))),
     );
   }

@@ -1,0 +1,757 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
+
+import '../../../data/models/work_record.dart';
+import '../../../data/repositories/fleet_repository.dart';
+import '../../../data/repositories/machine_connection.dart';
+import '../../../data/repositories/work_records.dart';
+import '../../core/kit.dart';
+import '../../../data/words/plural.dart';
+import '../../support/open_link.dart';
+
+// What `work` records say about a pane's feature branch (PR, CI, phases,
+// tasks), drawn where the person already looks: a line on the board, chips in
+// the agent screen, a sheet one tap down, and the Work page. Design:
+// docs/design/work/project/*.dc.html. Quiet by rule: nothing here is louder
+// than an agent that needs the person; colour only names a state (CI, a task).
+
+/// A PR's freshness limit: the record's hook looks it up at most every 120 s
+/// while an agent works, so older than this says the hook stopped.
+// design-lint: allow(raw-duration) an age threshold for a label, not a timer or an animation
+const _prStaleAfter = Duration(minutes: 10);
+
+/// A machine whose records were read longer ago than this is stale.
+// design-lint: allow(raw-duration) an age threshold for a label, not a timer or an animation
+const _readStaleAfter = Duration(minutes: 3);
+
+/// `CI pass`, `CI fail`, `CI running`, `no checks`; `merged`, `closed` once the PR is.
+String ciWord(WorkPr pr) => switch ((pr.state, pr.ci)) {
+  ('merged', _) => 'merged',
+  ('closed', _) => 'closed',
+  (_, 'pass') => 'CI pass',
+  (_, 'fail') => 'CI fail',
+  (_, 'running') => 'CI running',
+  _ => 'no checks',
+};
+
+Color ciInk(Ds ds, WorkPr pr) => switch ((pr.state, pr.ci)) {
+  ('merged', _) => ds.done,
+  ('closed', _) => ds.textMuted,
+  (_, 'pass') => ds.done,
+  (_, 'fail') => ds.dangerText,
+  (_, 'running') => ds.accentText,
+  _ => ds.textMuted,
+};
+
+/// `phase 2/4 Build`, or the record's status when no change is planned.
+String phaseWord(WorkProgress p) => 'phase ${p.phase}/${p.phases}${p.phaseTitle.isEmpty ? '' : ' ${p.phaseTitle}'}';
+
+/// `4m`, `2h`, `3d`.
+String ageWord(Duration d) => d.inMinutes < 1
+    ? 'now'
+    : d.inHours < 1
+    ? '${d.inMinutes}m'
+    : d.inDays < 2
+    ? '${d.inHours}h'
+    : '${d.inDays}d';
+
+/// One 4px segment per task, phases 4px apart: verified, ticked, open, and the
+/// task the work is on.
+class WorkBar extends StatelessWidget {
+  const WorkBar({super.key, required this.progress});
+
+  final WorkProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = context.ds;
+    final grid = progress.grid;
+    final current = progress.current;
+    Color ink(int p, int t) => current == (p, t)
+        ? ds.working
+        : switch (grid[p][t]) {
+            WorkMark.verified => ds.done,
+            WorkMark.ticked => Color.lerp(ds.done, ds.surface, .5)!,
+            WorkMark.open => ds.border,
+          };
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: Gap.xs,
+        child: Row(
+          children: [
+            for (var p = 0; p < grid.length; p++) ...[
+              if (p > 0) const SizedBox(width: Gap.xs),
+              Expanded(
+                flex: grid[p].isEmpty ? 1 : grid[p].length,
+                child: Row(
+                  children: [
+                    for (var t = 0; t < grid[p].length; t++) ...[
+                      if (t > 0) const SizedBox(width: Gap.hair),
+                      Expanded(
+                        child: DecoratedBox(
+                          // design-lint: allow(raw-radius) a thin task segment: Radii.xs would round it into a pill
+                          decoration: BoxDecoration(color: ink(p, t), borderRadius: BorderRadius.circular(1)),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The board's work line: `#412 CI running · phase 2/4 Build 5/9`, the task
+/// bar, and (with [showNow]) `Now 2.4 …`. A tap opens the work sheet.
+class WorkLine extends StatelessWidget {
+  const WorkLine({super.key, required this.record, required this.machine, this.showNow = true});
+
+  final WorkRecord record;
+  final MachineConnection machine;
+  final bool showNow;
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = context.ds;
+    final pr = record.pr;
+    final p = record.progress;
+    final caption = Type.caption.copyWith(color: ds.textMuted);
+    final now = p?.firstOpen ?? (record.next.isEmpty ? null : record.next);
+    final said = [
+      if (pr != null) '#${pr.number} ${ciWord(pr)}' else 'no PR',
+      if (p != null && p.total > 0) '${phaseWord(p)}, ${p.done} of ${p.total} tasks',
+      if (showNow && now != null) 'now $now',
+    ].join(', ');
+    return Semantics(
+      button: true,
+      label: 'Work: $said',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => unawaited(showWorkSheet(context, machine, record.slug)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Gap.sm),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  if (pr != null) ...[
+                    Text('#${pr.number}', style: Mono.small.copyWith(color: ds.textSecondary)),
+                    const SizedBox(width: Gap.sm),
+                    Text(ciWord(pr), style: caption.copyWith(color: ciInk(ds, pr))),
+                  ] else
+                    Text('no PR', style: caption),
+                  const Spacer(),
+                  if (p != null && p.total > 0) ...[
+                    Flexible(
+                      child: Text(phaseWord(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: caption),
+                    ),
+                    const SizedBox(width: Gap.sm),
+                    Text('${p.done}/${p.total}', style: Mono.small.copyWith(color: ds.textSecondary)),
+                  ],
+                ],
+              ),
+              if (p != null && p.grid.isNotEmpty) ...[const SizedBox(height: Gap.xs + Gap.hair), WorkBar(progress: p)],
+              if (showNow && now != null) ...[
+                const SizedBox(height: Gap.xs + Gap.hair),
+                Text.rich(
+                  TextSpan(
+                    text: 'Now ',
+                    children: [
+                      TextSpan(
+                        text: now,
+                        // design-lint: allow(raw-type) colour only, the size and weight come from the line
+                        style: TextStyle(color: ds.text),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: caption,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The agent screen's work chips: `#412 CI running` and `Build 2/4 ▮▮▮▮ 5/9`.
+/// Nothing when the folder has no record.
+class WorkChips extends StatelessWidget {
+  const WorkChips({super.key, required this.machine, required this.cwd});
+
+  final MachineConnection machine;
+  final String? cwd;
+
+  @override
+  Widget build(BuildContext context) {
+    // A session hosted without the fleet (a preview, a test) has no records to show.
+    final work = context.read<FleetRepository?>()?.work;
+    if (work == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: work,
+      builder: (context, _) {
+        final r = work.recordFor(machine.profile.id, cwd);
+        if (r == null) return const SizedBox.shrink();
+        final pr = r.pr;
+        final p = r.progress;
+        void open() => unawaited(showWorkSheet(context, machine, r.slug));
+        return Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children:
+              [
+                    if (pr != null)
+                      AppChip(
+                        label: '#${pr.number} ${ciWord(pr)}',
+                        semanticLabel: 'Pull request ${pr.number}, ${ciWord(pr)}',
+                        onTap: open,
+                      ),
+                    if (p != null && p.total > 0)
+                      AppChip(
+                        label:
+                            '${p.phaseTitle.isEmpty ? 'phase' : p.phaseTitle} ${p.phase}/${p.phases} · ${p.done}/${p.total}',
+                        semanticLabel: 'Work: ${phaseWord(p)}, ${p.done} of ${p.total} tasks',
+                        onTap: open,
+                      ),
+                    if (pr == null && (p == null || p.total == 0))
+                      AppChip(label: r.status.isEmpty ? 'Work' : 'Work · ${r.status}', onTap: open),
+                  ]
+                  .map(
+                    (c) => Padding(
+                      padding: const EdgeInsets.only(right: Gap.sm),
+                      child: c,
+                    ),
+                  )
+                  .toList(),
+        );
+      },
+    );
+  }
+}
+
+/// The record [slug] of [machine], kept current while the sheet is open.
+Future<void> showWorkSheet(BuildContext context, MachineConnection machine, String slug) {
+  final work = context.read<FleetRepository>().work;
+  return showAppSheet<void>(
+    context,
+    builder: (ctx) => ListenableBuilder(
+      listenable: work,
+      builder: (context, _) {
+        final read = work.of(machine.profile.id);
+        final r = read?.records.where((x) => x.slug == slug).firstOrNull;
+        if (r == null) {
+          return const SheetScaffold(
+            kind: SheetKind.list,
+            child: EmptyState.inline('This work record is gone from the machine.'),
+          );
+        }
+        final url = r.pr?.url;
+        return SheetScaffold(
+          title: r.title,
+          kind: SheetKind.list,
+          actions: [
+            if (url != null && url.startsWith('https://'))
+              AppButton(
+                label: 'Open PR',
+                icon: LucideIcons.gitPullRequest,
+                kind: AppButtonKind.secondary,
+                onPressed: () => unawaited(openInBrowser(url)),
+              ),
+          ],
+          child: _WorkSheetBody(record: r, machine: machine, read: read!),
+        );
+      },
+    ),
+  );
+}
+
+class _WorkSheetBody extends StatefulWidget {
+  const _WorkSheetBody({required this.record, required this.machine, required this.read});
+
+  final WorkRecord record;
+  final MachineConnection machine;
+  final MachineWork read;
+
+  @override
+  State<_WorkSheetBody> createState() => _WorkSheetBodyState();
+}
+
+class _WorkSheetBodyState extends State<_WorkSheetBody> {
+  /// The phase shown open: the current one until the person picks.
+  String? _open;
+  bool _picked = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = context.ds;
+    final r = widget.record;
+    final pr = r.pr;
+    final p = r.progress;
+    final now = DateTime.now();
+    final phases = r.phases;
+    final currentPhase = phases.where((ph) => ph.tasks.any((t) => !t.checked)).firstOrNull?.id;
+    final open = _picked ? _open : currentPhase;
+    final readAge = now.difference(widget.read.readAt);
+    final label = Type.secondary.copyWith(color: ds.textMuted);
+    final value = Type.secondary.copyWith(color: ds.text);
+
+    Widget field(String name, Widget v) => Padding(
+      padding: const EdgeInsets.only(bottom: Gap.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: Gap.xxl * 2 + Gap.sm,
+            child: Text(name, style: label),
+          ),
+          const SizedBox(width: Gap.md),
+          Expanded(child: v),
+        ],
+      ),
+    );
+
+    final checked = pr?.checkedAt;
+    final prAge = checked == null ? null : now.difference(checked);
+    final running = [...r.running, if (r.subagents > 0) r.subagents == 1 ? '1 subagent' : '${r.subagents} subagents'];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Gap.gutter),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            [r.status, if (readAge > _readStaleAfter) 'read ${ageWord(readAge)} ago'].join(' · '),
+            style: Type.captionStrong.copyWith(color: r.status == 'blocked' ? ds.blockedText : ds.textSecondary),
+          ),
+          if (r.summary.isNotEmpty) ...[
+            const SizedBox(height: Gap.xs),
+            Text(r.summary, style: Type.secondary.copyWith(color: ds.textSecondary)),
+          ],
+          const SizedBox(height: Gap.lg),
+          field(
+            'PR',
+            pr == null
+                ? Text('none yet', style: label)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '#${pr.number}',
+                              style: Mono.small.copyWith(color: ds.text),
+                            ),
+                            TextSpan(text: ' ${pr.draft ? 'draft' : pr.state} · '),
+                            TextSpan(
+                              text: ciWord(pr),
+                              // design-lint: allow(raw-type) colour only, the size and weight come from the line
+                              style: TextStyle(color: ciInk(ds, pr)),
+                            ),
+                            if (pr.review.isNotEmpty) TextSpan(text: ' · ${pr.review.replaceAll('_', ' ')}'),
+                            if (pr.conflict)
+                              TextSpan(
+                                text: ' · conflict',
+                                // design-lint: allow(raw-type) colour only, the size and weight come from the line
+                                style: TextStyle(color: ds.dangerText),
+                              ),
+                          ],
+                        ),
+                        style: value,
+                      ),
+                      if (prAge != null)
+                        Text(
+                          prAge > _prStaleAfter
+                              ? 'stale · checked ${ageWord(prAge)} ago'
+                              : 'checked ${ageWord(prAge)} ago',
+                          style: Type.caption.copyWith(color: prAge > _prStaleAfter ? ds.blockedText : ds.textMuted),
+                        ),
+                    ],
+                  ),
+          ),
+          if (r.branch.isNotEmpty)
+            field(
+              'Branch',
+              Text.rich(
+                TextSpan(
+                  text: r.branch,
+                  children: [TextSpan(text: '  on ${widget.machine.profile.label}', style: label)],
+                ),
+                style: Mono.small.copyWith(color: ds.text),
+              ),
+            ),
+          if (r.tickets.isNotEmpty)
+            field('Ticket', Text(r.tickets.join(', '), style: Mono.small.copyWith(color: ds.text))),
+          if (p != null && p.change != null)
+            field(
+              'Change',
+              Text(
+                '${p.change} · ${p.done}/${p.total}${p.verified > 0 ? ' · verified ${p.verified}' : ''}',
+                style: Mono.small.copyWith(color: ds.text),
+              ),
+            ),
+          if (phases.isNotEmpty) ...[
+            const SizedBox(height: Gap.sm),
+            Text('Phases', style: Type.labelStrong.copyWith(color: ds.textMuted)),
+            const SizedBox(height: Gap.xs),
+            for (final ph in phases) ...[
+              _PhaseRow(
+                phase: ph,
+                current: ph.id == currentPhase,
+                open: ph.id == open,
+                onTap: () => setState(() {
+                  _picked = true;
+                  _open = open == ph.id ? null : ph.id;
+                }),
+              ),
+              if (ph.id == open) _PhaseTasks(phase: ph),
+            ],
+          ],
+          const SizedBox(height: Gap.md),
+          if (p?.firstOpen != null || r.next.isNotEmpty) field('Next', Text(p?.firstOpen ?? r.next, style: value)),
+          if (running.isNotEmpty)
+            field('Running', Text(running.join(' · '), style: Mono.small.copyWith(color: ds.text))),
+          if (r.pending && r.handoffFor != null)
+            field('Handoff', Text('waiting: ${r.handoffFor}', style: value))
+          else if (r.handoffPolicy == 'auto')
+            field(
+              'Handoff',
+              Text(
+                r.handoffTokens == null
+                    ? 'auto at phase end'
+                    : 'auto at phase end or ${r.handoffTokens! ~/ 1000}k tokens',
+                style: value,
+              ),
+            ),
+          const SizedBox(height: Gap.md),
+        ],
+      ),
+    );
+  }
+}
+
+class _PhaseRow extends StatelessWidget {
+  const _PhaseRow({required this.phase, required this.current, required this.open, required this.onTap});
+
+  final WorkPhase phase;
+  final bool current;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = context.ds;
+    final complete = phase.tasks.isNotEmpty && phase.done == phase.tasks.length;
+    return Semantics(
+      button: true,
+      expanded: open,
+      child: PressBuilder(
+        onTap: onTap,
+        builder: (context, pressed) => Container(
+          constraints: const BoxConstraints(minHeight: kMinTap),
+          padding: const EdgeInsets.symmetric(horizontal: Gap.md),
+          decoration: BoxDecoration(
+            color: pressed ? ds.fillPressed : (current ? ds.accentWash : ds.fill),
+            borderRadius: BorderRadius.circular(Radii.xs),
+          ),
+          margin: const EdgeInsets.only(bottom: Gap.xs),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  phase.name,
+                  style: Type.secondary.copyWith(
+                    color: current ? ds.accentText : (complete ? ds.textSecondary : ds.text),
+                  ),
+                ),
+              ),
+              Text('${phase.done}/${phase.tasks.length}', style: Mono.small.copyWith(color: ds.textMuted)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PhaseTasks extends StatelessWidget {
+  const _PhaseTasks({required this.phase});
+
+  final WorkPhase phase;
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = context.ds;
+    final current = phase.tasks.where((t) => !t.checked).firstOrNull;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gap.md, Gap.xs, Gap.md, Gap.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final t in phase.tasks)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Gap.xs + Gap.hair),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: Gap.lg,
+                    child: Text(
+                      t == current ? '›' : (t.checked ? '✓' : '○'),
+                      style: Mono.small.copyWith(
+                        color: t == current
+                            ? ds.working
+                            : t.failed
+                            ? ds.dangerText
+                            : t.verified
+                            ? ds.done
+                            : t.checked
+                            ? Color.lerp(ds.done, ds.surface, .5)
+                            : ds.textTertiary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: Gap.sm),
+                  Text(t.id, style: Mono.small.copyWith(color: ds.textMuted)),
+                  const SizedBox(width: Gap.sm),
+                  Expanded(
+                    child: Text(
+                      t.text,
+                      style: Type.secondary.copyWith(
+                        color: t == current ? ds.text : (t.checked ? ds.textSecondary : ds.textMuted),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Every machine's records, by machine: status, branch, PR and CI, phase and
+/// tasks, and the lanes of a change run in parallel. Opened from the board's
+/// footer; a record opens its sheet.
+class WorkScreen extends StatelessWidget {
+  const WorkScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = context.ds;
+    final fleet = context.read<FleetRepository>();
+    return Scaffold(
+      backgroundColor: ds.bg,
+      body: ListenableBuilder(
+        listenable: fleet.work,
+        builder: (context, _) {
+          final now = DateTime.now();
+          final machines = [
+            for (final c in fleet.connections)
+              if (fleet.work.of(c.profile.id) case final read?) (c, read),
+          ];
+          final all = [for (final (_, read) in machines) ...read.records.where((r) => r.laneParent == null)];
+          final active = all.where((r) => r.status == 'active' || r.status == 'blocked').length;
+          final review = all.where((r) => r.status == 'review').length;
+          return CustomScrollView(
+            slivers: [
+              SliverLargeTitle.back(
+                title: 'Work',
+                subtitle: Text(
+                  [
+                    if (active > 0) '$active active',
+                    if (review > 0) '$review review',
+                    if (active + review == 0) countOf(all.length, 'record'),
+                  ].join(' · '),
+                  style: Type.secondary.copyWith(color: ds.textSecondary),
+                ),
+              ),
+              if (machines.isEmpty)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: EmptyState(
+                    title: 'No work records',
+                    message: 'Machines whose work command has feed show their records here.',
+                  ),
+                ),
+              for (final (machine, read) in machines) ...[
+                SliverToBoxAdapter(
+                  child: SectionLabel(
+                    label: machine.profile.label,
+                    trailing: Text(
+                      !machine.isLive || now.difference(read.readAt) > _readStaleAfter
+                          ? 'stale · read ${ageWord(now.difference(read.readAt))} ago'
+                          : 'read ${ageWord(now.difference(read.readAt))} ago',
+                      style: Type.caption.copyWith(
+                        color: !machine.isLive || now.difference(read.readAt) > _readStaleAfter
+                            ? ds.blockedText
+                            : ds.textMuted,
+                      ),
+                    ),
+                  ),
+                ),
+                SliverList.list(
+                  children: [
+                    for (final r in _ordered(read.records))
+                      _WorkRow(
+                        record: r,
+                        machine: machine,
+                        lanes: read.records.where((l) => l.laneParent == r.slug).toList(),
+                      ),
+                  ],
+                ),
+              ],
+              SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + Gap.xl)),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// Parents only, what needs a person first: blocked, review, active, idle, done.
+  static List<WorkRecord> _ordered(List<WorkRecord> records) {
+    const rank = {'blocked': 0, 'review': 1, 'active': 2, 'idle': 3};
+    return records.where((r) => r.laneParent == null).toList()
+      ..sort((a, b) => (rank[a.status] ?? 4).compareTo(rank[b.status] ?? 4));
+  }
+}
+
+class _WorkRow extends StatelessWidget {
+  const _WorkRow({required this.record, required this.machine, required this.lanes});
+
+  final WorkRecord record;
+  final MachineConnection machine;
+  final List<WorkRecord> lanes;
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = context.ds;
+    final r = record;
+    final pr = r.pr;
+    final p = r.progress;
+    final caption = Type.caption.copyWith(color: ds.textMuted);
+    return PressRow(
+      onTap: () => unawaited(showWorkSheet(context, machine, r.slug)),
+      padding: const EdgeInsets.symmetric(horizontal: Gap.gutter - PressRow.inset, vertical: Gap.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  r.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Type.row.copyWith(color: ds.text),
+                ),
+              ),
+              const SizedBox(width: Gap.sm),
+              Text(
+                r.status,
+                style: Type.captionStrong.copyWith(color: r.status == 'blocked' ? ds.blockedText : ds.textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: Gap.hair),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  r.branch,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Mono.small.copyWith(color: ds.textMuted),
+                ),
+              ),
+              const SizedBox(width: Gap.sm),
+              if (pr != null)
+                Text('#${pr.number} ${ciWord(pr)}', style: caption.copyWith(color: ciInk(ds, pr)))
+              else
+                Text('no PR', style: caption),
+              if (p != null && p.total > 0) ...[
+                const SizedBox(width: Gap.sm),
+                Text(
+                  p.phases > 1 ? '${p.phase}/${p.phases} · ${p.done}/${p.total}' : '${p.done}/${p.total}',
+                  style: Mono.small.copyWith(color: ds.textSecondary),
+                ),
+              ],
+            ],
+          ),
+          for (final l in lanes)
+            Padding(
+              padding: const EdgeInsets.only(left: Gap.md, top: Gap.hair),
+              child: Row(
+                children: [
+                  Text('p${l.lanePhases.join(',')}', style: Mono.small.copyWith(color: ds.textSecondary)),
+                  const SizedBox(width: Gap.sm),
+                  Expanded(
+                    child: Text(
+                      l.progress?.phaseTitle ?? l.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: caption,
+                    ),
+                  ),
+                  Text(l.laneState, style: caption.copyWith(color: l.laneState == 'merged' ? ds.done : ds.textMuted)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The board's last row: `Work · 4 active · 1 review`, opening the Work page.
+/// Nothing while no machine has records, so a board without `work` looks as
+/// it always did.
+class WorkFooter extends StatelessWidget {
+  const WorkFooter({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fleet = context.read<FleetRepository>();
+    return ListenableBuilder(
+      listenable: fleet.work,
+      builder: (context, _) {
+        final all = [
+          for (final c in fleet.connections)
+            ...?fleet.work.of(c.profile.id)?.records.where((r) => r.laneParent == null),
+        ];
+        if (all.isEmpty) return const SizedBox.shrink();
+        final active = all.where((r) => r.status == 'active' || r.status == 'blocked').length;
+        final review = all.where((r) => r.status == 'review').length;
+        return Padding(
+          padding: const EdgeInsets.only(top: Gap.md),
+          child: ListRow(
+            title: 'Work',
+            subtitle: [
+              if (active > 0) '$active active',
+              if (review > 0) '$review review',
+              if (active + review == 0) countOf(all.length, 'record'),
+            ].join(' · '),
+            leading: Icon(LucideIcons.listChecks, size: IconSize.lead, color: context.ds.textSecondary),
+            onTap: onTap,
+          ),
+        );
+      },
+    );
+  }
+}

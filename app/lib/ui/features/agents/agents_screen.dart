@@ -26,6 +26,7 @@ import '../machines/start_mux_button.dart';
 import 'package:herdr_mobile/ui/core/kit.dart';
 
 import '../../shell/home_pages.dart';
+import '../work/work_views.dart' show WorkFooter;
 import '../../support/step_clock.dart';
 import '../../support/tap_guard.dart';
 import '../create/new_agent_session_screen.dart';
@@ -498,6 +499,8 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
                 final AgentFolding f => _FoldAway(key: f.key, height: f.height, onDone: () => _folded(f.agentKey)),
               },
             ),
+            // The machines' work records, one tap away and only when there are some.
+            SliverToBoxAdapter(child: WorkFooter(onTap: () => widget.pages.open(context, HomePage.work))),
             SliverToBoxAdapter(child: SizedBox(height: listEnd)),
           ],
         ],

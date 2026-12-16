@@ -24,6 +24,7 @@ import 'reply_chips.dart';
 import 'reply_sheet.dart';
 import 'board_selection.dart';
 import 'swipe_review.dart';
+import '../work/work_views.dart';
 
 /// Rows of terminal the card previews while the app reads no question in
 /// them: enough to see what the agent asks.
@@ -265,6 +266,11 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
                     Padding(
                       padding: const EdgeInsets.only(left: _glyphColumn),
                       child: StateTime(agent: a),
+                    ),
+                  if (a.work case final work?)
+                    Padding(
+                      padding: const EdgeInsets.only(left: _glyphColumn),
+                      child: WorkLine(record: work, machine: a.machine),
                     ),
                   const SizedBox(height: Gap.md),
                   if (prompt != null) ...[
@@ -682,6 +688,7 @@ class AgentCompactRow extends StatelessWidget {
               title: agent.title,
               subtitle: agent.subtitle,
               subtitle2: agent.meta,
+              below: agent.work == null ? null : WorkLine(record: agent.work!, machine: agent.machine, showNow: false),
               titleMaxLines: 2,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,

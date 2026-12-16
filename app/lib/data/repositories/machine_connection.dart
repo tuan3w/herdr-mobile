@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../host/host_ports.dart';
+import '../host/host_work.dart';
 import '../host/herdr_control.dart';
 import '../models/herdr_models.dart';
 import '../models/machine_profile.dart';
@@ -226,6 +227,10 @@ class MachineConnection extends ChangeNotifier {
   /// What listens on this machine and which "made" things are still there, as
   /// the agent helper says ([HostPorts]).
   late final HostPorts ports = HostPorts(_api.transport);
+
+  /// The machine's work records (PR, CI, phases, tasks), as `work feed`
+  /// prints them through the agent helper ([HostWork]).
+  late final HostWork work = HostWork(_api.transport);
 
   /// Is the machine's multiplexer running and, if not, start it: the
   /// `herdrctl` service of the agent helper ([HerdrControl]). The one host

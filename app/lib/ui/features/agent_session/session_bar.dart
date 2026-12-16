@@ -32,6 +32,7 @@ import '../../../data/repositories/attention_notifier.dart' show sessionLinkOf;
 import 'session_overview_model.dart' show contextWarning;
 import 'background_strip.dart' show BackgroundChip;
 import 'subagent_roster.dart' show SubagentsChip;
+import '../work/work_views.dart' show WorkChips;
 
 /// The glyph status of an agent session: blocked on the person, working, done
 /// and not yet looked at, or idle.
@@ -114,6 +115,7 @@ class SessionBar extends StatelessWidget {
           SubagentsChip(session: session),
           BackgroundChip(session: session),
           MadeChip(session: session),
+          WorkChips(machine: session.machine, cwd: session.cwd),
         ],
       ),
     );

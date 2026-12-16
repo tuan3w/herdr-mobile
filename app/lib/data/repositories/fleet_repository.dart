@@ -11,6 +11,7 @@ import 'fleet_agent.dart';
 import 'machine_connection.dart';
 import 'machine_repository.dart';
 import 'pane_session_names.dart';
+import 'work_records.dart';
 import 'reviewed_state.dart';
 
 export 'fleet_agent.dart';
@@ -42,6 +43,8 @@ class FleetRepository extends ChangeNotifier {
     this.names =
         names ?? PaneSessionNames(agents: () => agents, canRead: () => _backgroundedAt == null && _suspended.isEmpty);
     this.names.addListener(notifyListeners);
+    work = WorkRecords(machines: () => connections, canRead: () => _backgroundedAt == null)
+      ..addListener(notifyListeners);
     _machines.addListener(_onMachinesChanged);
     _screens?.addListener(_reviewShown);
     _networkSub = _network.changes.listen(_onNetworkChanged);
@@ -186,6 +189,7 @@ class FleetRepository extends ChangeNotifier {
       workspace: c.snapshot.workspace(p.workspaceId),
       sessionName: names.nameFor(machineId, paneId, FleetAgent.logPathOf(p)),
       lastActive: names.lastActiveFor(machineId, paneId, FleetAgent.logPathOf(p)),
+      work: work.recordFor(machineId, p.cwd),
     );
   }
 
@@ -202,6 +206,7 @@ class FleetRepository extends ChangeNotifier {
             workspace: c.snapshot.workspace(p.workspaceId),
             sessionName: names.nameFor(c.profile.id, p.id, FleetAgent.logPathOf(p)),
             lastActive: names.lastActiveFor(c.profile.id, p.id, FleetAgent.logPathOf(p)),
+            work: work.recordFor(c.profile.id, p.cwd),
           ),
     ];
     out.sort((a, b) {
@@ -216,6 +221,9 @@ class FleetRepository extends ChangeNotifier {
   /// Names read from agents' session logs for panes whose title says nothing.
   late final PaneSessionNames names;
 
+  /// Every machine's work records (PR, CI, phases, tasks), joined to panes by folder.
+  late final WorkRecords work;
+
   /// The person looked at [paneId] of [machineId] (opened or answered it): if
   /// it is done, it is reviewed and shows as idle from now on. herdr's own seen
   /// state is never touched (focusing would move the desktop's view).
@@ -224,6 +232,7 @@ class FleetRepository extends ChangeNotifier {
   void _onConnectionChanged() {
     notifyListeners();
     names.sync();
+    work.sync();
     // A pane that finishes while its terminal is in front is read as it
     // happens.
     if (_screens?.front != null) _reviewShown();
@@ -310,7 +319,10 @@ class FleetRepository extends ChangeNotifier {
 
   /// Reconnect machines that are down and refresh the ones that are up.
   /// Used for pull-to-refresh; does nothing while the device has no network.
-  Future<void> retryAll() => _refresh(connections);
+  Future<void> retryAll() {
+    work.refresh(); // the person pulled: the records too, now
+    return _refresh(connections);
+  }
 
   Future<void> _refresh(Iterable<MachineConnection> which) async {
     if (!_network.current.online) return;
@@ -337,6 +349,7 @@ class FleetRepository extends ChangeNotifier {
         _graceElapsed = false;
         _syncBackground();
         names.sync(); // reads that waited for the foreground start now
+        work.sync();
         _suspendTimer?.cancel();
         _suspendTimer = null;
         unawaited(onForeground());
@@ -438,6 +451,9 @@ class FleetRepository extends ChangeNotifier {
     }
     _connections.clear();
     names
+      ..removeListener(notifyListeners)
+      ..dispose();
+    work
       ..removeListener(notifyListeners)
       ..dispose();
     if (_ownsReviewed) reviewed.dispose();
