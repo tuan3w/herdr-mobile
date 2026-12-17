@@ -15,6 +15,18 @@ flutter run                  # device / emulator
 flutter run -d linux         # desktop, handy for iterating
 ```
 
+**Hot reload on a phone that holds real machines:** never let `flutter run`
+install. When its `adb install -r` fails it uninstalls the app and installs
+again without saying so, and the uninstall wipes the saved machines and their
+SSH keys (it happened on the S23 on 2026-12-17; the cause of the failed install
+was not found). Install yourself, where a failure stops instead of wiping, then
+attach:
+
+```bash
+flutter build apk --debug && adb install -r build/app/outputs/flutter-apk/app-debug.apk
+flutter attach -d <device>   # r / R as usual
+```
+
 The host helper and the test fakes are Rust, and the Dart tests that talk to a
 host run the real binaries, so build them first (CI does the same before
 `flutter test`):
