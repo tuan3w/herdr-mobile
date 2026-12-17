@@ -877,7 +877,7 @@ class WorkGroupHeader extends StatelessWidget {
       // what gets cut, not the ticket.
       subtitle: [
         countOf(count, 'session'),
-        if (waiting > 0) '${countOf(waiting, 'lane')} waiting',
+        if (waiting > 0) '${countOf(waiting, 'lane')} queued',
         ...record.tickets.take(1),
         if (record.branch.isNotEmpty) record.branch,
       ].join(' · '),
