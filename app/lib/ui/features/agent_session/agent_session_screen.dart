@@ -15,7 +15,6 @@ import '../../../data/repositories/agent_screens.dart';
 import '../../../data/repositories/agent_session.dart';
 import '../../../data/repositories/attach_target.dart' show AttachMode;
 import '../../../data/repositories/last_seen.dart';
-import '../../../data/repositories/machine_connection.dart' show LinkState;
 import '../../../data/repositories/command_source.dart';
 import '../../../data/repositories/sent_phrases.dart';
 import '../../../data/repositories/slash_usage.dart';
@@ -920,7 +919,6 @@ class _LinkStrip extends StatelessWidget {
       if (needsTerminal) {
         return _strip(
           color: ds.blocked,
-          state: LinkState.attention,
           title: 'Needs you in the terminal',
           detail: 'It asks something the chat can’t show.',
           action: openTerminal,
@@ -930,34 +928,27 @@ class _LinkStrip extends StatelessWidget {
         // Only what the agent answered is its error; the app's own trouble
         // (not connected, the message not sent) leads with what happened.
         final (title, detail) = fromAgent ? ('The agent reported an error', error) : _firstSentence(error);
-        return _strip(color: ds.danger, state: LinkState.attention, title: title, detail: detail, action: openTerminal);
+        return _strip(color: ds.danger, title: title, detail: detail, action: openTerminal);
       }
       return null;
     }
     final action = evicted ? 'Take over' : (link == AgentLink.failed && !observed ? 'Retry' : null);
     // The keeper is gone but the agent still has the conversation.
     final canContinue = link == AgentLink.ended && !evicted && resumable;
-    final (color, state, title, fallback) = switch (link) {
-      AgentLink.connecting when cachedAsOf != null => (ds.working, LinkState.connecting, 'Updating…', null),
-      AgentLink.connecting => (ds.working, LinkState.connecting, 'Connecting…', null),
+    final (color, title, fallback) = switch (link) {
+      AgentLink.connecting when cachedAsOf != null => (ds.working, 'Updating…', null),
+      AgentLink.connecting => (ds.working, 'Connecting…', null),
       AgentLink.reconnecting => (
         ds.working,
-        LinkState.reconnecting,
         'Reconnecting…',
         observed ? 'The agent keeps running in its terminal.' : 'The agent keeps running on the machine.',
       ),
-      AgentLink.ended => (ds.textTertiary, LinkState.offline, evicted ? 'Taken over' : 'Session ended', null),
-      AgentLink.failed => (
-        ds.danger,
-        LinkState.attention,
-        observed ? 'Can’t read the session log' : 'Couldn’t connect',
-        null,
-      ),
-      AgentLink.live => (ds.done, LinkState.online, '', null),
+      AgentLink.ended => (ds.textTertiary, evicted ? 'Taken over' : 'Session ended', null),
+      AgentLink.failed => (ds.danger, observed ? 'Can’t read the session log' : 'Couldn’t connect', null),
+      AgentLink.live => (ds.done, '', null),
     };
     return _strip(
       color: color,
-      state: state,
       title: title,
       detail: _withCopy(cachedAsOf, canContinue ? _keptByAgent(error) : error ?? fallback),
       // Beside the button the strip is short of room: a tap shows it all.
@@ -1005,7 +996,6 @@ class _LinkStrip extends StatelessWidget {
 
   Widget _strip({
     required Color color,
-    required LinkState state,
     required String title,
     required String? detail,
     int expandFrom = 70,
@@ -1017,7 +1007,6 @@ class _LinkStrip extends StatelessWidget {
         color: color,
         title: title,
         detail: detail,
-        leading: LinkDot(state: state),
         action: action,
         onTap: detail != null && detail.length > expandFrom ? () => _showReason(context, title, detail) : null,
       ),

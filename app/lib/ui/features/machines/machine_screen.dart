@@ -81,8 +81,6 @@ class _MachineViewState extends State<_MachineView> {
     final loud = state == LinkState.attention || state == LinkState.approval;
     final subtitle = Row(
       children: [
-        LinkDot(state: state),
-        const SizedBox(width: Gap.sm),
         Expanded(
           child: Text.rich(
             TextSpan(
