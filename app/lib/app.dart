@@ -28,6 +28,7 @@ import 'data/repositories/chat_preload.dart';
 import 'data/repositories/terminal_settings.dart';
 import 'data/services/herdr_api.dart';
 import 'data/repositories/host_inbox.dart' show InboxJanitor, PrefsInboxCleanupLog;
+import 'data/repositories/machine_offers.dart';
 import 'data/services/network_monitor.dart';
 import 'data/services/notifier.dart';
 import 'data/services/snapshot_cache.dart';
@@ -193,6 +194,9 @@ class _HerdrMobileAppState extends State<HerdrMobileApp> with WidgetsBindingObse
         screens: widget.agentScreens,
       );
 
+  /// The machines a connected machine's herdr-core lists, offered on the Machines page.
+  late final MachineOffers _offers = MachineOffers(widget.machines)..watch(_fleet);
+
   /// Live terminal previews for the agent cards and the answer dock.
   late final PanePreviews _previews = widget.previews ?? PanePreviews(changes: _fleet, connection: _fleet.connection);
 
@@ -285,6 +289,7 @@ class _HerdrMobileAppState extends State<HerdrMobileApp> with WidgetsBindingObse
     unawaited(widget.attention?.dispose());
     _attentionSet.dispose();
     widget.agentSessions?.dispose();
+    _offers.dispose();
     _fleet.dispose();
     if (widget.notificationSettings == null) _notificationSettings.dispose();
     widget.update?.dispose();
@@ -296,6 +301,7 @@ class _HerdrMobileAppState extends State<HerdrMobileApp> with WidgetsBindingObse
     providers: [
       ChangeNotifierProvider.value(value: widget.machines),
       ChangeNotifierProvider.value(value: _fleet),
+      ChangeNotifierProvider.value(value: _offers),
       ChangeNotifierProvider.value(value: widget.terminalSettings),
       if (widget.slashUsage case final usage?) ChangeNotifierProvider.value(value: usage),
       if (widget.quickPhrases case final phrases?) ChangeNotifierProvider.value(value: phrases),
