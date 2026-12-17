@@ -856,9 +856,7 @@ class WorkGroupHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ds = context.ds;
     return ListRow(
-      leading: Icon(LucideIcons.gitBranch, size: IconSize.lead, color: ds.textSecondary),
       title: record.title,
       // The title is the only name of the work: one line cut it to a stub at
       // 320 dp and large text.
@@ -894,13 +892,10 @@ class WorkLaneRow extends StatelessWidget {
     final ds = context.ds;
     final merged = lane.state == 'merged';
     return ListRow(
-      // A waiting lane draws no ring, like an idle session: its word says it.
-      leading: merged
-          ? Icon(LucideIcons.gitMerge, size: IconSize.lead, color: ds.done)
-          : const SizedBox.square(dimension: IconSize.lead),
+      // No leading mark: the state word says it, in the done colour once merged.
       title: phaseTitleOf(lane.name),
       titleMaxLines: 1,
-      trailing: Text(lane.state, style: Type.caption.copyWith(color: ds.textMuted)),
+      trailing: Text(lane.state, style: Mono.fact.copyWith(color: merged ? ds.done : ds.textMuted)),
       dim: !merged,
       onTap: () => unawaited(showWorkSheet(context, machine, record.slug)),
     );
@@ -937,7 +932,6 @@ class WorkFooter extends StatelessWidget {
               if (review > 0) '$review review',
               if (active + review == 0) countOf(all.length, 'record'),
             ].join(' · '),
-            leading: Icon(LucideIcons.listChecks, size: IconSize.lead, color: context.ds.textSecondary),
             onTap: onTap,
           ),
         );

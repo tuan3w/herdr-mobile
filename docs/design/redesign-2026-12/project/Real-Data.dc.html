@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Real data on the S23</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Martian+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit}
+</style>
+</helmet>
+<div style="width: 2760px; box-sizing: border-box; padding: 48px; background: #0b0c0c; color: #ecece8; font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.45">
+<h1 style="margin: 0; font-size: 40px; line-height: 48px; font-weight: 500; letter-spacing: -0.02em">What the S23 shows with real data</h1>
+<p style="margin: 8px 0 0; max-width: 1100px; color: #a3a6a3">Build a22968e plus flush rows, 17 Dec. The common thread: the app flattens four levels into one list. A <b style="color:#ecece8">host</b> (iki, m1, niri) runs <b style="color:#ecece8">machines</b> (ubuntu, rei, ichi, m1-rei…), a machine runs <b style="color:#ecece8">sessions</b> (agents in herdr panes), and a session works on a <b style="color:#ecece8">work record</b> (with lanes). No row says which of these it is or where it lives.</p>
+<div style="display: grid; grid-template-columns: repeat(9, 270px); gap: 24px; margin-top: 40px; align-items: start">
+
+<figure style="margin: 0"><img src="/_blob/40a9a5f5e1e84e84320ef7492b2b519e" alt="Board, top" style="width: 270px; height: 585px; display: block; border: 1px solid #232525"><figcaption style="margin-top: 12px; font: 500 12px 'Martian Mono', monospace; color: #7d8082">BOARD · TOP</figcaption><ol style="margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: #c9cbc7"><li>"Not connected" is said three times: the health chip, the status line, the band.</li><li>Three header rows (chip, title, status) before the first agent.</li><li>The subtitle is a worktree folder name, not where it runs. The machine is missing.</li><li>"no PR" on a row that never has one.</li></ol></figure>
+
+<figure style="margin: 0"><img src="/_blob/25b5014520fd38fed280b9523a94e4c6" alt="Board, scrolled" style="width: 270px; height: 585px; display: block; border: 1px solid #232525"><figcaption style="margin-top: 12px; font: 500 12px 'Martian Mono', monospace; color: #7d8082">BOARD · SCROLLED</figcaption><ol start="5" style="margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: #c9cbc7"><li>"lifecycle" and "lifecycle handoff" are lanes of a <i>work</i> record on ichi that no session runs. They look like agents, carry no machine, and herdr desktop never shows them.</li><li>The group says "2 sessions" but lists its lanes; the sessions are somewhere else.</li><li>A 34-tick ruler in uneven runs; "phase 7/10 Pur…" cut.</li><li>Idle rows show no time at all.</li></ol></figure>
+
+<figure style="margin: 0"><img src="/_blob/26b4cde3950ea55d8b9cee93c9a9540e" alt="Work sheet" style="width: 270px; height: 585px; display: block; border: 1px solid #232525"><figcaption style="margin-top: 12px; font: 500 12px 'Martian Mono', monospace; color: #7d8082">WORK SHEET</figcaption><ol start="9" style="margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: #c9cbc7"><li>"Work · ichi": the first place the machine appears, two taps in.</li><li>A sheet over the board, with a different layout from the Work page.</li></ol></figure>
+
+<figure style="margin: 0"><img src="/_blob/f5ad473f03e3d5ca983692be498301ef" alt="Agent screen" style="width: 270px; height: 585px; display: block; border: 1px solid #232525"><figcaption style="margin-top: 12px; font: 500 12px 'Martian Mono', monospace; color: #7d8082">AGENT</figcaption><ol start="11" style="margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: #c9cbc7"><li>Back button plus title plus menu: the title is cut at "Unslop r…".</li><li>"Claude Code · iki · herdr-mobile…": the machine is buried mid-line.</li><li>"Work · idle" while the agent is working: it reads as a contradiction.</li><li>Most of the screen is empty.</li></ol></figure>
+
+<figure style="margin: 0"><img src="/_blob/c891f83deeee73405bc05fbf67b5d358" alt="Agent screen, chat" style="width: 270px; height: 585px; display: block; border: 1px solid #232525"><figcaption style="margin-top: 12px; font: 500 12px 'Martian Mono', monospace; color: #7d8082">AGENT · CHAT</figcaption><ol start="15" style="margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: #c9cbc7"><li>Made, Work, the prompt, Worked, Changed and "16 new" stack up as boxes before the latest message.</li><li>"1 running in background" with no name of what runs.</li></ol></figure>
+
+<figure style="margin: 0"><img src="/_blob/1a96bf1c2efcc9f2208c77ad603bf528" alt="Work page" style="width: 270px; height: 585px; display: block; border: 1px solid #232525"><figcaption style="margin-top: 12px; font: 500 12px 'Martian Mono', monospace; color: #7d8082">WORK</figcaption><ol start="17" style="margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: #c9cbc7"><li>Grouped by machine, which is good, but a record doesn't link to the session that runs it.</li><li>Two vocabularies: active, idle, done and review here; Working and Idle on the board.</li></ol></figure>
+
+<figure style="margin: 0"><img src="/_blob/96ba7069813e980498f4c1d8b138b218" alt="Work page, scrolled" style="width: 270px; height: 585px; display: block; border: 1px solid #232525"><figcaption style="margin-top: 12px; font: 500 12px 'Martian Mono', monospace; color: #7d8082">WORK · SCROLLED</figcaption><ol start="19" style="margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: #c9cbc7"><li>15 records in review crowd out the 3 that are active.</li><li>A collapsed title bar, a back button and a big title on the same page.</li></ol></figure>
+
+<figure style="margin: 0"><img src="/_blob/fcb592fb57a201b23a4ad492a7e93297" alt="Machines" style="width: 270px; height: 585px; display: block; border: 1px solid #232525"><figcaption style="margin-top: 12px; font: 500 12px 'Martian Mono', monospace; color: #7d8082">MACHINES</figcaption><ol start="21" style="margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: #c9cbc7"><li>"Online 7" while three are reconnecting and have never connected.</li><li>rei and ichi read as separate places, yet they are distros on iki. The host is only in the address.</li></ol></figure>
+
+<figure style="margin: 0"><img src="/_blob/7165b6c09a03e70189f650faf164ac06" alt="Machines, scrolled" style="width: 270px; height: 585px; display: block; border: 1px solid #232525"><figcaption style="margin-top: 12px; font: 500 12px 'Martian Mono', monospace; color: #7d8082">MACHINES · SCROLLED</figcaption><ol start="23" style="margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: #c9cbc7"><li>One fault (the Mac's SSH) shows as three panels: m1, m1-rei, m1-ichi. Grouped by host it is one line.</li><li>"1 more machine on iki" is offered without saying which.</li></ol></figure>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2760,"height":1100}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

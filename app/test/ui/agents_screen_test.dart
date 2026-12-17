@@ -436,9 +436,10 @@ void main() {
 
       expect(find.textContaining('Offline'), findsOneWidget);
       expect(_row('Needs a decision'), findsOneWidget);
-      // The row's own Opacity and no second one on the glyph: dimmed twice,
-      // the status shape is all but invisible.
-      expect(find.descendant(of: _row('Needs a decision'), matching: find.byType(Opacity)), findsOneWidget);
+      // Rows carry no glyph now: stale steps the words down a tone and says
+      // offline, nothing fades the row to unreadable.
+      expect(find.descendant(of: _row('Needs a decision'), matching: find.byType(Opacity)), findsNothing);
+      expect(find.descendant(of: _row('Needs a decision'), matching: find.text('offline')), findsOneWidget);
       await teardownUi(tester, h);
     });
   });

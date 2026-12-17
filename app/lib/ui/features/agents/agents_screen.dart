@@ -294,12 +294,8 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
 
   /// A work group's rows sit one step in from its header: flush, a run of
   /// same-looking rows did not read as belonging to the header (critic).
-  static Widget _inGroup(bool grouped, Widget child) => grouped
-      ? Padding(
-          padding: const EdgeInsets.only(left: Gap.lg),
-          child: child,
-        )
-      : child;
+  // Flush, no indent: an offset column cost width on every grouped row.
+  static Widget _inGroup(bool grouped, Widget child) => child;
 
   @override
   Widget build(BuildContext context) {
@@ -524,16 +520,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
                 final WorkLaneLine l => Collapse(
                   key: l.key,
                   open: l.open,
-                  child: _inGroup(
-                    true,
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        WorkLaneRow(lane: l.lane, record: l.group.base, machine: l.group.machine),
-                        if (!l.last) Hairline(indent: ListRow.textIndent()),
-                      ],
-                    ),
-                  ),
+                  child: _inGroup(true, WorkLaneRow(lane: l.lane, record: l.group.base, machine: l.group.machine)),
                 ),
                 final SessionLine l => Collapse(
                   key: l.key,
