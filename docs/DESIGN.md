@@ -25,8 +25,9 @@ without one gets deleted by the next person who does not understand it.
 3. **One accent** (`Ds.accent`). It marks the selected chip or segment, the one
    primary action, links and the focused field. Colour otherwise means status.
 4. **Status is a shape first**, colour second (`StatusGlyph`): needs you =
-   filled with a bar, working = half full, done = check, idle = empty ring,
-   unknown = dashed ring; a call, run or plan step that ended without being
+   filled with a bar, working = half full, done = check, idle = empty ring
+   (in a list of agents idle draws nothing in its kept slot, `blankIdle`: a
+   ring on every resting row was noise; owner decision), unknown = dashed ring; a call, run or plan step that ended without being
    done adds failed = danger disc with a cross and cancelled = quiet ring with
    a slash (`StatusGlyph.failed`, `.cancelled`: not agent statuses, so
    `AgentStatus` is unchanged). Readable without colour. A machine's link

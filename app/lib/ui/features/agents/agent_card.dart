@@ -421,7 +421,7 @@ class _Header extends StatelessWidget {
           width: IconSize.lead,
           height: math.max(titleLine, IconSize.lead),
           child: Center(
-            child: StatusGlyph(status: agent.status, size: IconSize.lead, dim: agent.stale),
+            child: StatusGlyph(status: agent.status, size: IconSize.lead, dim: agent.stale, blankIdle: true),
           ),
         ),
         const SizedBox(width: Gap.md),
@@ -686,7 +686,7 @@ class AgentCompactRow extends StatelessWidget {
             start: (context) => warmPane(context, agent),
             builder: (context, take) => ListRow(
               // Staleness dims the row's glyph and softens its words (see ListRow.dim).
-              leading: StatusGlyph(status: agent.status, size: IconSize.lead),
+              leading: StatusGlyph(status: agent.status, size: IconSize.lead, blankIdle: true),
               title: name ?? agent.title,
               subtitle: name != null ? null : agent.subtitle,
               subtitle2: name != null ? null : agent.meta,

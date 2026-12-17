@@ -810,11 +810,10 @@ class WorkLaneRow extends StatelessWidget {
     final ds = context.ds;
     final merged = lane.state == 'merged';
     return ListRow(
-      leading: Icon(
-        merged ? LucideIcons.gitMerge : LucideIcons.circleDashed,
-        size: IconSize.lead,
-        color: merged ? ds.done : ds.textMuted,
-      ),
+      // A waiting lane draws no ring, like an idle session: its word says it.
+      leading: merged
+          ? Icon(LucideIcons.gitMerge, size: IconSize.lead, color: ds.done)
+          : const SizedBox.square(dimension: IconSize.lead),
       title: phaseTitleOf(lane.name),
       titleMaxLines: 1,
       trailing: Text(lane.state, style: Type.caption.copyWith(color: ds.textMuted)),
