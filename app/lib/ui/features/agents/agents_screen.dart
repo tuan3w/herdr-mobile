@@ -408,8 +408,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
             // ago" grows while nothing else changes: a board that went quiet
             // says so instead of looking live.
             subtitle: MinuteBuilder(
-              builder: (context, _) =>
-                  Text.rich(status.span(context, heard: heardLabel(context.read<FleetRepository>().connections))),
+              builder: (context, _) => status.line(heard: heardLabel(context.read<FleetRepository>().connections)),
             ),
             // The fleet's health and the way to Machines, then start an agent
             // and Settings. Past sessions is a row of the `+` form, where
@@ -981,9 +980,36 @@ class _StatusLine {
     ],
   );
 
-  /// The line, with [heard] for this minute. One line, cut at its end, on its
-  /// own under the header's, so the review count is not what gets cut.
-  TextSpan span(BuildContext context, {required String? heard}) => _join(context.ds, _facts(heard), onReview: onReview);
+  /// The line, with [heard] for this minute, on its own under the header's.
+  /// Where it does not fit (320 dp at large text) the working count goes
+  /// first, since the Working section says it, then the word "heard"
+  /// (`just now`), so freshness is not what gets cut; past that the end is.
+  Widget line({required String? heard}) => LayoutBuilder(
+    builder: (context, box) {
+      final ds = context.ds;
+      final full = _facts(heard);
+      final lean = [
+        for (final f in full)
+          if (!f.text.endsWith(' working')) f,
+      ];
+      final short = [for (final f in lean) f.text == heard ? (text: heard!.substring(6), kind: f.kind, tail: '') : f];
+      final painter = TextPainter(
+        maxLines: 1,
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      );
+      var facts = full;
+      for (final next in [lean, if (heard != null) short]) {
+        painter
+          ..text = _join(ds, facts)
+          ..layout(maxWidth: box.maxWidth);
+        if (!painter.didExceedMaxLines) break;
+        facts = next;
+      }
+      painter.dispose();
+      return Text.rich(_join(ds, facts, onReview: onReview), maxLines: 1, overflow: TextOverflow.ellipsis);
+    },
+  );
 }
 
 enum _FactKind { loud, quiet, review }
