@@ -113,6 +113,7 @@ class ListRow extends StatelessWidget {
     this.leadingOnTitle = true,
     this.subtitle,
     this.subtitle2,
+    this.below,
     this.trailing,
     this.onTap,
     this.onLongPress,
@@ -137,6 +138,9 @@ class ListRow extends StatelessWidget {
 
   /// A third, quieter line. Screens usually fold it into [subtitle].
   final String? subtitle2;
+
+  /// Under the texts, in their column (a board row's work line).
+  final Widget? below;
   final Widget? trailing;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -201,6 +205,7 @@ class ListRow extends StatelessWidget {
               style: Type.secondary.copyWith(color: ds.textMuted),
             ),
           ),
+        ?below,
       ],
     );
     Widget dimLeading(Widget w) => dim ? Opacity(opacity: _dimLeading, child: w) : w;

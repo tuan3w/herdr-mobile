@@ -540,6 +540,15 @@ sweep. Nothing outside the inbox is listed or removed
 (`rust/crates/host/src/svc/transfer.rs`, `app/lib/data/repositories/host_inbox.dart`,
 `app/lib/data/repositories/attach_upload.dart`).
 
+### Work records
+
+While the app is in front, the helper's `work.feed` runs `~/.local/bin/work feed`
+once a minute per machine and answers the JSON it prints: the machine's work
+records, which the board joins to panes by worktree. It is run only when that
+script's text has `cmd_feed` (an older `work` given an unknown word starts an
+agent session), with no argument from the phone, and killed after 10 s
+(`rust/crates/host/src/svc/work.rs`, `app/lib/data/repositories/work_records.dart`).
+
 ### The sign-in terminal
 
 An agent session can report that the agent needs a login. In that case, and

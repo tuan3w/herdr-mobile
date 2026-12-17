@@ -633,6 +633,47 @@
           }
         }
       ]
+    },
+    {
+      "name": "work",
+      "methods": [
+        {
+          "name": "feed",
+          "kind": "call",
+          "class": "interactive",
+          "summary": "every work record this machine sees (`work feed`), with the time it was read",
+          "args": {},
+          "result": {
+            "read_at_ms": 1700000000000,
+            "records": [
+              {
+                "slug": "app--feat-x",
+                "status": "active",
+                "branch": "feat/x",
+                "worktree": "/home/u/src/app.feat-x",
+                "pr": {
+                  "number": 7,
+                  "state": "open",
+                  "ci": "running",
+                  "checked_at": "2026-12-15T10:00:00+0000"
+                },
+                "progress": {
+                  "phase": 2,
+                  "phases": 4,
+                  "phase_name": "2. Build",
+                  "done": 5,
+                  "total": 9,
+                  "first_open": "2.3 writer",
+                  "grid": [
+                    "222",
+                    "210"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }
