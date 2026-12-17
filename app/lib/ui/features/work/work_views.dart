@@ -760,6 +760,66 @@ class _WorkRow extends StatelessWidget {
   }
 }
 
+/// The header of the board's rows on one piece of work (a work group): the
+/// work's title, how many sessions are on it, its branch and ticket, and its
+/// work line. A tap shows the work.
+class WorkGroupHeader extends StatelessWidget {
+  const WorkGroupHeader({super.key, required this.record, required this.machine, required this.count});
+
+  final WorkRecord record;
+  final MachineConnection machine;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = context.ds;
+    return ListRow(
+      leading: Icon(LucideIcons.gitBranch, size: IconSize.lead, color: ds.textSecondary),
+      title: record.title,
+      titleMaxLines: 1,
+      // The count leads the line, not a trailing slot: on a 320 dp phone at
+      // large text a trailing word squeezed the work line under it to nothing.
+      subtitle: [
+        countOf(count, 'session'),
+        if (record.branch.isNotEmpty) record.branch,
+        ...record.tickets.take(1),
+      ].join(' · '),
+      below: WorkLine(record: record, machine: machine, showNow: false),
+      onTap: () => unawaited(showWorkSheet(context, machine, record.slug)),
+    );
+  }
+}
+
+/// A lane of a work group that no session runs: its phase, `waiting` or
+/// `merged`, dimmed. A tap shows the work.
+class WorkLaneRow extends StatelessWidget {
+  const WorkLaneRow({super.key, required this.lane, required this.record, required this.machine});
+
+  final WorkLane lane;
+
+  /// The group's record, the one the sheet shows.
+  final WorkRecord record;
+  final MachineConnection machine;
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = context.ds;
+    final merged = lane.state == 'merged';
+    return ListRow(
+      leading: Icon(
+        merged ? LucideIcons.gitMerge : LucideIcons.circleDashed,
+        size: IconSize.lead,
+        color: merged ? ds.done : ds.textMuted,
+      ),
+      title: phaseTitleOf(lane.name),
+      titleMaxLines: 1,
+      trailing: Text(lane.state, style: Type.caption.copyWith(color: ds.textMuted)),
+      dim: !merged,
+      onTap: () => unawaited(showWorkSheet(context, machine, record.slug)),
+    );
+  }
+}
+
 /// The board's last row: `Work · 4 active · 1 review`, opening the Work page.
 /// Nothing while no machine has records, so a board without `work` looks as
 /// it always did.

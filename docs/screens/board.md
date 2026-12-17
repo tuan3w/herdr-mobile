@@ -201,6 +201,38 @@ per-project fold (`folded-groups`), start order (herdr's pane counters and
 `agentPlaceNames` (the switcher's own naming: `agentWhere` already tells
 worktrees apart).
 
+### Work groups inside the sections
+
+Owner decision (2026-12-17): keep the status sections, and list the sessions
+of one piece of work together, as the desktop sidebar does (dotfiles
+`herdr-app/mods/host-side`). A piece of work is an OpenSpec change (its lanes
+and every session on it), else a work record (`workGroupKey`,
+`work_record.dart`): record fields only, never a parsed branch name. A pane
+with no record keeps its own row, and so does a lone session on its work with
+no lanes left to run, so most boards look as before.
+
+- The group sits in the section of its loudest session (Needs you, Working,
+  To review, Idle), so a waiting session pulls its whole group to the top;
+  inside, the loudest row leads, and in Needs you it is still the card in
+  front with its answers.
+- The header (`WorkGroupHeader`): the base record's title (a lane's parent,
+  else the record that is not a lane), `N sessions · branch · ticket`, and
+  the work line. The count leads the line rather than a trailing slot: at
+  320 dp and large text a trailing word squeezed the work line to an
+  overflow. It counts sessions only, not lanes without one (the desktop
+  counts both; the phone says only what runs). A tap shows the work sheet.
+- Each session is a one-line row: its lane's phase, else its own record's
+  title, else the pane's, without the words every row shares (`sharedLead`).
+  Select, swipe to review and the tap that opens the session work as on any
+  row; the agent screen's chips carry the work.
+- Lanes no session runs follow as dim rows, `waiting` or `merged`; a tap
+  shows the work. They are not agents: nothing selects or counts them.
+- Counts stay per session: the status line's `N working` counts working
+  sessions wherever their group lists them, and Needs you's waiting rows
+  (`BoardLayout.needsYou`) leave out the group's other rows.
+- Idle's fold counts a group as one row and folds it whole.
+- Agent sessions (keeper) are not grouped yet: they carry no record.
+
 The swipe walk (Needs you, then To review), `agentsWorking`, the title
 switcher (the sections and rows as the board shows them) and batch targets
 read the same layout (`boardLayoutOf`, `groupByStatus`), so their order is the

@@ -134,6 +134,43 @@ final _records = [
   ),
 ];
 
+// One change run as lanes: the base record and a lane record per phase, the
+// way `work lanes` writes them. Board groups: [_groupRecords] with
+// [_groupPanes] sessions on it.
+const _laneNames = [
+  'Unit: schema and migrations for the export pipeline',
+  'Unit: build',
+  'Unit: đồng bộ dữ liệu giữa các máy',
+  'Unit: ship',
+  'Unit: x',
+];
+
+List<Map<String, Object?>> _groupRecords(int lanes) => [
+  {
+    ..._record(
+      'app--export',
+      '/home/dev/src/app.export',
+      title: 'Export the audit log as CSV with filters, date ranges and a progress toast for large accounts',
+      pr: {'number': 12412, 'state': 'open', 'ci': 'running'},
+      grid: ['22', '1000', '000', '00', '0', '0'],
+    ),
+    'openspec': ['export-csv'],
+    'lanes': 'on',
+  },
+  for (var i = 1; i <= lanes; i++)
+    {
+      ..._record('app--export--p$i', '/home/dev/src/app.export--p$i', title: 'lane $i'),
+      'lane': {
+        'parent': 'app--export',
+        'change': 'export-csv',
+        'phases': ['$i'],
+        'name': '$i. ${_laneNames[(i - 1) % _laneNames.length]}',
+        'state': i == 1 ? 'merged' : 'running',
+      },
+    },
+  _record('app--x', '/home/dev/src/app.x', title: 'X', pr: {'number': 7, 'state': 'open', 'ci': 'pass'}),
+];
+
 void main() {
   if (Platform.environment['WORK_SHOTS'] == null) {
     test('work shots are off (set WORK_SHOTS=1)', () {}, skip: 'set WORK_SHOTS=1 to render PNGs');
@@ -145,7 +182,39 @@ void main() {
     Directory(out).createSync(recursive: true);
   });
 
-  Future<UiHarness> harness() async {
+  // [group]: how many sessions run on the lanes change (0: the usual board).
+  Future<UiHarness> harness({int group = 0}) async {
+    if (group > 0) {
+      final h = await UiHarness.create([
+        (
+          profile: MachineProfile(id: 'a', label: 'build-box', host: 'a.example', username: 'dev'),
+          snapshot: snapshotWith(
+            [
+              // Lane 3 waits on the person; the base and the other lanes work or rest.
+              for (var i = 0; i < group; i++)
+                (
+                  id: 'w1:p$i',
+                  ws: 'w1',
+                  agent: 'claude',
+                  status: group > 3 ? 'working' : ['blocked', 'working', 'idle'][i % 3],
+                ),
+              (id: 'w1:px', ws: 'w1', agent: 'codex', status: 'working'),
+            ],
+            cwd: (id) => switch (id) {
+              'w1:px' => '/home/dev/src/app.x',
+              'w1:p0' when group <= 3 => '/home/dev/src/app.export--p3',
+              'w1:p1' when group <= 3 => '/home/dev/src/app.export/lib',
+              _ => '/home/dev/src/app.export--p${int.parse(id.substring(4)) + 2}',
+            },
+          ),
+        ),
+      ]);
+      h.transports['a']!.onHostCall = (svc, method, args) async => {
+        'records': _groupRecords(group > 3 ? group + 1 : 4),
+      };
+      h.fleet.work.refresh();
+      return h;
+    }
     final h = await UiHarness.create([
       (
         profile: MachineProfile(id: 'a', label: 'build-box', host: 'a.example', username: 'dev'),
@@ -188,6 +257,7 @@ void main() {
     double scale,
     Widget Function(UiHarness h) home, {
     Future<void> Function(WidgetTester tester, UiHarness h)? after,
+    int group = 0,
   }) async {
     const dpr = 2.625;
     tester.view.physicalSize = size * dpr;
@@ -195,7 +265,7 @@ void main() {
     tester.view.padding = const FakeViewPadding(top: 24 * dpr, bottom: 20 * dpr);
     tester.view.viewPadding = tester.view.padding;
     addTearDown(tester.view.reset);
-    final h = (await tester.runAsync(harness))!;
+    final h = (await tester.runAsync(() => harness(group: group)))!;
     final key = GlobalKey();
     await tester.pumpWidget(
       MultiProvider(
@@ -289,6 +359,14 @@ void main() {
     ),
     'chips': (chips, null),
   };
+
+  for (final (name, group) in [('board-group', 3), ('board-group14', 14)]) {
+    for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)]) {
+      testWidgets('$name ${size.width.toInt()}x${size.height.toInt()} x$scale', (tester) async {
+        await shoot(tester, name, size, scale, (h) => const HomeShell(), group: group);
+      });
+    }
+  }
 
   for (final MapEntry(key: name, value: (home, after)) in cases.entries) {
     for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)]) {

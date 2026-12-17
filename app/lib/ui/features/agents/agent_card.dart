@@ -652,11 +652,13 @@ Preconnect? warmPane(BuildContext context, AgentRowData agent) {
 }
 
 /// The dense two-line row (the old list), with the same time-in-state label.
+/// In a work group, one line: [name] only, the group's header says the rest.
 class AgentCompactRow extends StatelessWidget {
-  const AgentCompactRow({super.key, required this.agent, required this.divider});
+  const AgentCompactRow({super.key, required this.agent, required this.divider, this.name});
 
   final AgentRowData agent;
   final bool divider;
+  final String? name;
 
   @override
   Widget build(BuildContext context) {
@@ -685,11 +687,13 @@ class AgentCompactRow extends StatelessWidget {
             builder: (context, take) => ListRow(
               // Staleness dims the row's glyph and softens its words (see ListRow.dim).
               leading: StatusGlyph(status: agent.status, size: IconSize.lead),
-              title: agent.title,
-              subtitle: agent.subtitle,
-              subtitle2: agent.meta,
-              below: agent.work == null ? null : WorkLine(record: agent.work!, machine: agent.machine, showNow: false),
-              titleMaxLines: 2,
+              title: name ?? agent.title,
+              subtitle: name != null ? null : agent.subtitle,
+              subtitle2: name != null ? null : agent.meta,
+              below: name != null || agent.work == null
+                  ? null
+                  : WorkLine(record: agent.work!, machine: agent.machine, showNow: false),
+              titleMaxLines: name != null ? 1 : 2,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -702,13 +706,13 @@ class AgentCompactRow extends StatelessWidget {
               ),
               dim: agent.stale,
               // Merged from the glyph and the texts, plus what dimming only implies.
-              semanticLabel: agent.stale
+              semanticLabel: agent.stale || name != null
                   ? [
                       agent.status.label,
                       agent.title,
                       if (agent.subtitle.isNotEmpty) agent.subtitle,
                       if (agent.meta.isNotEmpty) agent.meta,
-                      'offline',
+                      if (agent.stale) 'offline',
                     ].join(', ')
                   : null,
               onTap: sel.active

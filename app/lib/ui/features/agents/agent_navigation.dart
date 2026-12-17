@@ -206,10 +206,12 @@ void swipeToAgent(BuildContext context, AgentRef agent, int delta) {
 BoardLayout boardLayoutOf(BuildContext context, {AttentionSet? attention}) {
   attention ??= context.read<AttentionSet?>();
   if (attention == null) return const BoardLayout();
+  final overview = AgentsOverview.of(context.read<FleetRepository>());
   return boardLayout(
-    AgentsOverview.of(context.read<FleetRepository>()).agents,
+    overview.agents,
     context.read<AgentSessions?>()?.sessions ?? const [],
     attention,
+    records: overview.records,
   );
 }
 

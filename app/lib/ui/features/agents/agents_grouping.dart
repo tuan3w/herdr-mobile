@@ -127,13 +127,26 @@ class AgentsOverview {
     required this.troubled,
     required this.enabledCount,
     this.branches = const [],
+    this.records = const {},
   });
 
-  factory AgentsOverview.of(FleetRepository fleet) => AgentsOverview.from(fleet.connections, fleet.agents);
+  factory AgentsOverview.of(FleetRepository fleet) => AgentsOverview.from(
+    fleet.connections,
+    fleet.agents,
+    records: {
+      for (final c in fleet.connections)
+        if (fleet.work.of(c.profile.id) case final read?) c.profile.id: read.records,
+    },
+  );
 
-  factory AgentsOverview.from(List<MachineConnection> connections, List<FleetAgent> agents) {
+  factory AgentsOverview.from(
+    List<MachineConnection> connections,
+    List<FleetAgent> agents, {
+    Map<String, List<WorkRecord>> records = const {},
+  }) {
     final several = connections.length > 1;
     return AgentsOverview(
+      records: records,
       machineCount: connections.length,
       enabledCount: connections.where((c) => c.state != LinkState.disabled).length,
       agents: [for (final a in agents) agentRow(a, showMachine: several)],
@@ -166,6 +179,10 @@ class AgentsOverview {
   /// branch read changes what it shows.
   final List<int> branches;
 
+  /// Each machine's work records, by machine id: a group's base record and
+  /// its lanes ([boardLayout]) need the ones no pane is in.
+  final Map<String, List<WorkRecord>> records;
+
   @override
   bool operator ==(Object other) =>
       other is AgentsOverview &&
@@ -173,7 +190,9 @@ class AgentsOverview {
       other.enabledCount == enabledCount &&
       listEquals(other.agents, agents) &&
       listEquals(other.troubled, troubled) &&
-      listEquals(other.branches, branches);
+      listEquals(other.branches, branches) &&
+      other.records.length == records.length &&
+      records.entries.every((e) => listEquals(other.records[e.key], e.value));
 
   @override
   int get hashCode => Object.hash(
@@ -182,6 +201,7 @@ class AgentsOverview {
     Object.hashAll(agents),
     Object.hashAll(troubled),
     Object.hashAll(branches),
+    Object.hashAll(records.keys),
   );
 }
 
@@ -394,10 +414,14 @@ DateTime? _timeOf(BoardItem item) => switch (item) {
 /// how many are listed but out of reach.
 @immutable
 class BoardSection {
-  const BoardSection(this.status, this.items, {required this.count, this.offline = 0});
+  const BoardSection(this.status, this.items, {required this.count, this.offline = 0, this.groups = const {}});
 
   final AgentStatus status;
   final List<BoardItem> items;
+
+  /// The work groups among [items], by member row key ([WorkGroup.members],
+  /// which sit together in [items]).
+  final Map<String, WorkGroup> groups;
 
   /// What the section counts. For Needs you and To review it is the
   /// [AttentionSet]'s (what can be reached), the number the status line and
@@ -420,8 +444,11 @@ class BoardLayout {
   /// The section of [status], if the board has one.
   BoardSection? section(AgentStatus status) => sections.where((s) => s.status == status).firstOrNull;
 
-  /// Needs you's rows, in [AttentionSet]'s order (the triage walk's).
-  List<BoardItem> get needsYou => section(AgentStatus.blocked)?.items ?? const [];
+  /// Needs you's waiting rows, in [AttentionSet]'s order (the triage
+  /// walk's): not the other rows of a work group listed there.
+  List<BoardItem> get needsYou => [
+    ...?section(AgentStatus.blocked)?.items.where((i) => statusOfItem(i) == AgentStatus.blocked),
+  ];
 
   /// What Needs you counts: the [AttentionSet]'s (what can be answered), the
   /// number the status line and the triage sheet show.
@@ -443,8 +470,9 @@ class BoardLayout {
     }
   }
 
-  /// How many agents are working, as the status line says.
-  int get working => section(AgentStatus.working)?.items.length ?? 0;
+  /// How many agents are working, as the status line says: wherever their
+  /// work group lists them.
+  int get working => items.where((i) => statusOfItem(i) == AgentStatus.working).length;
 }
 
 /// The board's layout: terminal agents ([rows]) and agent sessions
@@ -465,13 +493,16 @@ BoardLayout boardLayout(
   List<AgentSessionView> sessions,
   AttentionSet attention, {
   DateTime? now,
+  Map<String, List<WorkRecord>> records = const {},
 }) {
   final at = now ?? DateTime.now();
+  final groups = workGroups(rows, records);
   final byStatus = <AgentStatus, List<BoardItem>>{};
-  // Panes by place first, so equal times keep a stable order.
+  // Panes by place first, so equal times keep a stable order. A group's rows
+  // go to the section of its loudest one.
   for (final group in groupByStatus(rows, now: at).values) {
     for (final r in group) {
-      byStatus.putIfAbsent(r.status, () => []).add(PaneItem(r));
+      byStatus.putIfAbsent(groups[r.key]?.status ?? r.status, () => []).add(PaneItem(r));
     }
   }
   for (final s in sessions) {
@@ -510,23 +541,56 @@ BoardLayout boardLayout(
     return [for (final (_, item) in indexed) item];
   }
 
-  BoardSection section(AgentStatus status, List<BoardItem> items) => switch (status) {
-    AgentStatus.blocked => BoardSection(
-      status,
-      inAttentionOrder(items, [...attention.needsYou, ...attention.offlineNeedsYou]),
-      count: attention.needsYou.length,
-      offline: attention.offlineNeedsYou.length,
-    ),
-    AgentStatus.done => BoardSection(
-      status,
-      newestFirst(items, reachableFirst: true),
-      count: attention.toReview.length,
-      offline: attention.offlineToReview.length,
-    ),
-    // No state to date: panes by place, then sessions.
-    AgentStatus.unknown => BoardSection(status, items, count: items.length),
-    _ => BoardSection(status, newestFirst(items), count: items.length),
-  };
+  // A group's rows together, where its first row is, loudest first: its
+  // waiting row leads, so it can be the card in front of Needs you.
+  List<BoardItem> together(List<BoardItem> items) {
+    final out = <BoardItem>[];
+    final placed = <String>{};
+    for (final item in items) {
+      final g = item is PaneItem ? groups[item.row.key] : null;
+      if (g == null) {
+        out.add(item);
+      } else if (placed.add(g.key)) {
+        final mine =
+            [
+              for (final (i, m) in items.indexed)
+                if (m is PaneItem && groups[m.row.key] == g) (i, m),
+            ]..sort((a, b) {
+              final byStatus = boardOrder.indexOf(a.$2.row.status).compareTo(boardOrder.indexOf(b.$2.row.status));
+              return byStatus != 0 ? byStatus : a.$1.compareTo(b.$1);
+            });
+        out.addAll(mine.map((m) => m.$2));
+      }
+    }
+    return out;
+  }
+
+  BoardSection section(AgentStatus status, List<BoardItem> items) {
+    final s = switch (status) {
+      AgentStatus.blocked => BoardSection(
+        status,
+        inAttentionOrder(items, [...attention.needsYou, ...attention.offlineNeedsYou]),
+        count: attention.needsYou.length,
+        offline: attention.offlineNeedsYou.length,
+      ),
+      AgentStatus.done => BoardSection(
+        status,
+        newestFirst(items, reachableFirst: true),
+        count: attention.toReview.length,
+        offline: attention.offlineToReview.length,
+      ),
+      // No state to date: panes by place, then sessions.
+      AgentStatus.unknown => BoardSection(status, items, count: items.length),
+      _ => BoardSection(status, newestFirst(items), count: items.length),
+    };
+    if (groups.isEmpty) return s;
+    // The counts stay per session: a group is a way of listing, not a count.
+    final mine = {
+      for (final item in s.items)
+        if (item is PaneItem && groups[item.row.key] != null) item.row.key: groups[item.row.key]!,
+    };
+    return BoardSection(status, together(s.items), count: s.count, offline: s.offline, groups: mine);
+  }
 
   return BoardLayout(
     sections: [
@@ -534,6 +598,90 @@ BoardLayout boardLayout(
         if (byStatus[status] case final items?) section(status, items),
     ],
   );
+}
+
+/// Terminal agents on one piece of work of one machine ([workGroupKey]),
+/// listed together under one header, as the desktop sidebar does. Only when
+/// it says something: two sessions or more, or lanes still to run; a lone
+/// session keeps its own row.
+@immutable
+class WorkGroup {
+  const WorkGroup({
+    required this.key,
+    required this.machine,
+    required this.base,
+    required this.members,
+    required this.names,
+    required this.lanes,
+    required this.status,
+  });
+
+  /// Machine id and [workGroupKey].
+  final String key;
+  final MachineConnection machine;
+
+  /// The record the header is about ([workGroupBase]).
+  final WorkRecord base;
+
+  /// The member rows' keys.
+  final List<String> members;
+
+  /// What each member's row says, by row key: a lane's phase, else its own
+  /// record's title, else the pane's, without the words they all share.
+  final Map<String, String> names;
+
+  /// Lanes no member runs: `waiting` for a session, or `merged`.
+  final List<WorkLane> lanes;
+
+  /// The loudest member's status, in [boardOrder]: the section it is in.
+  final AgentStatus status;
+
+  /// Sessions, the header's count. Lanes without one are not sessions: the
+  /// desktop counts them too, the phone says only what runs.
+  int get count => members.length;
+}
+
+/// The work groups of [rows], by member row key. [records]: each machine's
+/// work records, by machine id, for the base record and the lanes.
+Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<WorkRecord>> records) {
+  final byKey = <String, List<AgentRowData>>{};
+  for (final r in rows) {
+    final k = workGroupKey(r.work);
+    if (k != null) byKey.putIfAbsent('${r.machine.profile.id}|$k', () => []).add(r);
+  }
+  final out = <String, WorkGroup>{};
+  for (final MapEntry(key: key, value: members) in byKey.entries) {
+    final all = records[members.first.machine.profile.id] ?? const <WorkRecord>[];
+    final recs = {for (final m in members) m.work!}.toList();
+    final base = workGroupBase(recs, all);
+    final lanes = [
+      for (final l in workLanesOf(all, base))
+        if (l.record == null || !recs.contains(l.record)) l,
+    ];
+    if (members.length < 2 && lanes.isEmpty) continue;
+    final said = [
+      for (final m in members)
+        m.work!.laneParent != null && m.work!.laneName.isNotEmpty
+            ? phaseTitleOf(m.work!.laneName)
+            : m.work != base
+            ? m.work!.title
+            : m.title,
+    ];
+    final cut = sharedLead(said);
+    final group = WorkGroup(
+      key: key,
+      machine: members.first.machine,
+      base: base,
+      members: [for (final m in members) m.key],
+      names: {for (final (i, m) in members.indexed) m.key: withoutLead(said[i], cut)},
+      lanes: lanes,
+      status: boardOrder.firstWhere((s) => members.any((m) => m.status == s)),
+    );
+    for (final m in members) {
+      out[m.key] = group;
+    }
+  }
+  return out;
 }
 
 /// Whether the person pinned this agent on its machine (herdr-core): pinned
@@ -572,11 +720,14 @@ class AgentHeader extends AgentEntry {
 /// A row stays in the list while its section is folded so that it can
 /// animate away; it costs one empty box, not a built row.
 class AgentLine extends AgentEntry {
-  const AgentLine(this.agent, {required this.open, required this.last, this.front = false});
+  const AgentLine(this.agent, {required this.open, required this.last, this.front = false, this.name});
 
   final AgentRowData agent;
   final bool open;
   final bool last;
+
+  /// In a [WorkGroup]: what its one-line row says ([WorkGroup.names]).
+  final String? name;
 
   /// The first row of Needs you: the one decision in front, drawn as a card
   /// with its answers. Every other agent is a row: the other waiting agents
@@ -586,6 +737,32 @@ class AgentLine extends AgentEntry {
 
   @override
   Key get key => ValueKey(agent.key);
+}
+
+/// A [WorkGroup]'s header, above its rows: the work it is on, and how many
+/// sessions and lanes it holds.
+class WorkGroupLine extends AgentEntry {
+  const WorkGroupLine(this.group, {required this.open});
+
+  final WorkGroup group;
+  final bool open;
+
+  @override
+  Key get key => ValueKey('group/${group.key}');
+}
+
+/// A lane of a [WorkGroup] no session runs: `waiting` or `merged`. Not an
+/// agent: nothing selects it, and a tap shows the work.
+class WorkLaneLine extends AgentEntry {
+  const WorkLaneLine(this.group, this.lane, {required this.open, required this.last});
+
+  final WorkGroup group;
+  final WorkLane lane;
+  final bool open;
+  final bool last;
+
+  @override
+  Key get key => ValueKey('lane/${group.key}/${lane.id}');
 }
 
 /// The place a card held until a moment ago, shrinking to nothing: an agent
@@ -727,10 +904,22 @@ String _titleOf(BoardItem item) => switch (item) {
 
 /// The rows the fold would hold now, by index: Idle's rows but the newest
 /// [idleShown]. None when folding would hide a single row.
+///
+/// A work group counts as one row and folds whole.
 Set<int> _foldNow(BoardSection section) {
   if (section.status != AgentStatus.idle) return const {};
-  final n = section.items.length;
-  return n > idleShown + 1 ? {for (var i = idleShown; i < n; i++) i} : const {};
+  final units = <List<int>>[];
+  WorkGroup? last;
+  for (final (i, item) in section.items.indexed) {
+    final g = item is PaneItem ? section.groups[item.row.key] : null;
+    if (g != null && g == last) {
+      units.last.add(i);
+    } else {
+      units.add([i]);
+    }
+    last = g;
+  }
+  return units.length > idleShown + 1 ? {for (final u in units.skip(idleShown)) ...u} : const {};
 }
 
 /// What the Idle fold holds now, by item key: Idle's rows past the newest
@@ -784,11 +973,25 @@ List<AgentEntry> _sectionLines(
   final folded = foldable && !foldOpen;
   final blocked = section.status == AgentStatus.blocked;
 
+  bool shownAt(int i) => open && (!folded || !hidden.contains(i));
+  WorkGroup? groupAt(int i) => switch (items[i]) {
+    PaneItem(:final row) => section.groups[row.key],
+    _ => null,
+  };
+
   AgentEntry line(int i) {
-    final shown = open && (!folded || !hidden.contains(i));
-    final last = i == items.length - 1;
+    final shown = shownAt(i);
+    final group = groupAt(i);
+    // A group's rows run on without a rule; its last one, or its last lane, closes it.
+    final last = i == items.length - 1 || (group != null && (groupAt(i + 1) == group || group.lanes.isNotEmpty));
     return switch (items[i]) {
-      PaneItem(:final row) => AgentLine(row, open: shown, last: last, front: blocked && i == 0 && !row.stale),
+      PaneItem(:final row) => AgentLine(
+        row,
+        open: shown,
+        last: last,
+        front: blocked && i == 0 && !row.stale,
+        name: group?.names[row.key],
+      ),
       SessionItem(:final session) => SessionLine(
         session,
         open: shown,
@@ -806,7 +1009,14 @@ List<AgentEntry> _sectionLines(
   }
 
   return [
-    for (var i = 0; i < items.length; i++) line(i),
+    for (var i = 0; i < items.length; i++) ...[
+      if (groupAt(i) case final g? when i == 0 || groupAt(i - 1) != g)
+        WorkGroupLine(g, open: [for (var j = i; j < items.length && groupAt(j) == g; j++) shownAt(j)].any((s) => s)),
+      line(i),
+      if (groupAt(i) case final g? when i == items.length - 1 || groupAt(i + 1) != g)
+        for (final (k, lane) in g.lanes.indexed)
+          WorkLaneLine(g, lane, open: shownAt(i), last: k < g.lanes.length - 1 || i == items.length - 1),
+    ],
     // After the section's rows, open ("Show less") or closed ("12 more idle").
     if (foldable && open) more(),
   ];

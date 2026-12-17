@@ -12,6 +12,7 @@ import 'package:herdr_mobile/data/models/worktrees.dart';
 import 'package:herdr_mobile/data/models/machine_profile.dart';
 import 'package:herdr_mobile/data/acp/session_state.dart' show AgentSessionState;
 import 'package:herdr_mobile/data/models/status_time.dart';
+import 'package:herdr_mobile/data/models/work_record.dart';
 import 'package:herdr_mobile/data/repositories/attention_set.dart';
 import 'package:herdr_mobile/data/repositories/machine_connection.dart';
 import 'package:herdr_mobile/data/services/herdr_transport.dart';
@@ -750,5 +751,158 @@ void main() {
     );
     expect(find.textContaining('quiet'), findsOneWidget);
     expect(find.textContaining('14m'), findsOneWidget);
+  });
+
+  // As the desktop sidebar: the sessions of one piece of work are listed
+  // together, in the section of the loudest one (owner decision 2026-12-17).
+  group('work groups', () {
+    final noon = DateTime.utc(2026, 1, 1, 12);
+    late UiHarness h;
+    late MachineConnection m;
+    late AttentionSet attention;
+
+    setUp(() async {
+      h = await _fleet({'a': const []});
+      m = h.fleet.connections.single;
+      attention = AttentionSet(fleet: h.fleet);
+    });
+    tearDown(() {
+      attention.dispose();
+      h.dispose();
+    });
+
+    WorkRecord rec(String slug, {Map<String, Object?> extra = const {}}) =>
+        WorkRecord.tryParse({'slug': slug, 'title': 'Export: $slug', 'worktree': '/src/$slug', ...extra})!;
+    WorkRecord lane(String slug, String phase) => rec(
+      slug,
+      extra: {
+        'lane': {
+          'parent': 'base',
+          'change': 'export',
+          'phases': [phase],
+          'name': '$phase. Unit: $slug',
+        },
+      },
+    );
+    final base = rec(
+      'base',
+      extra: {
+        'openspec': ['export'],
+        'phases': [
+          for (final id in ['1', '2', '3'])
+            {
+              'id': id,
+              'name': '$id. Unit: p$id',
+              'tasks': [
+                {'id': '$id.1', 'text': 't', 'checked': false},
+              ],
+            },
+        ],
+      },
+    );
+
+    AgentRowData row(String key, AgentStatus status, {WorkRecord? work, int ago = 5}) => (
+      key: key,
+      machine: m,
+      paneId: key,
+      status: status,
+      title: 'pane $key',
+      subtitle: '',
+      meta: '',
+      stale: false,
+      since: StatusTime.exact(noon.subtract(Duration(minutes: ago))),
+      quietMinutes: 0,
+      pinned: false,
+      work: work,
+    );
+
+    String lineOf(AgentEntry e) => switch (e) {
+      AgentHeader(:final status) => 'h:${status.name}',
+      WorkGroupLine(:final group) => 'g:${group.base.slug}:${group.count}',
+      AgentLine(:final agent, :final name) => name == null ? agent.key : '${agent.key}=$name',
+      WorkLaneLine(:final lane) => 'lane:${lane.id}:${lane.state}',
+      _ => '?',
+    };
+
+    test('one group in the section of its loudest session, the waiting one first and in front', () {
+      final layout = boardLayout(
+        [
+          row('solo', AgentStatus.working, ago: 1),
+          row('w', AgentStatus.working, work: lane('l1', '1')),
+          row('i', AgentStatus.idle, work: lane('l2', '2')),
+          row('b', AgentStatus.blocked, work: base),
+        ],
+        const [],
+        attention,
+        now: noon,
+        records: {
+          m.profile.id: [base, lane('l1', '1'), lane('l2', '2')],
+        },
+      );
+      final e = boardEntries(layout);
+      expect(e.map(lineOf), [
+        'h:blocked',
+        'g:base:3',
+        'b=pane b',
+        'w=Unit: l1',
+        'i=Unit: l2',
+        'lane:3:waiting',
+        'h:working',
+        'solo',
+      ]);
+      expect(e.whereType<AgentLine>().first.front, isTrue);
+      // Counted per session: one working, one waiting, wherever listed.
+      expect(layout.working, 2);
+      expect(layout.needsYou.map((i) => (i as PaneItem).row.key), ['b']);
+      // Rows run on inside the group; the lane closes it.
+      expect([for (final l in e.whereType<AgentLine>()) l.last], [true, true, true, true]);
+    });
+
+    test('a lone session on its work keeps its own row', () {
+      final layout = boardLayout(
+        [row('x', AgentStatus.working, work: rec('x'))],
+        const [],
+        attention,
+        now: noon,
+        records: {
+          m.profile.id: [rec('x')],
+        },
+      );
+      expect(boardEntries(layout).map(lineOf), ['h:working', 'x']);
+    });
+
+    test('14 sessions on one change are one group of 14 rows', () {
+      final layout = boardLayout(
+        [for (var i = 0; i < 14; i++) row('s$i', AgentStatus.idle, work: lane('l$i', '${i + 1}'), ago: i)],
+        const [],
+        attention,
+        now: noon,
+      );
+      final e = boardEntries(layout);
+      expect(e.whereType<WorkGroupLine>(), hasLength(1));
+      expect(e.whereType<AgentLine>().map((l) => l.name), [for (var i = 0; i < 14; i++) 'l$i']);
+      expect(e.whereType<AgentMore>(), isEmpty, reason: 'a group folds whole, and it is one row');
+    });
+
+    test('the idle fold takes a group whole', () {
+      final layout = boardLayout(
+        [
+          for (var i = 0; i < 6; i++) row('k$i', AgentStatus.idle, ago: i),
+          row('g1', AgentStatus.idle, work: lane('a', '1'), ago: 30),
+          row('g2', AgentStatus.idle, work: lane('b', '2'), ago: 2),
+        ],
+        const [],
+        attention,
+        now: noon,
+      );
+      final e = boardEntries(layout);
+      final shut = [
+        for (final l in e)
+          if (l is AgentLine && !l.open) l.agent.key,
+      ];
+      // g2 is the third newest; the group stands where it does, so the
+      // fold takes the older singles.
+      expect(shut, ['k4', 'k5']);
+    });
   });
 }
