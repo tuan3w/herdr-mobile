@@ -158,17 +158,22 @@ void main() {
 
         expect(find.text('workstation'), findsOneWidget);
         expect(find.textContaining('agent'), findsWidgets, reason: 'online meta line');
-        expect(find.textContaining('Offline'), findsOneWidget);
-        expect(find.textContaining('Needs attention'), findsOneWidget);
+        expect(find.textContaining(RegExp(r'\boffline\b')), findsOneWidget);
+        expect(find.textContaining(RegExp(r'\battention\b')), findsOneWidget);
         expect(find.text('Permission denied (publickey).'), findsOneWidget, reason: 'the reason, not just the state');
-        expect(find.textContaining('Reconnecting'), findsOneWidget);
-        expect(find.textContaining('Waiting for approval'), findsOneWidget);
+        expect(find.textContaining(RegExp(r'\breconnecting\b')), findsOneWidget);
+        expect(
+          find.textContaining(RegExp(r'\bapprove\b')),
+          findsWidgets,
+          reason: 'the word and the panel that asks for it',
+        );
         expect(find.text('Open sign-in page'), findsOneWidget);
         expect(
-          find.textContaining('not connecting'),
+          find.textContaining(RegExp(r'\boff\b')),
           findsOneWidget,
           reason: 'a disabled machine says why it is quiet',
         );
+        expect(find.text('Not connected'), findsOneWidget, reason: 'machines that are down have their own section');
         expect(find.text('Retry'), findsNWidgets(2), reason: 'attention and reconnecting offer a retry');
         await _tearDown(tester, h);
       });
@@ -216,7 +221,7 @@ void main() {
       final line = find.textContaining('2 agents', findRichText: true);
       expect(line, findsOneWidget, reason: 'the count is never cut');
       final shown = tester.widget<RichText>(line).text.toPlainText();
-      expect(shown, startsWith('2 agents · dev@'), reason: 'the start of the address');
+      expect(shown, contains('2 agents · dev@'), reason: 'the start of the address');
       expect(shown, endsWith('…ute.internal'), reason: 'the end, right after the cut: no gap before it');
       expect(tester.takeException(), isNull);
       await _tearDown(tester, h);
@@ -230,31 +235,30 @@ void main() {
       expect(middleCut('maya@studio-mac.tail1a2b.ts.net', 12, width, tailKept: 12), isNull, reason: 'not even the end');
     });
 
-    testWidgets('the dot says the link by shape: online quiet, on its way a ring, needs you a ring with a dot', (
+    testWidgets('the link is a word on the right: quiet when healthy, loud only when it needs the person', (
       tester,
     ) async {
       final h = await _everyState();
       await _pump(tester, const MachinesScreen(), fleet: h, height: 3000);
       await _approve(tester, h);
       final ds = tester.element(find.byType(MachinesScreen)).ds;
-      LinkDot dot(String label) => tester.widget<LinkDot>(
-        find.descendant(of: find.widgetWithText(PressRow, label), matching: find.byType(LinkDot)),
-      );
+      Text word(String label, String w) =>
+          tester.widget<Text>(find.descendant(of: find.widgetWithText(PressRow, label), matching: find.text(w)));
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
 
-      final online = dot('workstation');
-      expect(online.mark, LinkMark.dot);
-      expect(online.colorIn(ds), ds.textTertiary, reason: 'healthy is not news: no status colour');
+      expect(word('workstation', 'live').style!.color, ds.textMuted, reason: 'healthy is not news');
+      expect(word('flaky', 'reconnecting').style!.color, ds.working);
+      expect(word('laptop', 'offline').style!.color, ds.textTertiary);
+      expect(word('sleepy', 'off').style!.color, ds.textTertiary);
+      expect(word('staging', 'attention').style!.color, ds.blockedText);
+      expect(word('tailnet', 'approve').style!.color, ds.blockedText);
 
-      expect(dot('flaky').mark, LinkMark.ring, reason: 'reconnecting: not there yet');
-      expect(dot('flaky').colorIn(ds), ds.working);
-      expect(dot('laptop').mark, LinkMark.ring, reason: 'offline');
-      expect(dot('laptop').colorIn(ds), ds.textTertiary);
-      expect(dot('sleepy').mark, LinkMark.ring, reason: 'switched off');
-
-      for (final label in ['staging', 'tailnet']) {
-        expect(dot(label).mark, LinkMark.target, reason: '$label needs the person: told apart by shape');
-        expect(dot(label).mark, isNot(online.mark));
-        expect(dot(label).colorIn(ds), ds.blocked);
+      // Reconnecting stays with Online: it comes back on its own.
+      for (final up in ['workstation', 'flaky']) {
+        expect(top(up), lessThan(top('Not connected')), reason: '$up is online');
+      }
+      for (final down in ['laptop', 'sleepy', 'staging', 'tailnet']) {
+        expect(top(down), greaterThan(top('Not connected')), reason: '$down is not connected');
       }
       await _tearDown(tester, h);
     });
@@ -308,7 +312,7 @@ void main() {
       await _pump(tester, const MachinesScreen(), fleet: h);
 
       expect(find.text('Retry'), findsNothing);
-      expect(find.textContaining('Needs attention'), findsNothing);
+      expect(find.text('attention'), findsNothing);
       await tester.tap(find.widgetWithText(AppButton, 'Enable'));
       await _flush(tester);
 
@@ -322,11 +326,11 @@ void main() {
         for (final id in ['a', 'b', 'c']) (profile: _m(id, 'box $id'), snapshot: snapshotWith(_agents(1))),
       ]);
       await _pump(tester, const MachinesScreen(), fleet: h);
-      expect(find.byType(LinkDot), findsNWidgets(3));
+      expect(find.byType(PressRow), findsNWidgets(3));
 
-      var dotsRebuilt = 0;
+      var rowsRebuilt = 0;
       debugOnRebuildDirtyWidget = (element, _) {
-        if (element.widget is LinkDot) dotsRebuilt++;
+        if (element.widget is PressRow) rowsRebuilt++;
       };
       addTearDown(() => debugOnRebuildDirtyWidget = null);
 
@@ -335,7 +339,7 @@ void main() {
       await tester.pump();
 
       expect(find.textContaining('2 agents'), findsOneWidget, reason: 'the row did update');
-      expect(dotsRebuilt, 1, reason: 'only the machine that changed');
+      expect(rowsRebuilt, 1, reason: 'only the machine that changed');
       await _tearDown(tester, h);
     });
 
@@ -352,7 +356,7 @@ void main() {
       await tester.tap(find.text('Disable'));
       await _flush(tester);
       expect(h.machines.machines.firstWhere((m) => m.id == 'a').enabled, isFalse);
-      expect(find.textContaining('not connecting'), findsOneWidget);
+      expect(find.text('off'), findsOneWidget);
 
       // Long-press opens the same sheet; cancelling keeps the machine.
       await tester.longPress(find.text('solo'));
@@ -393,14 +397,15 @@ void main() {
       h.transports['a']!.failure = _fatal;
       h.fleet.connection('a')!.reconnect();
       await _pump(tester, const MachinesScreen(), fleet: h);
-      expect(find.textContaining('Needs attention'), findsOneWidget);
+      expect(find.text('attention'), findsOneWidget);
 
       h.transports['a']!.failure = null;
       await tester.tap(find.text('Retry'));
       await _flush(tester);
 
       expect(h.fleet.connection('a')!.state, LinkState.online);
-      expect(find.textContaining('Needs attention'), findsNothing);
+      expect(find.text('attention'), findsNothing);
+      expect(find.text('live'), findsOneWidget, reason: 'back in Online');
       expect(find.text('Retry'), findsNothing);
       await _tearDown(tester, h);
     });

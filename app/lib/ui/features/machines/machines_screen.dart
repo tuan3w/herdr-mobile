@@ -24,86 +24,170 @@ class MachinesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ds = context.ds;
     // Only *which* machines exist decides this list. Connection updates (an
     // agent's status changing on one machine) are heard by that machine's own
     // row, so a busy fleet never rebuilds the rest of the screen.
     return Selector<FleetRepository, List<MachineConnection>>(
       selector: (_, fleet) => fleet.connections,
       shouldRebuild: (a, b) => !listEquals(a, b),
-      builder: (context, connections, _) {
-        final count = connections.length;
-        return Scaffold(
-          backgroundColor: ds.bg,
-          body: AppRefresh(
-            onRefresh: context.read<FleetRepository>().retryAll,
-            edgeOffset: SliverLargeTitle.extent(context, hasSubtitle: true),
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                // A page over home, opened from its header: Back returns there.
-                SliverLargeTitle.back(
-                  title: 'Machines',
-                  subtitle: Text(
-                    count == 0 ? 'None yet' : countOf(count, 'machine'),
-                    style: Type.secondary.copyWith(color: ds.textSecondary),
-                  ),
-                  actions: [
-                    CircleButton(
-                      icon: LucideIcons.plus,
-                      tooltip: 'Add machine',
-                      onPressed: () => openMachineForm(context),
-                    ),
-                  ],
-                ),
-                if (count == 0)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Padding(
-                      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-                      child: EmptyState(
-                        icon: HerdrIcons.machines,
-                        title: 'No machines yet',
-                        message:
-                            'Add a machine that runs herdr, rex or herdr-core. You can connect as many as '
-                            'you like and see them all together.',
-                        action: AppButton(
-                          label: 'Add machine',
-                          icon: LucideIcons.plus,
-                          onPressed: () => openMachineForm(context),
-                        ),
-                      ),
-                    ),
-                  )
-                else ...[
-                  SliverList.builder(
-                    itemCount: count,
-                    itemBuilder: (_, i) =>
-                        _MachineRow(key: ValueKey(connections[i].profile.id), machine: connections[i]),
-                  ),
-                  const SliverToBoxAdapter(child: MachineOfferRows()),
-                  SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + Gap.xl)),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
+      builder: (context, connections, _) => _Sections(connections: connections),
     );
   }
 }
 
-/// One machine: a flat row with the same metrics as [ListRow]. It is a local
-/// row because the status line needs a [LinkDot] and the problem panel sits
-/// under the text, neither of which [ListRow] can express.
+/// The page, with the machines in two sections, Online and Not connected, as
+/// the board's band names them. Rebuilt only when a machine changes section,
+/// so a busy machine still rebuilds just its own row.
+class _Sections extends StatefulWidget {
+  const _Sections({required this.connections});
+
+  final List<MachineConnection> connections;
+
+  @override
+  State<_Sections> createState() => _SectionsState();
+}
+
+class _SectionsState extends State<_Sections> {
+  late Listenable _links;
+  late List<bool> _online;
+
+  /// Reconnecting is still Online: it was there a moment ago and comes back on its own.
+  static bool _up(MachineConnection c) =>
+      const {LinkState.online, LinkState.reconnecting, LinkState.connecting}.contains(c.state);
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
+
+  @override
+  void didUpdateWidget(_Sections old) {
+    super.didUpdateWidget(old);
+    if (listEquals(old.connections, widget.connections)) return;
+    _links.removeListener(_changed);
+    _listen();
+  }
+
+  void _listen() {
+    _online = [for (final c in widget.connections) _up(c)];
+    _links = Listenable.merge(widget.connections)..addListener(_changed);
+  }
+
+  void _changed() {
+    final now = [for (final c in widget.connections) _up(c)];
+    if (!listEquals(now, _online)) setState(() => _online = now);
+  }
+
+  @override
+  void dispose() {
+    _links.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = context.ds;
+    final connections = widget.connections;
+    final count = connections.length;
+    final up = [
+      for (final (i, c) in connections.indexed)
+        if (_online[i]) c,
+    ];
+    final down = [
+      for (final (i, c) in connections.indexed)
+        if (!_online[i]) c,
+    ];
+    Widget rows(List<MachineConnection> list) => SliverList.builder(
+      itemCount: list.length,
+      itemBuilder: (_, i) => _MachineRow(key: ValueKey(list[i].profile.id), machine: list[i]),
+    );
+    return Scaffold(
+      backgroundColor: ds.bg,
+      body: AppRefresh(
+        onRefresh: context.read<FleetRepository>().retryAll,
+        edgeOffset: SliverLargeTitle.extent(context, hasSubtitle: true),
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            // A page over home, opened from its header: Back returns there.
+            SliverLargeTitle.back(
+              title: 'Machines',
+              subtitle: Text(
+                count == 0
+                    ? 'None yet'
+                    : down.isEmpty
+                    ? countOf(count, 'machine')
+                    : '${up.length} of $count online',
+                style: Type.secondary.copyWith(color: ds.textSecondary),
+              ),
+              actions: [
+                CircleButton(icon: LucideIcons.plus, tooltip: 'Add machine', onPressed: () => openMachineForm(context)),
+              ],
+            ),
+            if (count == 0)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                  child: EmptyState(
+                    icon: HerdrIcons.machines,
+                    title: 'No machines yet',
+                    message:
+                        'Add a machine that runs herdr, rex or herdr-core. You can connect as many as '
+                        'you like and see them all together.',
+                    action: AppButton(
+                      label: 'Add machine',
+                      icon: LucideIcons.plus,
+                      onPressed: () => openMachineForm(context),
+                    ),
+                  ),
+                ),
+              )
+            else ...[
+              if (up.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: SectionLabel(label: 'Online', count: up.length),
+                ),
+                rows(up),
+              ],
+              if (down.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: SectionLabel(label: 'Not connected', count: down.length),
+                ),
+                rows(down),
+              ],
+              const SliverToBoxAdapter(child: MachineOfferRows()),
+              SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + Gap.xl)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One machine: the name in Martian, what it runs, and its link as a word on
+/// the right (Unslop's Machines: a word reads where a dot had to be learned).
+/// It is a local row because the problem panel sits under the text, which
+/// [ListRow] cannot express.
 class _MachineRow extends StatelessWidget {
   const _MachineRow({super.key, required this.machine});
 
   final MachineConnection machine;
 
-  static const _tile = RowMetrics.leadingExtent;
-  static const _gap = RowMetrics.gap;
   static const _inset = PressRow.inset;
+
+  /// The link in one short word, loud only when it needs the person.
+  static (String, Color) _word(Ds ds, LinkState state) => switch (state) {
+    LinkState.online => ('live', ds.textMuted),
+    LinkState.connecting => ('connecting', ds.working),
+    LinkState.reconnecting => ('reconnecting', ds.working),
+    LinkState.attention => ('attention', ds.blockedText),
+    LinkState.approval => ('approve', ds.blockedText),
+    LinkState.offline => ('offline', ds.textTertiary),
+    LinkState.disabled => ('off', ds.textTertiary),
+  };
 
   void _open(BuildContext context) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MachineScreen(machine: machine)));
@@ -150,7 +234,8 @@ class _MachineRow extends StatelessWidget {
     final problem = state == LinkState.attention || state == LinkState.reconnecting;
     final approval = machine.approvalUrl;
     final changed = hostKeyChanged(machine);
-    final indent = Gap.gutter + _tile + _gap;
+    const indent = Gap.gutter;
+    final (word, wordInk) = _word(ds, state);
 
     final semantic = [p.label, state.label, if (waiting > 0) needYou(waiting)].join(', ');
 
@@ -176,13 +261,6 @@ class _MachineRow extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(Gap.gutter - _inset, Gap.md, Gap.gutter - _inset - Gap.sm, Gap.md),
           child: Row(
             children: [
-              // The link state is the one thing that tells machines apart
-              // at a glance, so it leads the row.
-              SizedBox(
-                width: _tile,
-                child: Center(child: LinkDot(state: state)),
-              ),
-              const SizedBox(width: _gap),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -198,7 +276,8 @@ class _MachineRow extends StatelessWidget {
                     ),
                     Padding(
                       padding: const EdgeInsets.only(top: Gap.hair),
-                      child: _Subtitle(machine: machine),
+                      // On a narrow phone or with large text the word leads this line, so the name keeps the width.
+                      child: _Subtitle(machine: machine, word: roomy ? null : (word, wordInk)),
                     ),
                   ],
                 ),
@@ -211,6 +290,7 @@ class _MachineRow extends StatelessWidget {
                 const SizedBox(width: Gap.xs),
                 Text(waiting > 99 ? '99+' : '$waiting', style: Type.count.copyWith(color: ds.blockedText)),
               ],
+              if (roomy) ...[const SizedBox(width: Gap.sm), Text(word, style: Mono.fact.copyWith(color: wordInk))],
               if (!p.enabled && roomy) ...[const SizedBox(width: Gap.sm), enable],
               const SizedBox(width: Gap.xs),
               CircleButton(
@@ -225,12 +305,12 @@ class _MachineRow extends StatelessWidget {
         ),
         if (!p.enabled && !roomy)
           Padding(
-            padding: EdgeInsets.only(left: indent, right: Gap.gutter, bottom: Gap.md),
+            padding: const EdgeInsets.only(left: indent, right: Gap.gutter, bottom: Gap.md),
             child: Align(alignment: Alignment.centerLeft, child: enable),
           ),
         if (machine.muxDown)
           Padding(
-            padding: EdgeInsets.only(left: indent, right: Gap.gutter, bottom: Gap.md),
+            padding: const EdgeInsets.only(left: indent, right: Gap.gutter, bottom: Gap.md),
             child: StatusPanel(
               color: state.color(ds),
               message: '${p.backend.label} isn’t running on this machine. Start it to bring the agents back.',
@@ -239,7 +319,7 @@ class _MachineRow extends StatelessWidget {
           )
         else if (problem && machine.error != null)
           Padding(
-            padding: EdgeInsets.only(left: indent, right: Gap.gutter, bottom: Gap.md),
+            padding: const EdgeInsets.only(left: indent, right: Gap.gutter, bottom: Gap.md),
             child: StatusPanel(
               color: state.color(ds),
               message: machine.error,
@@ -264,7 +344,7 @@ class _MachineRow extends StatelessWidget {
           ),
         if (approval != null)
           Padding(
-            padding: EdgeInsets.only(left: indent, right: Gap.gutter, bottom: Gap.md),
+            padding: const EdgeInsets.only(left: indent, right: Gap.gutter, bottom: Gap.md),
             child: StatusPanel(
               color: ds.blocked,
               message: 'Tailscale needs you to approve this sign-in.',
@@ -274,19 +354,22 @@ class _MachineRow extends StatelessWidget {
               ),
             ),
           ),
-        Hairline(indent: indent),
+        const Hairline(indent: indent),
       ],
     );
   }
 }
 
-/// The row's second line: how many agents when online, otherwise the state in
-/// words; then the address, cut in the middle so its end (the host's
+/// The row's second line: how many agents when online (the state word on the
+/// right says the rest); then the address, cut in the middle so its end (the host's
 /// domain) and its start (the user and the machine's name) both stay.
 class _Subtitle extends StatelessWidget {
-  const _Subtitle({required this.machine});
+  const _Subtitle({required this.machine, this.word});
 
   final MachineConnection machine;
+
+  /// The link's word and ink, first on the line when the row has no room for it on the right.
+  final (String, Color)? word;
 
   /// Characters of the address kept whole at its end.
   static const _tailKept = 12;
@@ -297,29 +380,29 @@ class _Subtitle extends StatelessWidget {
     final p = machine.profile;
     final state = machine.state;
     final agents = machine.agentPanes.length;
-    // Only the states that need the person are tinted (with the AA text tone,
-    // not the glyph colour); the dot carries the rest.
-    final loud = state == LinkState.attention || state == LinkState.approval;
-    final lead = state == LinkState.online
-        ? (agents == 0 ? 'No agents' : countOf(agents, 'agent'))
-        : p.enabled
-        ? state.label
-        : '${state.label} · not connecting';
+    final count = state == LinkState.online ? (agents == 0 ? 'No agents' : countOf(agents, 'agent')) : null;
+    final word = this.word;
+    final wordStyle = word == null ? null : Mono.fact.copyWith(color: word.$2);
     final address = '${p.username}@${p.host}${p.port == 22 ? '' : ':${p.port}'}';
     final style = Type.secondary.copyWith(color: ds.textMuted);
-    final leadStyle = loud ? Type.secondaryStrong.copyWith(color: ds.blockedText) : style;
+
     final scaler = MediaQuery.textScalerOf(context);
     return LayoutBuilder(
       builder: (context, box) {
-        // The count or state comes first and is cut last; the address gives
-        // way from its middle, and goes when even its end has no room.
-        final room = box.maxWidth - _width('$lead · ', leadStyle, scaler);
+        // The count comes first and is cut last; the address gives way
+        // from its middle, and goes when even its end has no room.
+        final room =
+            box.maxWidth -
+            (word == null ? 0 : _width(word.$1, wordStyle!, scaler)) -
+            _width([if (word != null) '', ?count, ''].join(' · '), style, scaler);
         final shown = middleCut(address, room, (t) => _width(t, style, scaler), tailKept: _tailKept);
         return Text.rich(
           TextSpan(
+            style: style,
             children: [
-              TextSpan(text: lead, style: leadStyle),
-              if (shown != null) TextSpan(text: ' · $shown', style: style),
+              if (word != null) TextSpan(text: word.$1, style: wordStyle),
+              if (count != null) TextSpan(text: word == null ? count : ' · $count'),
+              if (shown != null) TextSpan(text: word == null && count == null ? shown : ' · $shown'),
             ],
           ),
           maxLines: 1,

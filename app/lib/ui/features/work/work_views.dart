@@ -300,7 +300,10 @@ class WorkStatus extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Padding(padding: const EdgeInsets.only(bottom: Gap.hair), child: prWord),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: Gap.hair),
+                      child: prWord,
+                    ),
                   ],
                 ),
                 if (p.grid.isNotEmpty) ...[const SizedBox(height: Gap.sm), WorkBar(progress: p)],

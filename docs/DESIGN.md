@@ -33,8 +33,12 @@ without one gets deleted by the next person who does not understand it.
    ring on every resting row was noise; owner decision), unknown = dashed ring; a call, run or plan step that ended without being
    done adds failed = danger disc with a cross and cancelled = quiet ring with
    a slash (`StatusGlyph.failed`, `.cancelled`: not agent statuses, so
-   `AgentStatus` is unchanged). Readable without colour. A machine's link
-   (`LinkDot`) follows the same rule: online is a quiet filled dot in
+   `AgentStatus` is unchanged). Readable without colour. On the Machines
+   page a machine's link is a word in `Mono.fact` on the right (`live`,
+   `reconnecting`, `offline`, `off`, `attention`, `approve`; Unslop, a word
+   reads where a dot had to be learned), quiet unless it needs the person,
+   and the page splits into Online and Not connected. Elsewhere the link
+   (`LinkDot`) follows the shape rule: online is a quiet filled dot in
    `textTertiary` (health is not news; a green dot on every machine was
    decoration), connecting a ring in the working colour, offline or off a
    quiet ring, and a link that needs the person a blocked ring with a dot.
