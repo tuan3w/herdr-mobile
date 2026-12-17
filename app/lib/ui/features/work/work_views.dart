@@ -782,9 +782,16 @@ class _WorkRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: Gap.sm),
+              // The state is a fact, in Martian like every fact in the ledger; what is moving is bright.
               Text(
                 r.status,
-                style: Type.captionStrong.copyWith(color: r.status == 'blocked' ? ds.blockedText : ds.textSecondary),
+                style: Mono.fact.copyWith(
+                  color: switch (r.status) {
+                    'blocked' => ds.blockedText,
+                    'active' => ds.text,
+                    _ => ds.textMuted,
+                  },
+                ),
               ),
             ],
           ),
@@ -804,7 +811,7 @@ class _WorkRow extends StatelessWidget {
                 const SizedBox(width: Gap.sm),
                 Text(
                   p.phases > 1 ? '${p.phase}/${p.phases} · ${p.done}/${p.total}' : '${p.done}/${p.total}',
-                  style: Mono.small.copyWith(color: ds.textSecondary),
+                  style: Mono.fact.copyWith(color: ds.textSecondary),
                 ),
               ],
             ],
