@@ -200,10 +200,7 @@ class SessionStateTime extends StatelessWidget {
     final blocked = boardStatus(session) == AgentStatus.blocked;
     // Say it once: the glyph names the state; the time takes the status's
     // colour and weight only when the person is needed.
-    final style = (blocked ? Type.captionStrong : Type.caption).copyWith(
-      color: blocked ? ds.blockedText : ds.textMuted,
-      fontFeatures: Type.tabular,
-    );
+    final style = (blocked ? Mono.factStrong : Mono.fact).copyWith(color: blocked ? ds.blockedText : ds.textMuted);
     Widget label(DateTime now) {
       final text = sessionStateLabel(session, now);
       if (text.isEmpty) return const SizedBox.shrink();

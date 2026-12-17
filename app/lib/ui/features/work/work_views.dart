@@ -61,12 +61,19 @@ String agoWord(Duration d) => d.inMinutes < 1
     ? '${d.inHours}h ago'
     : '${d.inDays}d ago';
 
-/// One 4px segment per task, phases 4px apart: verified, ticked, open, and the
-/// task the work is on.
+/// The ruler: one 4 dp vertical tick per task across the full width (verified,
+/// ticked, open), the task the work is on taller and in the working colour,
+/// phases a wider gap apart. Owner pick (2026-12-17, Antialgorithm's ruler):
+/// tall ticks read at a glance where 4 dp segments blurred into a line. A plan
+/// too long for the width thins its ticks rather than overflow.
 class WorkBar extends StatelessWidget {
   const WorkBar({super.key, required this.progress});
 
   final WorkProgress progress;
+
+  static const _tick = Gap.xs;
+  static const _low = 10.0;
+  static const height = 18.0;
 
   @override
   Widget build(BuildContext context) {
@@ -80,33 +87,39 @@ class WorkBar extends StatelessWidget {
             WorkMark.ticked => Color.lerp(ds.done, ds.surface, .5)!,
             WorkMark.open => ds.border,
           };
+    final tasks = grid.fold(0, (n, p) => n + p.length);
     return ExcludeSemantics(
       child: SizedBox(
-        height: Gap.xs,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var p = 0; p < grid.length; p++) ...[
-              if (p > 0) const SizedBox(width: Gap.xs),
-              Expanded(
-                flex: grid[p].isEmpty ? 1 : grid[p].length,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var t = 0; t < grid[p].length; t++) ...[
-                      if (t > 0) const SizedBox(width: Gap.hair),
-                      Expanded(
-                        child: DecoratedBox(
-                          // design-lint: allow(raw-radius) a thin task segment: Radii.xs would round it into a pill
-                          decoration: BoxDecoration(color: ink(p, t), borderRadius: BorderRadius.circular(1)),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ],
+        height: height,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // At most half of each task's share, so a tick never touches the next.
+            final room = box.maxWidth - Gap.sm * (grid.length - 1);
+            final w = tasks == 0 ? _tick : (room / tasks / 2).clamp(1.0, _tick);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                for (var p = 0; p < grid.length; p++) ...[
+                  if (p > 0) const SizedBox(width: Gap.sm),
+                  Expanded(
+                    flex: grid[p].isEmpty ? 1 : grid[p].length,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        for (var t = 0; t < grid[p].length; t++)
+                          SizedBox(
+                            width: w,
+                            height: current == (p, t) ? height : _low,
+                            child: ColoredBox(color: ink(p, t)),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -165,7 +178,7 @@ class WorkLine extends StatelessWidget {
                   ],
                 ],
               ),
-              if (p != null && p.grid.isNotEmpty) ...[const SizedBox(height: Gap.xs + Gap.hair), WorkBar(progress: p)],
+              if (p != null && p.grid.isNotEmpty) ...[const SizedBox(height: Gap.sm), WorkBar(progress: p)],
               if (showNow && now != null) ...[
                 const SizedBox(height: Gap.xs + Gap.hair),
                 Text.rich(

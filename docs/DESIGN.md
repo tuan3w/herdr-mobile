@@ -1,8 +1,11 @@
 # Design language
 
 herdr mobile is deliberately **not Material**, and it looks like desktop herdr:
-the same graphite palette, status colours and Geist type, dark only (owner
-decision, 2026-12: the phone and the desktop are one product). The layout
+dark only (owner decision, 2026-12: the phone and the desktop are one
+product). Its look is the ledger (owner pick 2026-12-17, the Unslop direction
+in `docs/design/redesign-2026-12`): near-black, grey hairlines, square boxes,
+Instrument Sans for words and Martian Mono for facts, and one amber slab for
+the one thing that needs the person. The layout
 references are Notion mobile (flat rows, bold page titles, soft tinted tiles
 and chips, floating pills) and Linear mobile (a surface ladder, hairlines,
 status as shape, one accent used sparingly). Telegram Android is the
@@ -19,7 +22,7 @@ without one gets deleted by the next person who does not understand it.
 1. **Content is the interface.** No cards around list items: flat rows divided
    by hairlines. Containers (the terminal, panels, sheets, the agent card that
    holds answers) are the exception.
-2. **Type does the hierarchy.** Geist (desktop herdr's), size + weight + tracking as one token.
+2. **Type does the hierarchy.** Instrument Sans (Inter for what it lacks, such as Vietnamese), size + weight + tracking as one token.
    A screen never sets a weight; it picks the role (`Type.label` or
    `Type.labelStrong`). Sentence case, never letterspaced caps.
 3. **One accent** (`Ds.accent`). It marks the selected chip or segment, the one
@@ -110,28 +113,28 @@ named by its role, so every timing lives in `motion.dart` and is tuned there.
 
 ### Colour roles
 
-One palette, `Ds.ink`: desktop herdr's graphite theme, sampled from a live
-herdr-app (chrome, background, raised, its three text tiers) and its mods'
-status colours. Where a sampled value missed a contrast floor below, it was
+One palette, `Ds.ink`: the ledger (near-black, grey hairlines, amber for
+needs you, quiet blue for working), plus `Ds.ask`, the amber slab the docked
+ask is drawn on (a light palette: ink on amber, its primary answer ink-filled). Where a sampled value missed a contrast floor below, it was
 lifted a step and says so in `tokens.dart`.
 
 | Role | Ink | Desktop | Use |
 | --- | --- | --- | --- |
-| `bg` | `#0E1311` | chrome | page |
-| `surface` | `#151C19` | background | raised: sheets, inputs, floating bars, the terminal |
-| `fill` / `fillPressed` | `#242826` / `#2A302E` | raised | controls, panels in content |
-| `hairline` | `#232927` | border | dividers |
-| `border` | `#2F3633` | | decorative outline: diagram boxes, table rules, quote bars |
-| `controlBorder` | `#656B68` | | the edge of a field or picker (3:1 on `surface`, WCAG 1.4.11) |
-| `text` | `#EEEEEF` | foreground | titles, values |
-| `textSecondary` / `textMuted` | `#979A99` | muted | subtitles, labels, meta lines, counts |
-| `textTertiary` | `#707573` | dim, lifted from `#676C6A` for 3:1 on `fill` | icons, chevrons, rings, a disabled label: never live text |
-| `accent` / `accentText` | `#EEEEEF` / `#8FB3FF` | foreground / link blue | the accent (a primary button is light on dark, as on desktop); as text |
-| `blocked` / `working` / `done` / `danger` | `#F0B44C` `#6AA7FF` `#7FC99A` `#F06A63` | needs you, working, done, failed | status shapes |
-| `blockedText` / `dangerText` | `#F0B44C` / `#F06A63` | | status words |
+| `bg` | `#0B0C0C` | | page |
+| `surface` | `#131414` | | raised: sheets, inputs, floating bars, the terminal |
+| `fill` / `fillPressed` | `#1B1C1C` / `#232525` | | controls, panels in content |
+| `hairline` | `#232525` | | dividers |
+| `border` | `#2F3232` | | decorative outline: diagram boxes, table rules, quote bars |
+| `controlBorder` | `#6A6D6D` | | the edge of a field or picker (3:1 on `surface`, WCAG 1.4.11) |
+| `text` | `#ECECE8` | | titles, values |
+| `textSecondary` / `textMuted` | `#A3A6A3` | | subtitles, labels, meta lines, counts |
+| `textTertiary` | `#7D8082` | | icons, chevrons, rings, a disabled label: never live text |
+| `accent` / `accentText` | `#ECECE8` / `#8FB0D6` | | the accent (a primary button is light on dark, as on desktop); as text |
+| `blocked` / `working` / `done` / `danger` | `#F2B13C` `#8FB0D6` `#86B896` `#EF6B6B` | | status shapes |
+| `blockedText` / `dangerText` | `#F2B13C` / `#F27B7B` | | status words |
 | `pressTint` | white 4.3% | | a pressed row on any surface |
 | `textChip` | white 3% | | the chip behind inline code in text; translucent so a selection shows through |
-| `inverseSurface` / `onInverse` / `inverseAccent` | `#262B29` / `#EEEEEF` / `#8FB3FF` | | toasts, tooltips |
+| `inverseSurface` / `onInverse` / `inverseAccent` | `#262828` / `#ECECE8` / `#8FB0D6` | | toasts, tooltips |
 
 Getters: `wash(c)` (16%: a state's panel, strip or primed
 chip), `washPressed(c)`, `armedEdge(c)` (55%), `blockedWash` (the question),
@@ -181,7 +184,9 @@ row once, never its glyph as well.
 | `h1` / `h2` / `h3` | 22 / 700, 18.5 / 600, 16 / 600 | Markdown headings |
 | `bodyStrong` | 15 / 600 | a Markdown heading below level 3 |
 
-Mono (JetBrains Mono, ligatures off): `Mono.small` 11.5 (log tails, ids),
+Facts in the interface (times, counts, progress, a state word) are Martian
+Mono: `Mono.fact` / `Mono.factStrong`, and `Type.count`. Code and the
+terminal stay JetBrains Mono. Mono (JetBrains Mono, ligatures off): `Mono.small` 11.5 (log tails, ids),
 `Mono.base` 12.5 (commands, paths, code), `Mono.input`
 13.5 (typed shell text, key caps, a question's subject: what an answer
 approves is the largest thing on its wash), `Mono.preview` 11 (a card's terminal
@@ -197,11 +202,11 @@ own fallback drew Claude Code's `⏵⏵ auto mode on` as `▯▯ auto mode on`.
 - `Gap`: `hair` 2 (optical nudges, two stacked lines), `xs` 4, `sm` 8, `md` 12,
   `lg` 16, `xl` 24, `xxl` 32; page gutter 20. Off-grid values (6, 10, 14...)
   snapped to it.
-- `Radii`: `xs` 6 (tiles, thumbnails, tooltips), `sm` 10 (controls, chips,
-  pressed rows, the question wash), `md` 14 (panels, the agent card, toasts),
-  `lg` 20 (sheets), `pill`. Eleven radii within 5 dp of each other collapsed to
-  these: one-dp steps were invisible and drifted. A nested shape takes the outer
-  radius minus the inset.
+- `Radii`: the roles `xs` (tiles, thumbnails, tooltips), `sm` (controls,
+  chips, pressed rows, the question wash), `md` (panels, the agent card,
+  toasts) and `lg` (sheets) are all 0: the ledger is square, every box a
+  hairline rectangle. Only `pill` rounds (dots, badges, grabbers). The roles
+  stay so a screen still says what a shape is.
 - `IconSize`: `inline` 14, `row` 16 (and every chevron), `bar` 18, `lead` 20
   (a row's status glyph), `nav` 24 (the batch bar, the attach sheet's bars), `empty` 28, `hero` 48.
 - **Drawn icons** (`HerdrIcons`, `herdr_icons.dart`, generated with its font by
@@ -386,7 +391,7 @@ is intended.
 
 Renderers live outside the kit: `ui/render/markdown/` (one Markdown renderer,
 `docs/screens/markdown.md`) and `ui/render/terminal/`. Non-visual helpers
-(`TapGuardState`, `SettleGate`, `StepClock`, `DeepLinks`) live in
+(`TapGuardState`, `StepClock`, `DeepLinks`) live in
 `ui/support/`.
 
 ### Sheets

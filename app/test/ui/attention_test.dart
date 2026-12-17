@@ -146,22 +146,31 @@ void main() {
 
     testWidgets('the board runs Needs you, Working, To review, then Idle', (tester) async {
       final h = await BoardHarness.create([
-        _machine('a', [_pane(1, 'idle'), _pane(2, 'working'), _pane(3, 'done'), _pane(4, 'blocked')]),
+        _machine('a', [
+          _pane(1, 'idle'),
+          _pane(2, 'working'),
+          _pane(3, 'done'),
+          _pane(4, 'blocked'),
+          _pane(5, 'blocked'),
+        ]),
       ]);
       await pumpBoard(tester, h, height: _tall);
 
+      // Task 4 waits longest: it is the card in the dock, below the list. A
+      // lone waiting agent would have no Needs you header, so two wait.
       Finder section(String label) => find.widgetWithText(SectionLabel, label);
       final ys = [
         _top(tester, section('Needs you')),
-        _top(tester, _card('task 4')),
+        _top(tester, _row('task 5')),
         _top(tester, section('Working')),
         _top(tester, _row('task 2')),
         _top(tester, section('To review')),
         _top(tester, _row('task 3')),
         _top(tester, section('Idle')),
         _top(tester, _row('task 1')),
+        _top(tester, _card('task 4')),
       ];
-      expect(ys, orderedEquals([...ys]..sort()), reason: 'top to bottom');
+      expect(ys, orderedEquals([...ys]..sort()), reason: 'top to bottom, the ask docked last');
       expect(ys.toSet(), hasLength(ys.length));
       await teardownBoard(tester, h);
     });
@@ -290,9 +299,9 @@ void main() {
       final y = [
         for (final i in [1, 2, 3]) _top(tester, find.text('task $i')),
       ];
-      expect(_card('task 2'), findsOneWidget, reason: 'the longest waiting is the one in front');
-      expect(y[1], lessThan(y[0]), reason: '20 minutes above 5');
-      expect(y[0], lessThan(y[2]), reason: '5 minutes above 1');
+      expect(_card('task 2'), findsOneWidget, reason: 'the longest waiting is the one in front, docked');
+      expect(y[0], lessThan(y[2]), reason: '5 minutes above 1 in the list');
+      expect(y[2], lessThan(y[1]), reason: 'the 20 minutes is the card under the list');
       await teardownBoard(tester, h);
     });
 
@@ -399,23 +408,28 @@ void main() {
       expect(find.byType(AgentCard), findsOneWidget, reason: 'one decision in front');
       expect(_card('task 1'), findsOneWidget, reason: 'the longest waiting');
       expect(find.byType(AgentCompactRow), findsNWidgets(4), reason: 'the other two waiting are named in rows');
-      expect(_top(tester, _row('task 2')), greaterThan(_top(tester, _card('task 1'))));
+      expect(
+        _top(tester, _row('task 2')),
+        lessThan(_top(tester, _card('task 1'))),
+        reason: 'the card is docked under the list',
+      );
       await teardownBoard(tester, h);
     });
 
     testWidgets('Needs you cannot be folded; Working can', (tester) async {
       final h = await BoardHarness.create([
-        _machine('a', [_pane(1, 'blocked'), _pane(2, 'working')]),
+        _machine('a', [_pane(1, 'blocked'), _pane(2, 'blocked'), _pane(3, 'working')]),
       ]);
       await pumpBoard(tester, h, height: _tall);
 
       await tester.tap(find.widgetWithText(SectionLabel, 'Needs you'));
       await settle(tester);
       expect(_card('task 1'), findsOneWidget, reason: 'still there');
+      expect(_row('task 2').hitTestable(), findsOneWidget, reason: 'the section did not fold');
 
       await tester.tap(find.byKey(const ValueKey('header/working')));
       await settle(tester);
-      expect(_row('task 2').hitTestable(), findsNothing, reason: 'the section folds');
+      expect(_row('task 3').hitTestable(), findsNothing, reason: 'the section folds');
       await teardownBoard(tester, h);
     });
 

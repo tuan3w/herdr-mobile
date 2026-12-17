@@ -1,7 +1,7 @@
 // The composer's field and the round buttons inside it: whatever the text
 // size, the buttons are centred on the field's one line, sit the same distance
-// from the edge on both sides and from the top and bottom, and the field's
-// corner is concentric with them. (At a larger font the field grows; the
+// from the edge on both sides and from the top and bottom. The field is square
+// (the ledger), so there is no corner to match. (At a larger font the field grows; the
 // buttons used to stay glued to its bottom edge and look low.)
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +19,7 @@ Finder get _field => find.ancestor(
 
 void main() {
   for (final scale in [1.0, 1.1, 1.3, 1.6]) {
-    testWidgets('buttons are centred in the field and its corner is concentric, text x$scale', (tester) async {
+    testWidgets('buttons are centred in the field, the same gap on every side, text x$scale', (tester) async {
       tester.view
         ..physicalSize = const Size(412, 892) * 2
         ..devicePixelRatio = 2;
@@ -38,8 +38,6 @@ void main() {
       await tester.pump(Dwell.tapGuard);
 
       final field = tester.getRect(_field.first);
-      final decoration = (tester.widget<Container>(_field.first).decoration! as BoxDecoration);
-      final radius = (decoration.borderRadius! as BorderRadius).topLeft.x;
       final send = tester.getRect(find.byKey(const ValueKey('send')));
       // The attach button is the first button in the field, 44 dp square.
       final attach = tester.getRect(find.bySemanticsLabel('Attach'));
@@ -55,8 +53,6 @@ void main() {
       final top = send.center.dy - disc / 2 - field.top;
       expect(left, closeTo(right, 0.6), reason: 'the same gap on both sides');
       expect(top, closeTo(left, 0.6), reason: 'the same gap above as at the sides');
-      // A stadium: the corner is the disc's radius plus that gap.
-      expect(radius, closeTo(disc / 2 + left, 0.6), reason: 'concentric corner');
     });
   }
 }

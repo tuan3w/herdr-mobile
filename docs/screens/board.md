@@ -28,10 +28,17 @@ It answers both from the header and keeps everything else quiet.
   card in front is the whole walk). The header keeps the action's 44 dp box
   when it has none, so a second agent starting to wait moves nothing under
   the thumb.
-- **One decision in front, every other agent a row.** The first agent of
-  Needs you that can be answered is an `AgentCard` with its answers (and,
-  when no question is read, the end of its terminal and `Reply…`); every
-  other agent, waiting or not, is a one-line `AgentCompactRow`. There is no
+- **One decision in front, docked under the thumb; every other agent a row.**
+  The first agent of Needs you that can be answered is an `AgentCard` with
+  its answers (and, when no question is read, the end of its terminal and
+  `Reply…`), docked at the bottom of the screen on the amber slab (`Ds.ask`,
+  `_AskDock`) over the system inset, and gone from the list so it never
+  shows twice (a Needs you holding only it loses its header too). It grows in
+  when a question arrives and folds when answered; the list above shrinks and
+  nothing in it moves. Picking hands the bottom to the batch bar. Every other
+  agent, waiting or not, is a one-line `AgentCompactRow`. Why (owner pick
+  2026-12-17): the answer sits where the thumb already is. Known: at 320 dp
+  and 1.6x text the dock covers most of the screen (accepted for now). There is no
   density setting. Why (owner decision): the `Cards` density (`BoardDensity`,
   Settings, Look, Agent list) drew eleven idle agents as bordered cards each
   with `Reply…`, and the owner could not tell what to look at. It went with
@@ -47,8 +54,8 @@ It answers both from the header and keeps everything else quiet.
 - **No bar under home.** There is no tab bar (it held Agents, Machines and
   Settings). Why (owner decision): most of the time the person cares about
   agents, not machines; home is the app, chrome costs focus, and the bar
-  covered the end of the list. The list ends `Gap.xl` above the bottom inset;
-  the batch bar is the only bottom bar, and only while picking (the list then
+  covered the end of the list. The list ends `Gap.xl` above the bottom inset
+  (or above the dock, which takes the inset itself); the batch bar is the only bottom bar, and only while picking (the list then
   keeps its room). Re-tapping the Agents tab used to scroll the board to the
   top; that gesture went with the tab, and nothing replaces it: the calm
   board is short (Idle folds, sections fold) and a fling is one gesture,
@@ -304,9 +311,9 @@ Nothing moves or appears under the thumb and takes a tap at once. `tapGuard`
 (450 ms, `Dwell.tapGuard`, `ui/support/tap_guard.dart`) is the one guard: a permission request, a
 question, the triage sheet's next agent and the session composer's Stop (which
 sits beside Send) take no tap for that long, and their answers are dimmed
-(`TapGuardState`). On the board, `SettleGate` closes the same way for every
-card's answers when a card above the last answerable one came, went or was
-re-ordered (a card appended below moves nothing). In the triage sheet an
+(`TapGuardState`). The board needs no gate of its own: the one card is in
+the dock, which nothing above can move, and the card arms its own guard
+(below). A new agent in front is a new card, so its guard arms again. In the triage sheet an
 answered agent stays in view with `Sent: ...` for 700 ms before the walk moves
 on, the last answer shows `All clear` for 900 ms, and `esc` / `enter` move
 through a menu without ever moving the walk. A new permission request or
@@ -318,7 +325,7 @@ its question changes (one arriving, a new one right after `Sent`, one found by
 the re-read below) and each time the card changes height while it shows answers
 (it grows as a question arrives, its title wraps): `TapGuardState` on the card,
 re-armed on every layout that changed its size, checked in the chip and again
-in the handler, alongside the board's `SettleGate`. Why: the chips are pinned to
+in the handler. Why: the chips are pinned to
 the card's bottom, so a card that grows moves them, and a question that changes
 in place puts a new answer exactly where the thumb was; the second tap of a
 double tap on `1. Yes` used to answer the next question with its `1`.

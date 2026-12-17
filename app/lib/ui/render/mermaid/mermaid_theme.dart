@@ -34,7 +34,7 @@ core.MermaidTheme mermaidThemeOf(Ds ds) {
     titleColor: _c(ds.textSecondary),
     edgeLabelBackground: _c(ds.surface),
     // shortcut: labels stay in Inter because the layout measures with Inter's
-    // advance widths (inter_metrics.dart); regenerate them for Geist to switch.
+    // advance widths (inter_metrics.dart); regenerate them for Instrument Sans to switch.
     fontFamily: 'Inter',
     // design-lint: allow(raw-type) the engine's own size field, in the layout's units, not a TextStyle
     fontSize: mermaidFontSize,

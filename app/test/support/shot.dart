@@ -20,7 +20,13 @@ Future<void> loadAppFonts() async {
     await loader.load();
   }
 
-  await load('Geist', const ['Geist-Regular.ttf', 'Geist-Medium.ttf', 'Geist-SemiBold.ttf', 'Geist-Bold.ttf']);
+  await load('InstrumentSans', const [
+    'InstrumentSans-Regular.ttf',
+    'InstrumentSans-Medium.ttf',
+    'InstrumentSans-SemiBold.ttf',
+    'InstrumentSans-Bold.ttf',
+  ]);
+  await load('MartianMono', const ['MartianMono-Regular.ttf', 'MartianMono-Medium.ttf']);
   await load('Inter', const ['Inter-Regular.ttf', 'Inter-Medium.ttf', 'Inter-SemiBold.ttf', 'Inter-Bold.ttf']);
   await load('JetBrainsMono', const [
     'JetBrainsMono-Regular.ttf',

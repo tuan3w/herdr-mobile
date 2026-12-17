@@ -139,7 +139,8 @@ class ListRow extends StatelessWidget {
   /// A third, quieter line. Screens usually fold it into [subtitle].
   final String? subtitle2;
 
-  /// Under the texts, in their column (a board row's work line).
+  /// Under the texts, from their edge to the row's end, under [trailing] too
+  /// (a board row's work line: its ruler gets the whole width).
   final Widget? below;
   final Widget? trailing;
   final VoidCallback? onTap;
@@ -205,7 +206,6 @@ class ListRow extends StatelessWidget {
               style: Type.secondary.copyWith(color: ds.textMuted),
             ),
           ),
-        ?below,
       ],
     );
     Widget dimLeading(Widget w) => dim ? Opacity(opacity: _dimLeading, child: w) : w;
@@ -214,33 +214,49 @@ class ListRow extends StatelessWidget {
       onLongPress: onLongPress,
       semanticLabel: semanticLabel,
       padding: const EdgeInsets.symmetric(horizontal: Gap.gutter - PressRow.inset).add(padding),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Row(
-              crossAxisAlignment: leadingOnTitle ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-              children: [
-                if (leading != null) ...[
-                  if (leadingOnTitle)
-                    _TitleLineSlot(width: leadingExtent, lineHeight: titleLine, child: dimLeading(leading!))
-                  else
-                    SizedBox(
-                      width: leadingExtent,
-                      child: Center(child: dimLeading(leading!)),
-                    ),
-                  const SizedBox(width: _leadingGap),
+      child: _withBelow(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Row(
+                crossAxisAlignment: leadingOnTitle ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                children: [
+                  if (leading != null) ...[
+                    if (leadingOnTitle)
+                      _TitleLineSlot(width: leadingExtent, lineHeight: titleLine, child: dimLeading(leading!))
+                    else
+                      SizedBox(
+                        width: leadingExtent,
+                        child: Center(child: dimLeading(leading!)),
+                      ),
+                    const SizedBox(width: _leadingGap),
+                  ],
+                  Expanded(child: text),
                 ],
-                Expanded(child: text),
-              ],
+              ),
             ),
-          ),
-          if (trailing != null) ...[const SizedBox(width: Gap.md), trailing!],
-        ],
+            if (trailing != null) ...[const SizedBox(width: Gap.md), trailing!],
+          ],
+        ),
       ),
     );
     return row;
   }
+
+  Widget _withBelow(Widget main) => below == null
+      ? main
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            main,
+            Padding(
+              padding: EdgeInsets.only(left: leading == null ? 0 : leadingExtent + _leadingGap),
+              child: below,
+            ),
+          ],
+        );
 }
 
 /// Fixed-width slot whose child is centred on the first text line when it is
@@ -363,28 +379,49 @@ class SectionLabel extends StatelessWidget {
               if (leading != null) ...[leading!, const SizedBox(width: Gap.sm)],
               // Label, count and chevron share the leftover width; only the label
               // yields (ellipsis), so counts and the chevron are never truncated.
+              // A hairline runs on to the end of the line (the ledger's rule)
+              // when the label fits whole.
               Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: AnimatedDefaultTextStyle(
-                        duration: Motion.pressing(pressed),
-                        curve: Motion.easeOut,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Type.labelStrong.copyWith(color: pressed ? ds.text : ds.textSecondary),
-                        child: Text(label),
-                      ),
-                    ),
-                    if (count != null) ...[
-                      const SizedBox(width: Gap.sm),
-                      Text(
-                        '$count',
-                        style: Type.label.copyWith(color: ds.textMuted, fontFeatures: Type.tabular),
-                      ),
-                    ],
-                    if (expanded != null) ...[const SizedBox(width: Gap.xs), Caret(open: expanded!)],
-                  ],
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final labelStyle = Type.labelStrong.copyWith(color: pressed ? ds.text : ds.textSecondary);
+                    final painter = TextPainter(
+                      text: TextSpan(text: label, style: labelStyle),
+                      textDirection: Directionality.of(context),
+                      textScaler: MediaQuery.textScalerOf(context),
+                      maxLines: 1,
+                    )..layout();
+                    final countText = count == null
+                        ? null
+                        : Text('$count', style: Type.count.copyWith(color: ds.textMuted));
+                    final rest = [
+                      if (countText != null) ...[const SizedBox(width: Gap.sm), countText],
+                      if (expanded != null) ...[const SizedBox(width: Gap.xs), Caret(open: expanded!)],
+                    ];
+                    // Count and caret at their widest, and room for a rule worth drawing.
+                    final restWidth =
+                        (count == null ? 0 : Gap.sm + Gap.xxl) + (expanded == null ? 0 : Gap.xs + IconSize.row);
+                    final ruled = painter.width + restWidth + Gap.md + Gap.lg <= box.maxWidth;
+                    painter.dispose();
+                    final text = AnimatedDefaultTextStyle(
+                      duration: Motion.pressing(pressed),
+                      curve: Motion.easeOut,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: labelStyle,
+                      child: Text(label),
+                    );
+                    return Row(
+                      children: [
+                        if (ruled) text else Flexible(child: text),
+                        ...rest,
+                        if (ruled) ...[
+                          const SizedBox(width: Gap.md),
+                          Expanded(child: Container(height: 1, color: ds.hairline)),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ),
               if (trailing != null) ...[const SizedBox(width: Gap.sm), trailing!],

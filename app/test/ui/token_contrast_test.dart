@@ -22,8 +22,7 @@ double contrast(Color a, Color b) {
 }
 
 void main() {
-  for (final ds in [Ds.ink]) {
-    final name = ds.isDark ? 'ink' : 'paper';
+  for (final (name, ds) in [('ink', Ds.ink), ('ask', Ds.ask)]) {
     final surfaces = {'bg': ds.bg, 'surface': ds.surface, 'fill': ds.fill, 'fillPressed': ds.fillPressed};
 
     test('$name: the three text tiers reach 4.5:1 on bg, surface, fill and fillPressed', () {
@@ -61,19 +60,22 @@ void main() {
       }
     });
 
-    test('$name: the toast is readable: words, action, and the kind marks as shapes', () {
-      expect(contrast(ds.onInverse, ds.inverseSurface), greaterThanOrEqualTo(4.5));
-      expect(contrast(ds.inverseAccent, ds.inverseSurface), greaterThanOrEqualTo(4.5));
-      for (final c in [ds.done, ds.danger]) {
-        expect(contrast(c, ds.inverseSurface), greaterThanOrEqualTo(3));
-      }
-      // The status words are never drawn on the inverse surface (a failed
-      // toast says it in `onInverse` with a `danger` mark), so their contrast
-      // there is not a promise; the dark ones happen to hold it too.
-      if (ds.isDark) {
-        expect(contrast(ds.dangerText, ds.inverseSurface), greaterThanOrEqualTo(4.5));
-      }
-    });
+    // The ask slab never hosts a toast: toasts float from the app's root.
+    if (name != 'ask') {
+      test('$name: the toast is readable: words, action, and the kind marks as shapes', () {
+        expect(contrast(ds.onInverse, ds.inverseSurface), greaterThanOrEqualTo(4.5));
+        expect(contrast(ds.inverseAccent, ds.inverseSurface), greaterThanOrEqualTo(4.5));
+        for (final c in [ds.done, ds.danger]) {
+          expect(contrast(c, ds.inverseSurface), greaterThanOrEqualTo(3));
+        }
+        // The status words are never drawn on the inverse surface (a failed
+        // toast says it in `onInverse` with a `danger` mark), so their contrast
+        // there is not a promise; the dark ones happen to hold it too.
+        if (ds.isDark) {
+          expect(contrast(ds.dangerText, ds.inverseSurface), greaterThanOrEqualTo(4.5));
+        }
+      });
+    }
   }
 
   test('selected output on the dark terminal keeps 7:1 with its text', () {

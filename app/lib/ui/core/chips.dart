@@ -79,7 +79,7 @@ class AppChip extends StatelessWidget {
               : pressed
               ? ds.fillPressed
               : ds.fill,
-          borderRadius: BorderRadius.circular(Radii.pill),
+          borderRadius: BorderRadius.circular(Radii.sm),
         ),
         // A label wider than the room it is given ends in an ellipsis. A
         // scrolling row gives unbounded room, where a Flexible is not allowed

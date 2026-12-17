@@ -14,6 +14,7 @@ import 'package:herdr_mobile/data/repositories/attention_set.dart';
 import 'package:herdr_mobile/data/repositories/notification_settings.dart';
 import 'package:herdr_mobile/data/services/notifier.dart';
 import 'package:herdr_mobile/ui/core/kit.dart';
+import 'package:herdr_mobile/ui/features/agents/agent_card.dart';
 import 'package:herdr_mobile/ui/features/agents/agent_session_rows.dart';
 import 'package:herdr_mobile/ui/features/agents/reply_sheet.dart';
 import 'package:herdr_mobile/ui/shell/home_shell.dart';
@@ -101,12 +102,14 @@ void main() {
     expect(toReviewCount(tester), 1, reason: 'the finished session, in the status line');
     // The notifier's "need you".
     expect(notifier.glances.last.blocked, 2);
-    // The board's order: longest waiting first, panes and sessions mixed.
+    // The board's order: longest waiting first, panes and sessions mixed. The
+    // first is the card docked under the list; the others follow it as rows.
     final paneTop = _top(tester, find.text('terminal 1'));
     final sessionTop = _top(tester, find.widgetWithText(AgentSessionRow, 'Deploy'));
     final offlineTop = _top(tester, find.text('terminal 2'));
-    expect(paneTop, lessThan(sessionTop));
-    expect(sessionTop, lessThan(offlineTop), reason: 'what cannot be answered comes last');
+    expect(find.widgetWithText(AgentCard, 'terminal 1'), findsOneWidget, reason: 'the longest waiting is the card');
+    expect(sessionTop, lessThan(offlineTop), reason: 'what cannot be answered comes last in the list');
+    expect(offlineTop, lessThan(paneTop), reason: 'the card is docked under the list');
 
     // The triage sheet walks the same two, in the same order, sessions too.
     await tester.tap(find.byKey(const ValueKey('answer-one-by-one')));

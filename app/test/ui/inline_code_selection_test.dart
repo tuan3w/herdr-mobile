@@ -63,8 +63,9 @@ void main() {
       final i = ((at.dy.round() * image.width) + at.dx.round()) * 4;
       inChip = Color.fromARGB(bytes.getUint8(i + 3), bytes.getUint8(i), bytes.getUint8(i + 1), bytes.getUint8(i + 2));
     });
-    // The page is near-white and the chip a faint grey: a highlighted pixel is
-    // far more blue than red.
-    expect(inChip.b - inChip.r, greaterThan(0.1), reason: 'the highlight shows through the chip: $inChip');
+    // The page is the dark ink surface and the chip a faint translucent white:
+    // unhidden, the pixel is neutral (blue - red about 0.004); the selection
+    // highlight shows as a blue tint (about 0.078), so 0.05 tells them apart.
+    expect(inChip.b - inChip.r, greaterThan(0.05), reason: 'the highlight shows through the chip: $inChip');
   });
 }

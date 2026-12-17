@@ -183,7 +183,9 @@ class AnswerChip extends StatelessWidget {
       AnswerChipState.changed => (ds.blockedWash, ds.blockedWash, ds.blockedText, null),
       _ when danger => (ds.wash(ds.danger), ds.washPressed(ds.danger), ds.dangerText, null),
       _ when quiet => (Colors.transparent, ds.fill, ds.textSecondary, null),
-      _ => (ds.fill, ds.fillPressed, ds.text, null),
+      // A square hairline edge (the ledger look): on the ask slab it is what
+      // tells an answer from the slab around it.
+      _ => (ds.fill, ds.fillPressed, ds.text, ds.border),
     };
     final shown = showsHold
         ? _holdText

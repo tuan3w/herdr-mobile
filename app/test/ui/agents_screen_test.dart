@@ -71,13 +71,18 @@ void main() {
             _pane(1, 'idle'),
             _pane(2, 'working'),
             _pane(3, 'blocked'),
+            _pane(4, 'blocked'),
           ], title: (id) => 'task ${id.split('p').last}'),
         ),
       ]);
       await pumpUi(tester, h, height: _tall);
 
+      // Task 3 waits first: it is the card docked under the list. Task 4 is
+      // the row under the Needs you header (a lone waiting agent has none).
+      final docked = find.widgetWithText(AgentCard, 'task 3');
+      expect(docked, findsOneWidget);
       double y(String t) => tester.getTopLeft(_row(t)).dy;
-      expect(y('task 3'), lessThan(y('task 2')));
+      expect(y('task 4'), lessThan(y('task 2')));
       expect(y('task 2'), lessThan(y('task 1')), reason: 'working above idle');
 
       await tester.tap(_section('working'));
@@ -86,7 +91,8 @@ void main() {
       expect(_row('task 1'), findsOneWidget, reason: 'Idle is its own section');
       await tester.tap(find.byKey(const ValueKey('header/blocked')), warnIfMissed: false);
       await settle(tester);
-      expect(_row('task 3'), findsOneWidget, reason: 'Needs you never folds');
+      expect(_row('task 4'), findsOneWidget, reason: 'Needs you never folds');
+      expect(docked, findsOneWidget, reason: 'the ask is never folded away');
 
       await tester.tap(_section('working'));
       await settle(tester);
@@ -646,7 +652,7 @@ void main() {
       // ...and is up to date the moment it returns.
       await tester.binding.handlePopRoute();
       await settle(tester);
-      expect(find.text('Needs you'), findsWidgets);
+      expect(find.byType(AgentCard), findsOneWidget, reason: 'the agent that now waits is docked');
       await teardownUi(tester, h);
     });
   });

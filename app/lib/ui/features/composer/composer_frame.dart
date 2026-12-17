@@ -37,11 +37,10 @@ String composerHint(String? agent, {String? linkWord}) =>
     linkWord ?? (agent == null ? 'Type a command…' : 'Message $agent…');
 
 /// One line of the field is [inner] tall at any text size (the strut fixes the
-/// line). The field is a stadium of that height and the round buttons sit the
-/// same distance from every edge, so its corner is concentric with them
-/// (radius = disc radius + that distance).
+/// line). The field is a square box of that height (the ledger) and its
+/// buttons sit the same distance from every edge.
 class ComposerMetrics {
-  const ComposerMetrics._(this.inner, this.vpad, this.vb, this.radius, this.inset, this.side, this.lineHeightPx);
+  const ComposerMetrics._(this.inner, this.vpad, this.vb, this.inset, this.side, this.lineHeightPx);
 
   factory ComposerMetrics.of(BuildContext context) {
     final line = MediaQuery.textScalerOf(context).scale(Type.body.fontSize!) * composerLineHeight;
@@ -51,7 +50,6 @@ class ComposerMetrics {
       inner,
       (inner - line) / 2,
       (inner - composerButtonHit) / 2,
-      (inner + 2) / 2,
       inset,
       math.max(0.0, inset - 1 - (composerButtonHit - composerButtonSize) / 2),
       line,
@@ -65,7 +63,6 @@ class ComposerMetrics {
 
   /// Vertical padding of a 44 dp button inside one line.
   final double vb;
-  final double radius;
   final double inset;
 
   /// Horizontal padding of a button beside the field.
@@ -75,7 +72,7 @@ class ComposerMetrics {
   final double lineHeightPx;
 }
 
-/// The rounded frame: [field] fills it, [leading] (the paperclip) sits at its
+/// The frame: [field] fills it, [leading] (the paperclip) sits at its
 /// left and [trailing] (the round buttons) at its right.
 class ComposerFrame extends StatelessWidget {
   const ComposerFrame({super.key, required this.field, this.leading, required this.trailing});
@@ -93,7 +90,7 @@ class ComposerFrame extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: composerMinHeight),
       decoration: BoxDecoration(
         color: ds.surface,
-        borderRadius: BorderRadius.circular(m.radius),
+        borderRadius: BorderRadius.circular(Radii.sm),
         border: Border.all(color: ds.hairline),
       ),
       child: Row(
@@ -291,7 +288,7 @@ class ComposerRoundButton extends StatelessWidget {
             width: composerButtonSize,
             height: composerButtonSize,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
+              shape: BoxShape.rectangle,
               color: ready
                   ? (quiet ? (pressed ? ds.fillPressed : ds.fill) : (pressed ? ds.accentPressed : ds.accent))
                   : ds.fill,
