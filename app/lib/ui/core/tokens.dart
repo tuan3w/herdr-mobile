@@ -188,38 +188,70 @@ class Ds extends ThemeExtension<Ds> {
 
   bool get isDark => brightness == Brightness.dark;
 
-  /// Ink: desktop herdr's graphite (chrome, background, raised) and its status colours.
+  /// Ledger: near-black with grey hairlines, one amber for what needs the
+  /// person, quiet blue for work in flight (the Unslop direction, owner pick
+  /// 2026-12-17, `docs/design/redesign-2026-12`).
   static const ink = Ds(
     brightness: Brightness.dark,
-    bg: Color(0xFF0E1311),
-    surface: Color(0xFF151C19),
-    fill: Color(0xFF242826),
-    fillPressed: Color(0xFF2A302E),
-    hairline: Color(0xFF232927),
-    text: Color(0xFFEEEEEF),
-    textSecondary: Color(0xFF979A99),
-    textMuted: Color(0xFF979A99),
-    // Lifted from the desktop's #676C6A and #5C625F, which miss the 3:1
-    // floor on fill and surface (token_contrast_test).
-    textTertiary: Color(0xFF707573),
-    border: Color(0xFF2F3633),
-    controlBorder: Color(0xFF656B68),
-    accent: Color(0xFFEEEEEF),
-    onAccent: Color(0xFF0E1311),
-    accentText: Color(0xFF8FB3FF),
+    bg: Color(0xFF0B0C0C),
+    surface: Color(0xFF131414),
+    fill: Color(0xFF1B1C1C),
+    fillPressed: Color(0xFF232525),
+    hairline: Color(0xFF232525),
+    text: Color(0xFFECECE8),
+    textSecondary: Color(0xFFA3A6A3),
+    textMuted: Color(0xFFA3A6A3),
+    textTertiary: Color(0xFF7D8082),
+    border: Color(0xFF2F3232),
+    controlBorder: Color(0xFF6A6D6D),
+    accent: Color(0xFFECECE8),
+    onAccent: Color(0xFF0B0C0C),
+    accentText: Color(0xFF8FB0D6),
     scrim: Color(0x99000000),
-    blocked: Color(0xFFF0B44C),
-    working: Color(0xFF6AA7FF),
-    done: Color(0xFF7FC99A),
-    danger: Color(0xFFF06A63),
-    blockedText: Color(0xFFF0B44C),
-    // A step lighter than the desktop red: #F06A63 is 4.2:1 on its own wash.
-    dangerText: Color(0xFFF27A73),
+    blocked: Color(0xFFF2B13C),
+    working: Color(0xFF8FB0D6),
+    done: Color(0xFF86B896),
+    danger: Color(0xFFEF6B6B),
+    blockedText: Color(0xFFF2B13C),
+    // A step lighter than danger, for 4.5:1 on its own wash.
+    dangerText: Color(0xFFF27B7B),
     pressTint: Color(0x0BFFFFFF),
-    // A step under fillPressed: #2A302E left a failed toast's red at 4.45:1.
-    inverseSurface: Color(0xFF262B29),
-    onInverse: Color(0xFFEEEEEF),
-    inverseAccent: Color(0xFF8FB3FF),
+    inverseSurface: Color(0xFF262828),
+    onInverse: Color(0xFFECECE8),
+    inverseAccent: Color(0xFF8FB0D6),
+  );
+
+  /// The ask docked at the bottom of the board: an amber slab with ink on
+  /// it, the one loud thing on the screen (owner pick: Unslop's slab, docked
+  /// under the thumb). Its primary answer is ink-filled with amber text.
+  static const ask = Ds(
+    brightness: Brightness.light,
+    bg: Color(0xFFF2B13C),
+    surface: Color(0xFFF2B13C),
+    fill: Color(0xFFE2A434),
+    fillPressed: Color(0xFFD69B31),
+    hairline: Color(0xFFD69B31),
+    text: Color(0xFF161002),
+    textSecondary: Color(0xFF3D2C08),
+    textMuted: Color(0xFF3D2C08),
+    textTertiary: Color(0xFF6B4F12),
+    // Strong, unlike ink's: the answers' edge is what sets them off the slab.
+    border: Color(0xFF6B4F12),
+    controlBorder: Color(0xFF6B4F12),
+    accent: Color(0xFF161002),
+    onAccent: Color(0xFFF2B13C),
+    accentText: Color(0xFF161002),
+    scrim: Color(0x99000000),
+    blocked: Color(0xFF161002),
+    working: Color(0xFF161002),
+    done: Color(0xFF173C20),
+    danger: Color(0xFF6E1407),
+    blockedText: Color(0xFF161002),
+    dangerText: Color(0xFF6E1407),
+    pressTint: Color(0x14000000),
+    inverseSurface: Color(0xFF262828),
+    onInverse: Color(0xFFECECE8),
+    inverseAccent: Color(0xFF8FB0D6),
   );
 
   @override
@@ -307,21 +339,21 @@ abstract final class Gap {
   static const gutter = 20.0;
 }
 
-/// Corner radii: four steps and a pill. One-dp steps (7, 9, 10, 11, 12) were
-/// invisible and drifted, so they collapsed. A shape nested inside another
-/// takes the outer radius minus the inset between them.
+/// Corner radii by role. The ledger look is square: every box is a hairline
+/// rectangle (owner pick, Unslop), so the roles stay and their values are 0;
+/// only [pill] rounds (dots, badges, grabbers).
 abstract final class Radii {
   /// Small tiles and marks: icon tiles, thumbnails, tooltips, checkboxes.
-  static const xs = 6.0;
+  static const xs = 0.0;
 
   /// Controls: buttons, inputs, chips, pressed rows, question washes.
-  static const sm = 10.0;
+  static const sm = 0.0;
 
   /// Panels and floating messages: panels, cards, toasts, empty-state tiles.
-  static const md = 14.0;
+  static const md = 0.0;
 
   /// Sheets.
-  static const lg = 20.0;
+  static const lg = 0.0;
 
   /// Fully round ends (pills, badges, bars, grabbers): any height.
   static const pill = 999.0;
@@ -361,6 +393,11 @@ const monoFamily = 'JetBrainsMono';
 /// because the phone's own fallback drew them as boxes (`▯▯ auto mode on`).
 const monoFallback = ['HerdrSymbols'];
 
+/// Facts in the interface (times, counts, progress, a state word): Martian
+/// Mono, so they line up in a column and read as data, apart from the prose.
+/// Not for terminal or code, which keep [monoFamily]'s cell.
+const factFamily = 'MartianMono';
+
 /// Mono text by role. Ligatures are off: code is read character by character
 /// (`!=` must not become one glyph). The terminal keeps its own, user-sized
 /// style.
@@ -398,6 +435,26 @@ abstract final class Mono {
     fontFeatures: noLigatures,
   );
 
+  /// A fact beside prose: a row's age, a section count, `3/13`, `live`.
+  static const fact = TextStyle(
+    fontFamily: factFamily,
+    fontSize: 12,
+    height: 1.3,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0,
+    fontFeatures: Type.tabular,
+  );
+
+  /// [fact] for the number that is the point (the ask's age on the dock).
+  static const factStrong = TextStyle(
+    fontFamily: factFamily,
+    fontSize: 12,
+    height: 1.3,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0,
+    fontFeatures: Type.tabular,
+  );
+
   /// The terminal preview on a board card.
   static const preview = TextStyle(
     fontFamily: monoFamily,
@@ -409,22 +466,28 @@ abstract final class Mono {
   );
 }
 
-/// Type scale (Geist, as desktop herdr). Sizes are for the default text scale; they grow with the
+/// Type scale (Instrument Sans). Sizes are for the default text scale; they grow with the
 /// system setting. Tracking is size-specific: tight on large text, neutral on
 /// body, never one value for all sizes. Weight comes with the role: a screen
 /// never sets `fontWeight`, it picks the `Strong` variant.
 abstract final class Type {
-  static const family = 'Geist';
+  static const family = 'InstrumentSans';
+
+  /// Instrument Sans has no Vietnamese (`đồng bộ`): Inter, bundled for
+  /// diagrams, draws those letters rather than whatever the phone has.
+  static const fallback = ['Inter'];
 
   static const largeTitle = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 32,
-    height: 1.18,
-    fontWeight: FontWeight.w700,
-    letterSpacing: -0.9,
+    height: 1.25,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -0.64,
   );
   static const title = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 20,
     height: 1.25,
     fontWeight: FontWeight.w600,
@@ -434,6 +497,7 @@ abstract final class Type {
   /// Compact page title in the top bar.
   static const barTitle = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 16,
     height: 1.25,
     fontWeight: FontWeight.w600,
@@ -443,6 +507,7 @@ abstract final class Type {
   /// The name of a thing in a list: an agent, a machine, a file.
   static const row = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 16,
     height: 1.3,
     fontWeight: FontWeight.w500,
@@ -453,6 +518,7 @@ abstract final class Type {
   /// out from the actions around them.
   static const cell = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 16,
     height: 1.3,
     fontWeight: FontWeight.w400,
@@ -462,6 +528,7 @@ abstract final class Type {
   /// Text the person types into a field.
   static const input = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 16,
     height: 1.3,
     fontWeight: FontWeight.w400,
@@ -470,6 +537,7 @@ abstract final class Type {
 
   static const body = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 15,
     height: 1.45,
     fontWeight: FontWeight.w400,
@@ -479,6 +547,7 @@ abstract final class Type {
   /// Secondary text under a row title.
   static const secondary = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 13.5,
     height: 1.35,
     fontWeight: FontWeight.w400,
@@ -488,6 +557,7 @@ abstract final class Type {
   /// [secondary] with weight: a log row's line, an emphasised meta.
   static const secondaryStrong = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 13.5,
     height: 1.35,
     fontWeight: FontWeight.w500,
@@ -497,6 +567,7 @@ abstract final class Type {
   /// Section labels and chips: Notion-style sentence case, not letterspaced caps.
   static const label = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 13,
     height: 1.3,
     fontWeight: FontWeight.w500,
@@ -506,6 +577,7 @@ abstract final class Type {
   /// [label] with weight: section headers, a group's title, a text action.
   static const labelStrong = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 13,
     height: 1.3,
     fontWeight: FontWeight.w600,
@@ -514,6 +586,7 @@ abstract final class Type {
 
   static const button = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 15,
     height: 1.2,
     fontWeight: FontWeight.w600,
@@ -523,6 +596,7 @@ abstract final class Type {
   /// A compact button, a segment of a switch.
   static const buttonCompact = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 13.5,
     height: 1.2,
     fontWeight: FontWeight.w600,
@@ -531,6 +605,7 @@ abstract final class Type {
 
   static const caption = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 12,
     height: 1.3,
     fontWeight: FontWeight.w500,
@@ -540,18 +615,20 @@ abstract final class Type {
   /// [caption] with weight: a diff mark, a small state word.
   static const captionStrong = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 12,
     height: 1.3,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.1,
   );
 
-  /// A count beside a label (`Needs you 1`, a section's total): tabular.
+  /// A count beside a label (`Needs you 1`, a section's total): a fact, in
+  /// [factFamily].
   static const count = TextStyle(
-    fontFamily: family,
+    fontFamily: factFamily,
     fontSize: 12,
     height: 1.2,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w400,
     letterSpacing: 0,
     fontFeatures: tabular,
   );
@@ -559,6 +636,7 @@ abstract final class Type {
   /// The number in a count badge (the agent switcher's, a machine's).
   static const badge = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 11,
     height: 1.0,
     fontWeight: FontWeight.w700,
@@ -570,6 +648,7 @@ abstract final class Type {
   /// [body]).
   static const compact = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 14.5,
     height: 1.4,
     fontWeight: FontWeight.w400,
@@ -579,6 +658,7 @@ abstract final class Type {
   /// The question an agent asks (card, dock, sheet): one size everywhere.
   static const prompt = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 14,
     height: 1.35,
     fontWeight: FontWeight.w500,
@@ -588,6 +668,7 @@ abstract final class Type {
   /// A one-tap answer, a button label inside a panel, a panel's title.
   static const answer = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 14.5,
     height: 1.25,
     fontWeight: FontWeight.w600,
@@ -597,6 +678,7 @@ abstract final class Type {
   /// Markdown headings, levels 1 to 3 (4 and below are [bodyStrong]).
   static const h1 = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 22,
     height: 1.25,
     fontWeight: FontWeight.w700,
@@ -604,6 +686,7 @@ abstract final class Type {
   );
   static const h2 = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 18.5,
     height: 1.3,
     fontWeight: FontWeight.w600,
@@ -611,6 +694,7 @@ abstract final class Type {
   );
   static const h3 = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 16,
     height: 1.3,
     fontWeight: FontWeight.w600,
@@ -620,6 +704,7 @@ abstract final class Type {
   /// [body] with weight: markdown h4, a quiet heading, a table header.
   static const bodyStrong = TextStyle(
     fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: 15,
     height: 1.45,
     fontWeight: FontWeight.w600,

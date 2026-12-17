@@ -1,6 +1,6 @@
 #!/bin/bash
 # shoot.sh OUT.png FILE.dc.html... : local look at artboards side by side (no support.js; plain HTML)
-out=$1; shift; S=/tmp/claude-1000/s/580792580353/scratchpad/shoot; mkdir -p $S
+out=$1; shift; S=${TMPDIR:-/tmp}/shoot; mkdir -p $S
 { echo '<html><body style="margin:0;background:#333;display:flex;gap:20px;padding:20px;align-items:flex-start">'
   for f in "$@"; do sed -n '/<x-dc>/,/<\/x-dc>/p' "$f" | sed 's/<helmet>//;s/<\/helmet>//'; done
   echo '</body></html>'; } > $S/page.html

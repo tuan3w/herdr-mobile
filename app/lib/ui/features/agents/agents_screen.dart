@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -28,7 +27,6 @@ import 'package:herdr_mobile/ui/core/kit.dart';
 import '../../shell/home_pages.dart';
 import '../work/work_views.dart' show WorkFooter, WorkGroupHeader, WorkLaneRow;
 import '../../support/step_clock.dart';
-import '../../support/tap_guard.dart';
 import '../create/new_agent_session_screen.dart';
 import '../machines/machine_form_screen.dart';
 import 'agent_card.dart';
@@ -120,13 +118,6 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
   // picking ends (Cancel, Back, or a batch that reached everyone).
   String _unsent = '';
 
-  // Answers on cards move when a card above them comes or goes: the gate
-  // closes for a moment so a tap aimed at the old place cannot answer for
-  // another agent. [_answerLayout] is the lines down to the last answerable
-  // card, as the last build saw them.
-  final _gate = SettleGate();
-  List<Key>? _answerLayout;
-
   // A line's last laid-out height is read through the key its child carries,
   // at the moment the agent stops waiting: [_folding] holds those that left
   // Needs you, each a gap shrinking where the card stood. [_lastEntries] is
@@ -170,7 +161,6 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
     _selection
       ..removeListener(_onSelection)
       ..dispose();
-    _gate.dispose();
     _foldedSections.dispose();
     super.dispose();
   }
@@ -327,9 +317,9 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
   Widget _buildPage(BuildContext context, AgentsOverview overview, AgentSessions? sessions, AttentionSet attention) {
     // No bar under home: the list ends above the system inset, and keeps the
     // batch bar's room only while it is up, so the last row can be read
-    // above it.
+    // above it. The ask dock, when up, stands under the list instead and
+    // takes the inset itself.
     final inset = MediaQuery.paddingOf(context).bottom;
-    final listEnd = _selection.active ? FloatingBar.listEnd(context) : inset + Gap.xl;
 
     if (overview.machineCount == 0) {
       return CustomScrollView(
@@ -366,8 +356,11 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
       showMachine: overview.machineCount > 1,
       idleFold: idleFoldFor(layout, _seen),
     );
-    _armGateWhenAnswersMove(entries);
     final listed = _withFolding(entries, overview);
+    // The one decision in front: docked at the bottom, under the thumb, while
+    // its row stays in Needs you. Picking hands the bottom to the batch bar.
+    final ask = _selection.active ? null : entries.whereType<AgentLine>().where((l) => l.front).firstOrNull?.agent;
+    final listEnd = _selection.active ? FloatingBar.listEnd(context) : (ask == null ? inset : 0) + Gap.xl;
     final indexes = entryIndexes(listed);
 
     final troubled = overview.troubled;
@@ -493,22 +486,19 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
                   // [_withFolding]); the key follows the line.
                   child: KeyedSubtree(
                     key: _measure.putIfAbsent(l.agent.key, GlobalKey.new),
-                    // The board's job is to let you answer: the agent in
-                    // front of Needs you keeps its card and its answers;
-                    // every other agent is a row (the triage walk, from the
-                    // header, answers the waiting ones in turn).
+                    // Every agent is a row; the one in front of Needs you
+                    // is also answered from the dock (the triage walk, from
+                    // the header, answers the waiting ones in turn).
                     child: _inGroup(
                       l.name != null,
-                      l.front
-                          ? AgentCard(agent: l.agent)
-                          : AgentCompactRow(
-                              agent: l.agent,
-                              divider: !l.last,
-                              name: l.name,
-                              onClose: l.group == null
-                                  ? null
-                                  : rowClose(context, l.agent, l.group!, l.name!, picking: _selection.active),
-                            ),
+                      AgentCompactRow(
+                        agent: l.agent,
+                        divider: !l.last,
+                        name: l.name,
+                        onClose: l.group == null
+                            ? null
+                            : rowClose(context, l.agent, l.group!, l.name!, picking: _selection.active),
+                      ),
                     ),
                   ),
                 ),
@@ -560,15 +550,19 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
     // Picking agents puts a bar over the title bar and the batch bar at the
     // bottom, the one bar home ever has there.
     return MultiProvider(
-      providers: [
-        ChangeNotifierProvider<BoardSelection>.value(value: _selection),
-        ChangeNotifierProvider<SettleGate>.value(value: _gate),
-      ],
+      providers: [ChangeNotifierProvider<BoardSelection>.value(value: _selection)],
       child: _BackLeavesSelection(
         selection: _selection,
         child: Stack(
           children: [
-            Positioned.fill(child: list),
+            Positioned.fill(
+              child: Column(
+                children: [
+                  Expanded(child: list),
+                  _AskDock(agent: ask),
+                ],
+              ),
+            ),
             Positioned(
               top: 0,
               left: 0,
@@ -585,23 +579,6 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
         ),
       ),
     );
-  }
-
-  /// Closes [_gate] when the lines above the card's answers changed: one was
-  /// removed or inserted, or the order changed. A line appended below the
-  /// card moves nothing.
-  void _armGateWhenAnswersMove(List<AgentEntry> entries) {
-    var last = -1;
-    for (final (i, e) in entries.indexed) {
-      if (e is AgentLine && e.front) last = i;
-    }
-    final layout = [for (final e in entries.take(last + 1)) e.key];
-    final before = _answerLayout;
-    _answerLayout = layout;
-    if (before == null || before.isEmpty) return;
-    final unmoved = before.length <= layout.length && listEquals(before, layout.sublist(0, before.length));
-    if (unmoved) return;
-    _gate.arm();
   }
 
   /// [entries] with a gap, shrinking over [Motion.expand], where a card that
@@ -733,6 +710,39 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
 /// "2 offline" on a section header: rows listed as last known, whose machine
 /// or link is down. They are not in the status line's count,
 /// and nothing on the board can act on them until they are back.
+/// The ask docked under the board: the front agent's card on the amber slab,
+/// full width, over the system inset. It grows in when a question arrives and
+/// folds away when it is answered; the list above shrinks, nothing in it
+/// moves.
+class _AskDock extends StatelessWidget {
+  const _AskDock({required this.agent});
+
+  final AgentRowData? agent;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = agent;
+    return AnimatedSize(
+      duration: Motion.of(context, Motion.expand),
+      curve: Motion.easeOut,
+      alignment: Alignment.topCenter,
+      child: a == null
+          ? const SizedBox(width: double.infinity)
+          : Theme(
+              data: Theme.of(context).copyWith(extensions: const [Ds.ask]),
+              child: ColoredBox(
+                color: Ds.ask.bg,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                  // A new agent in front is a new card: its guard arms again.
+                  child: AgentCard(key: ValueKey(a.key), agent: a),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
 class _OfflineNote extends StatelessWidget {
   const _OfflineNote({required this.count});
 

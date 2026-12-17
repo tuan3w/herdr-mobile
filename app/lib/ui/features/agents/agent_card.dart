@@ -161,9 +161,8 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
     return true;
   }
 
-  /// Neither the card's own guard nor the board's (`SettleGate`) is open: the
-  /// answers moved or changed a moment ago.
-  bool get _unsettled => !settled || (context.read<SettleGate?>()?.closed ?? false);
+  /// The card's guard is not open: the answers moved or changed a moment ago.
+  bool get _unsettled => !settled;
 
   /// The chips are deaf while unsettled; this refuses too, so no path to an
   /// answer skips the guard. [asked] is the question the chips were drawn for.
@@ -214,17 +213,15 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
     // What a line keeps clear at its end for `Reply…`.
     final replyRoom = replyWidth + Gap.sm;
     final stackTime = _stackTime(context);
-    // The answers are deaf and dimmed while they are new under the thumb: the
-    // card's own guard (its question changed, or it grew) or the board's gate
-    // (a card above them came or went, see `SettleGate`).
-    final guarded = context.select<SettleGate?, bool>((g) => g?.closed ?? false) || !settled;
+    // The answers are deaf and dimmed while they are new under the thumb: its
+    // question changed, or the card grew. Docked, nothing above can move it.
+    final guarded = !settled;
 
     // The glyph, the section and the orange question wash already say it
     // waits (a tinted card with an orange outline was the fourth statement
     // of it).
     final tint = sel.selected ? Color.alphaBlend(ds.accentWash, ds.surface) : ds.surface;
     // Picked is a tint, never an outline ("tint, don't outline").
-    final edge = ds.hairline;
     final body = AnimatedSize(
       // A question arriving or being answered changes what the card holds:
       // it grows or folds instead of snapping.
@@ -242,11 +239,7 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
           builder: (context, pressed) => AnimatedContainer(
             duration: Motion.pressing(pressed),
             curve: Motion.easeOut,
-            decoration: BoxDecoration(
-              color: pressed ? Color.alphaBlend(ds.pressTint, tint) : tint,
-              borderRadius: BorderRadius.circular(_radius),
-              border: Border.all(color: edge),
-            ),
+            decoration: BoxDecoration(color: pressed ? Color.alphaBlend(ds.pressTint, tint) : tint),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(_pad, Gap.md, _pad, _pad),
               child: Column(
@@ -340,10 +333,7 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
       ),
     );
     card = NotificationListener<SizeChangedLayoutNotification>(onNotification: _onResize, child: card);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: _margin, vertical: Gap.xs),
-      child: card,
-    );
+    return card;
   }
 
   /// `Reply…`: its text ends [right] from the card's right edge, centred
@@ -375,8 +365,8 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
   /// cuts its text, else the subject's (or the question's) last line.
   double _questionLastLine(PromptInfo prompt, BuildContext context, double cardWidth, double replyRoom) {
     final scaler = MediaQuery.textScalerOf(context);
-    // The card's 1 dp edge, its inset and the wash's.
-    final width = cardWidth - 2 * (1 + _pad + Gap.md) - replyRoom;
+    // The slab's inset and the wash's.
+    final width = cardWidth - 2 * (_pad + Gap.md) - replyRoom;
     if (QuestionWash.cuts(prompt.question, prompt.subject, width, scaler, Directionality.of(context))) return kMinTap;
     return _lineOf(prompt.subject.isEmpty ? Type.prompt : Mono.input, scaler);
   }
@@ -392,10 +382,9 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
           '${prompt.subject.isEmpty ? '' : '. ${prompt.subject.replaceAll('\n', ', ')}'}',
   ].join(', ');
 
-  /// The card's inner edge: its corner radius, so content sits concentric.
-  static const _pad = Radii.md;
-  static const _margin = Gap.lg;
-  static const _radius = Radii.md;
+  /// The slab's inner edge: the page gutter, so the dock lines up with the
+  /// rows above it.
+  static const _pad = Gap.gutter;
 
   /// Glyph + gap: text starts here.
   static const _glyphColumn = IconSize.lead + Gap.md;
@@ -460,9 +449,8 @@ class StateTime extends StatelessWidget {
   Widget build(BuildContext context) {
     final ds = context.ds;
     final blocked = agent.status == AgentStatus.blocked;
-    final style = (blocked && !agent.stale ? Type.captionStrong : Type.caption).copyWith(
+    final style = (blocked && !agent.stale ? Mono.factStrong : Mono.fact).copyWith(
       color: blocked && !agent.stale ? ds.blockedText : ds.textMuted,
-      fontFeatures: Type.tabular,
     );
     Widget label(String text, String words) => Padding(
       padding: const EdgeInsets.only(top: Gap.hair),
