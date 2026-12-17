@@ -216,10 +216,13 @@ no lanes left to run, so most boards look as before.
   inside, the loudest row leads, and in Needs you it is still the card in
   front with its answers.
 - The header (`WorkGroupHeader`): the base record's title (a lane's parent,
-  else the record that is not a lane), `N sessions · branch · ticket`, and
-  the work line. The count leads the line rather than a trailing slot: at
-  320 dp and large text a trailing word squeezed the work line to an
-  overflow. It counts sessions only, not lanes without one (the desktop
+  else the record that is not a lane) on up to two lines, `N sessions ·
+  ticket · branch`, and the work line. The count leads the line rather than
+  a trailing slot: at 320 dp and large text a trailing word squeezed the
+  work line to an overflow. The branch goes last because it is long and is
+  often the title's slug, so it is the part that gets cut. The group's rows
+  sit 16 dp (`Gap.lg`) in from the header: flush with it, a run of
+  similar rows did not read as part of the group. It counts sessions only, not lanes without one (the desktop
   counts both; the phone says only what runs). A tap shows the work sheet.
 - Each session is a one-line row: its lane's phase, else its own record's
   title, else the pane's, without the words every row shares (`sharedLead`).

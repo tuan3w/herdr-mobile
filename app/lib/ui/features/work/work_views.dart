@@ -776,13 +776,17 @@ class WorkGroupHeader extends StatelessWidget {
     return ListRow(
       leading: Icon(LucideIcons.gitBranch, size: IconSize.lead, color: ds.textSecondary),
       title: record.title,
-      titleMaxLines: 1,
+      // The title is the only name of the work: one line cut it to a stub at
+      // 320 dp and large text.
+      titleMaxLines: 2,
       // The count leads the line, not a trailing slot: on a 320 dp phone at
       // large text a trailing word squeezed the work line under it to nothing.
+      // The branch goes last: it is long and often the title's slug, so it is
+      // what gets cut, not the ticket.
       subtitle: [
         countOf(count, 'session'),
-        if (record.branch.isNotEmpty) record.branch,
         ...record.tickets.take(1),
+        if (record.branch.isNotEmpty) record.branch,
       ].join(' · '),
       below: WorkLine(record: record, machine: machine, showNow: false),
       onTap: () => unawaited(showWorkSheet(context, machine, record.slug)),
