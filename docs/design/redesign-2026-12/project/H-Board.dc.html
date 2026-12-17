@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Board, Hallmark Dusk</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@500;600&amp;family=Wix+Madefor+Text:wght@400;500;600&amp;family=Geist+Mono:wght@400&amp;display=swap">
+<style>
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Dusk (deal 2/3, seed phone-app-supervising-coding-f2d7·0fde3963·2026-12-17·r0)
+ * nav: bottom tab bar, 3 destinations · signature: the command you hold to approve · states: needs you, working, idle, offline, reconnecting, key changed, selecting · dusk: ridge-free/periwinkle-apricot/well-less slate (no photograph, no glass)
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · tone: utilitarian · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V3 · weakest: V, the shell is a standard tab bar by design; the variety is in what leads each screen (the command, the outcome, the review queue, the problem machines) */
+/* Hallmark · answered F3 · screen titles are one short word and cannot wrap */
+:root {
+  color-scheme: dark;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms; --dur-short: 220ms;
+  --color-error: oklch(72% 0.15 27); --color-success: oklch(76% 0.13 150);
+  --color-paper: oklch(17.5% 0.014 268); --color-paper-2: oklch(21% 0.016 268); --color-paper-3: oklch(25% 0.017 268);
+  --color-ink: oklch(96% 0.006 75); --color-ink-2: oklch(85% 0.010 262); --color-muted: oklch(70% 0.016 262);
+  --color-rule: oklch(30% 0.016 266); --color-shade: oklch(10% 0.022 268);
+  --color-accent: oklch(77% 0.10 274); --color-accent-ink: oklch(19% 0.035 274); --color-accent-hi: oklch(84% 0.085 274);
+  --color-accent-deep: oklch(44% 0.13 274); --color-focus: oklch(80% 0.10 274);
+  --color-accent-2: oklch(83% 0.095 62);
+  --color-accent-2-wash: oklch(23% 0.03 62);
+  --font-display: "Wix Madefor Display", ui-sans-serif, system-ui, sans-serif; --font-body: "Wix Madefor Text", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --radius-card: 18px; --radius-inner: 10px; --radius-pill: 999px; --rule-hair: 1px;
+  --tracking-display: -0.022em; --display-weight: 500;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+html { scrollbar-color: var(--color-muted) var(--color-paper); }
+body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); }
+::selection { background: var(--color-accent-deep); color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+svg { display: block; }
+.num { font-variant-numeric: tabular-nums; }
+.b { transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+.b:active { transform: translateY(1px); }
+.b-primary:hover { background: var(--color-accent-hi); }
+.b-ghost:hover, .b-icon:hover, .b-quiet:hover { background: var(--color-paper-3); }
+.b:disabled { opacity: 0.55; cursor: not-allowed; }
+.row:hover { background: var(--color-paper-2); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; position: relative; display: flex; flex-direction: column; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); line-height: 1.4">
+
+<div style="flex: 1 1 0; min-height: 0; overflow: hidden">
+ <div style="padding: var(--space-sm) var(--space-md) 0"><div style="display: flex; align-items: center; justify-content: space-between"><h1 style="font-size: var(--text-2xl); line-height: 1.1">Agents</h1><span style="display: flex; gap: var(--space-xs)"><button type="button" class="b b-icon" aria-label="New session" style="display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="b b-icon" aria-label="Settings" style="display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button></span></div>
+ <p style="margin-top: var(--space-2xs); display: flex; flex-wrap: wrap; gap: 0 var(--space-sm); font-size: var(--text-sm); color: var(--color-muted)"><span style="color: var(--color-accent-2); font-weight: 600">1 needs you</span><span>3 working</span><span>heard just now</span></p></div>
+ 
+<section aria-labelledby="needs" style="flex: none; margin-top: var(--space-md)">
+ <div style="padding: var(--space-sm) var(--space-md) var(--space-md); background: var(--color-accent-2-wash); border-top: 1px solid var(--color-accent-2); border-bottom: 1px solid var(--color-accent-2)">
+  <div style="display: flex; align-items: center; gap: var(--space-xs)"><span style="color: var(--color-accent-2)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg></span><h2 id="needs" style="font-size: var(--text-md); font-weight: 600; letter-spacing: 0; font-family: var(--font-body)">api-export wants to run a command</h2></div>
+  <p style="margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-ink-2)">Audit log export, Claude Code on niri, 2 min ago</p>
+  <div style="margin-top: var(--space-sm); padding: var(--space-sm); background: var(--color-paper); border: 1px solid var(--color-rule); border-radius: var(--radius-inner)">
+   <code style="display: block; font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5; color: var(--color-ink); overflow-wrap: anywhere">psql "$AUDIT_DB" -c "\copy audit_events TO 'audit-2026-q4.csv' CSV HEADER"</code>
+   <p style="margin-top: var(--space-xs); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-muted)">in ~/code/audit-service</p>
+  </div>
+  <div style="margin-top: var(--space-sm); display: flex; gap: var(--space-xs)"><button type="button" class="b b-ghost" style="display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 48px; padding: 0 var(--space-md); border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; flex: none;">Deny</button><button type="button" class="b b-primary" style="flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 48px; padding: 0 var(--space-md); border: 0; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-accent-ink); font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; ">Hold to approve</button></div>
+  <p style="margin-top: var(--space-xs); font-size: var(--text-xs); color: var(--color-muted)">Hold for one second. Nothing is approved on a timeout.</p>
+ </div>
+</section>
+<section aria-labelledby="grp" style="flex: none; margin-top: var(--space-md)">
+ <div style="padding: 0 var(--space-md)">
+  <div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md)"><h3 id="grp" style="font-size: var(--text-md); font-weight: 600; letter-spacing: 0; font-family: var(--font-body)">Audit log export</h3><span class="num" style="flex: none; font-size: var(--text-sm); color: var(--color-ink-2)">Build, 2 of 6</span></div>
+  <div style="margin-top: var(--space-xs)"><div style="display: flex; gap: var(--space-2xs); width: 100%"><span style="flex: 1 1 0; height: 4px; border-radius: var(--radius-pill); background: var(--color-accent-deep)"></span><span style="flex: 1 1 0; height: 4px; border-radius: var(--radius-pill); background: var(--color-accent)"></span><span style="flex: 1 1 0; height: 4px; border-radius: var(--radius-pill); background: var(--color-rule)"></span><span style="flex: 1 1 0; height: 4px; border-radius: var(--radius-pill); background: var(--color-rule)"></span><span style="flex: 1 1 0; height: 4px; border-radius: var(--radius-pill); background: var(--color-rule)"></span><span style="flex: 1 1 0; height: 4px; border-radius: var(--radius-pill); background: var(--color-rule)"></span></div></div>
+  <p style="margin-top: var(--space-xs); font-size: var(--text-sm); color: var(--color-muted)">3 sessions, PR #212, CI running</p>
+ </div>
+ <ul style="list-style: none; margin: var(--space-sm) 0 0; padding: 0; border-top: 1px solid var(--color-rule)">
+  <li><a class="row" href="#agent" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: 44px; padding: 0 var(--space-md); border-bottom: 1px solid var(--color-rule); text-decoration: none; color: var(--color-ink)"><span style="font-size: var(--text-md); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">schema-migration</span><span style="display: inline-flex; align-items: center; gap: var(--space-2xs); flex: none; font-size: var(--text-sm); font-weight: 500; color: var(--color-muted)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M20 6 9 17l-5-5"/></svg>Merged</span></a></li>
+  <li><a class="row" href="#agent" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: 44px; padding: 0 var(--space-md); border-bottom: 1px solid var(--color-rule); text-decoration: none; color: var(--color-ink)"><span style="font-size: var(--text-md); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">api-export</span><span style="display: inline-flex; align-items: center; gap: var(--space-2xs); flex: none; font-size: var(--text-sm); font-weight: 500; color: var(--color-accent-2)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>Needs you</span></a></li>
+  <li><a class="row" href="#agent" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: 44px; padding: 0 var(--space-md);  text-decoration: none; color: var(--color-ink)"><span style="font-size: var(--text-md); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">progress-toast</span><span style="display: inline-flex; align-items: center; gap: var(--space-2xs); flex: none; font-size: var(--text-sm); font-weight: 500; color: var(--color-accent)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M21 12a9 9 0 1 1-6.2-8.55"/></svg>Working</span></a></li>
+ </ul>
+</section>
+<section style="flex: none; margin-top: var(--space-md)">
+ <a class="row" href="#agent" style="display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-md); padding: var(--space-xs) var(--space-md); border-top: 1px solid var(--color-rule); border-bottom: 1px solid var(--color-rule); text-decoration: none; color: var(--color-ink)">
+  <span style="min-width: 0"><span style="display: block; font-size: var(--text-md); font-weight: 600">Docs site search</span><span style="display: block; margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Running vitest on search/index</span></span>
+  <span style="display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2xs); flex: none"><span style="display: inline-flex; align-items: center; gap: var(--space-2xs); flex: none; font-size: var(--text-sm); font-weight: 500; color: var(--color-accent)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M21 12a9 9 0 1 1-6.2-8.55"/></svg>Working</span><span class="num" style="font-size: var(--text-sm); color: var(--color-muted)">4m</span></span>
+ </a>
+</section>
+<button type="button" class="b b-quiet" aria-expanded="false" style="flex: none; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; margin-top: 0; padding: 0 var(--space-md); border: 0; background: transparent; color: var(--color-ink-2); text-align: left">
+ <span style="font-size: var(--text-sm); font-weight: 600">Idle <span class="num" style="margin-left: var(--space-xs); color: var(--color-muted); font-weight: 500">4</span></span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="m6 9 6 6 6-6"/></svg>
+</button>
+<a class="row" href="#machines" style="flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); margin: 0; padding: var(--space-xs) var(--space-md); border-top: 1px solid var(--color-rule); text-decoration: none; color: var(--color-ink)">
+ <span style="display: flex; align-items: flex-start; gap: var(--space-sm); min-width: 0"><span style="color: var(--color-muted); padding-top: var(--space-2xs)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2-1.6M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/></svg></span><span style="min-width: 0"><span style="display: block; font-size: var(--text-md); font-weight: 600">3 machines not connected</span><span style="display: block; margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted)">m1, build-box, pi-lab: agents hidden</span></span></span>
+ <span style="color: var(--color-muted)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="m9 18 6-6-6-6"/></svg></span>
+</a>
+</div>
+<nav aria-label="Sections" style="flex: none; display: flex; border-top: 1px solid var(--color-rule); background: var(--color-paper)"><a href="#agents" aria-label="Agents" aria-current="page" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2xs); min-height: 64px; text-decoration: none; color: var(--color-accent)"><span style="display: flex; align-items: center; gap: var(--space-2xs)"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 14h.01M15 14h.01"/></svg><span class="num" style="font-size: var(--text-sm); color: var(--color-accent-2)">1</span></span><span style="font-size: var(--text-sm); font-weight: 600">Agents</span></a><a href="#work" aria-label="Work" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2xs); min-height: 64px; text-decoration: none; color: var(--color-muted)"><span style="display: flex; align-items: center; gap: var(--space-2xs)"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M10 6h11M10 12h11M10 18h11M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg><span class="num" style="font-size: var(--text-sm); color: var(--color-muted)">15</span></span><span style="font-size: var(--text-sm); font-weight: 500">Work</span></a><a href="#machines" aria-label="Machines" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2xs); min-height: 64px; text-decoration: none; color: var(--color-muted)"><span style="display: flex; align-items: center; gap: var(--space-2xs)"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span><span style="font-size: var(--text-sm); font-weight: 500">Machines</span></a></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
