@@ -144,7 +144,7 @@ class WorkProgress {
   final List<List<WorkMark>> grid;
 
   /// The phase's name without its number: `Build` of `2. Build`.
-  String get phaseTitle => phaseName.replaceFirst(RegExp(r'^\s*\d+[.)]?\s*'), '');
+  String get phaseTitle => phaseTitleOf(phaseName);
 
   /// The task the work is on: the first open one, as `(phase, task)` in [grid].
   (int, int)? get current {
@@ -235,6 +235,23 @@ class WorkRecord {
   ];
   String get laneState => _json['lane'] is Map ? _text((_json['lane'] as Map)['state']) ?? '' : '';
 
+  /// A lane's OpenSpec change and the name of its phase (`3. Ui`).
+  String? get laneChange => _json['lane'] is Map ? _text((_json['lane'] as Map)['change']) : null;
+  String get laneName => _json['lane'] is Map ? _text((_json['lane'] as Map)['name']) ?? '' : '';
+
+  /// The OpenSpec changes the record is linked to.
+  List<String> get openspec => [
+    if (_json['openspec'] case final List l)
+      for (final c in l)
+        if (_text(c) != null) c as String,
+  ];
+
+  /// The record runs its change as lanes (`work lanes`): `on`, `done` or empty.
+  String get lanes => _text(_json['lanes']) ?? '';
+
+  /// When the record last changed, as `work` writes it; compares as text.
+  String get updated => _text(_json['updated']) ?? '';
+
   /// The handoff rule: `auto` at a phase end or past [handoffTokens].
   String get handoffPolicy => _text(_json['handoff_policy']) ?? '';
   int? get handoffTokens => (_json['handoff_tokens'] as num?)?.toInt();
@@ -285,7 +302,7 @@ WorkRecord? workRecordFor(Iterable<WorkRecord> records, String? cwd) {
   for (final r in records) {
     final w = normWorkPath(r.worktree);
     if (w.isEmpty || !(n == w || n.startsWith('$w/'))) continue;
-    final updated = _text(r._json['updated']) ?? '';
+    final updated = r.updated;
     if (w.length > len || (w.length == len && updated.compareTo(bestUpdated) > 0)) {
       best = r;
       len = w.length;
@@ -295,8 +312,92 @@ WorkRecord? workRecordFor(Iterable<WorkRecord> records, String? cwd) {
   return best;
 }
 
+/// A phase's name without its number: `Ui` of `3. Ui`; the name itself when
+/// that leaves nothing.
+String phaseTitleOf(String name) {
+  final t = name.replaceFirst(RegExp(r'^\s*\d+[.)]?\s*'), '');
+  return t.isEmpty ? name : t;
+}
+
 String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
 int _int(Object? v) => v is num ? v.toInt() : 0;
 
 /// `2026-12-15T10:00:00+0000`, as `work` writes times.
 DateTime? _time(Object? v) => v is String ? DateTime.tryParse(v) : null;
+
+// One piece of work, as the desktop sidebar groups sessions (dotfiles
+// `herdr-app/mods/host-side`): an OpenSpec change (its lanes and every
+// session on it), else a record. Grouped by record fields only, never by
+// parsing branch names (a lane's branch is `<base>--<phase>`).
+
+/// The group [r] belongs to: `c:<change>` or `r:<worktree>`; null without a record.
+String? workGroupKey(WorkRecord? r) {
+  if (r == null) return null;
+  final change = r.laneChange ?? r.openspec.firstOrNull;
+  return change != null ? 'c:$change' : 'r:${normWorkPath(r.worktree)}';
+}
+
+/// The record a group is about: its lane's parent in [all] (the machine's
+/// records), else its record that is not a lane, else its first.
+WorkRecord workGroupBase(List<WorkRecord> group, Iterable<WorkRecord> all) {
+  final parent = group.where((r) => r.laneParent != null).firstOrNull?.laneParent;
+  return all.where((r) => r.slug == parent).firstOrNull ??
+      group.where((r) => r.laneParent == null).firstOrNull ??
+      group.first;
+}
+
+/// One lane of a change: its phase id and name, its state, and its record
+/// (null for a phase still `waiting` for one).
+typedef WorkLane = ({String id, String name, String state, WorkRecord? record});
+
+/// The lanes of [base] among [all]: the newest record per phase, then each
+/// unfinished phase without one as `waiting`, in phase order. Empty when
+/// [base] has no lanes and does not run as lanes.
+List<WorkLane> workLanesOf(Iterable<WorkRecord> all, WorkRecord base) {
+  final by = <String, WorkRecord>{};
+  for (final r in all) {
+    final id = r.lanePhases.firstOrNull;
+    if (id == null || r.laneParent != base.slug) continue;
+    final cur = by[id];
+    if (cur == null || r.updated.compareTo(cur.updated) > 0) by[id] = r;
+  }
+  if (by.isEmpty && base.lanes != 'on') return const [];
+  final out = <WorkLane>[
+    for (final MapEntry(key: id, value: r) in by.entries)
+      (
+        id: id,
+        name: r.laneName.isEmpty ? id : r.laneName,
+        state: r.laneState.isEmpty ? 'running' : r.laneState,
+        record: r,
+      ),
+    for (final p in base.phases)
+      if (p.id.isNotEmpty && !by.containsKey(p.id) && !p.tasks.every((t) => t.checked))
+        (id: p.id, name: p.name, state: 'waiting', record: null),
+  ];
+  return out..sort((a, b) => _numericCompare(a.id, b.id));
+}
+
+/// How many whole leading words every name shares (`Unit: a`, `Unit b` -> 1),
+/// so rows show only what differs. A name is never cut to nothing.
+int sharedLead(List<String> names) {
+  if (names.length < 2) return 0;
+  final words = [for (final n in names) _words(n)];
+  String key(String w) => w.trim().replaceFirst(RegExp(r'[:\-\u00b7,]+$'), '').toLowerCase();
+  var n = 0;
+  while (words.every((w) => w.length - 1 > n && key(w[n]) == key(words[0][n]))) {
+    n++;
+  }
+  return n;
+}
+
+/// [name] without its first [n] words ([sharedLead]).
+String withoutLead(String name, int n) => _words(name).skip(n).join();
+
+/// Words with the spaces after them, so joining them gives the text back.
+List<String> _words(String s) => RegExp(r'\S*\s*').allMatches(s).map((m) => m[0]!).where((w) => w.isNotEmpty).toList();
+
+/// `2` before `10`.
+int _numericCompare(String a, String b) {
+  final x = int.tryParse(a), y = int.tryParse(b);
+  return x != null && y != null ? x.compareTo(y) : a.compareTo(b);
+}
