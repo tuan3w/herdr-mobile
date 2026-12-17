@@ -21,6 +21,7 @@ class SliverLargeTitle extends StatelessWidget {
     this.actions = const [],
     this.bottom,
     this.bottomHeight = 0,
+    this.subtitleBelow = false,
   });
 
   final String title;
@@ -39,15 +40,23 @@ class SliverLargeTitle extends StatelessWidget {
   /// Height reserved for [bottom]; [AppChip.height] (44) for a chip row.
   final double bottomHeight;
 
+  /// [subtitle] on its own full-width line under the title. Home's status
+  /// line: beside the title and four actions it had ~54 dp on a 360 dp phone,
+  /// which cut its `3 to review` button off (owner decision, 2026-12-17).
+  final bool subtitleBelow;
+
   static const _barHeight = 56.0;
   static const _gap = 8.0;
+  static const _summaryLine = 22.0;
+  static const _summaryGap = 12.0;
 
-  static double _below(double bottomHeight) => bottomHeight == 0 ? 0 : bottomHeight + _gap;
+  static double _below(double bottomHeight, bool subtitleBelow) =>
+      (subtitleBelow ? _summaryLine + _summaryGap : 0) + (bottomHeight == 0 ? 0 : bottomHeight + _gap);
 
   /// The pinned header's full height: where the list content starts. Use it
   /// as the `edgeOffset` of a pull-to-refresh indicator.
-  static double extent(BuildContext context, {double bottomHeight = 0}) =>
-      MediaQuery.paddingOf(context).top + _barHeight + _below(bottomHeight);
+  static double extent(BuildContext context, {double bottomHeight = 0, bool subtitleBelow = false}) =>
+      MediaQuery.paddingOf(context).top + _barHeight + _below(bottomHeight, subtitleBelow);
 
   /// The bar's height without [bottom]: what content scrolled under is hidden by.
   static double collapsedExtent(BuildContext context) => MediaQuery.paddingOf(context).top + _barHeight;
@@ -63,6 +72,7 @@ class SliverLargeTitle extends StatelessWidget {
       actions: actions,
       bottom: bottom,
       bottomHeight: bottomHeight,
+      subtitleBelow: subtitleBelow,
       ds: context.ds,
       reduced: Motion.reduced(context),
     ),
@@ -78,6 +88,7 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
     required this.actions,
     required this.bottom,
     required this.bottomHeight,
+    required this.subtitleBelow,
     required this.ds,
     required this.reduced,
   });
@@ -89,6 +100,7 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
   final List<Widget> actions;
   final Widget? bottom;
   final double bottomHeight;
+  final bool subtitleBelow;
   final Ds ds;
   final bool reduced;
 
@@ -98,11 +110,12 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
   double get minExtent => maxExtent;
 
   @override
-  double get maxExtent => topInset + _bar + SliverLargeTitle._below(bottomHeight);
+  double get maxExtent => topInset + _bar + SliverLargeTitle._below(bottomHeight, subtitleBelow);
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    final subtitle = this.subtitle;
+    final below = subtitleBelow ? this.subtitle : null;
+    final subtitle = subtitleBelow ? null : this.subtitle;
     final leading = this.leading;
     final bottom = this.bottom;
     final line = LayoutBuilder(
@@ -175,6 +188,27 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
                     ),
                   ),
                 ),
+                if (below != null) ...[
+                  // Hit from a 44 dp band, so the thumb need not find a 22 dp
+                  // line; a direct child of the column, so the band above it is reached.
+                  _HitBand(
+                    above: (kMinTap - SliverLargeTitle._summaryLine) / 2,
+                    below: (kMinTap - SliverLargeTitle._summaryLine) / 2,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: Gap.gutter),
+                      child: SizedBox(
+                        height: SliverLargeTitle._summaryLine,
+                        child: DefaultTextStyle(
+                          style: Type.secondary.copyWith(color: ds.textSecondary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          child: Align(alignment: AlignmentDirectional.centerStart, child: below),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: SliverLargeTitle._summaryGap),
+                ],
                 if (bottom != null)
                   Padding(
                     padding: const EdgeInsets.only(left: Gap.gutter, right: Gap.gutter, bottom: SliverLargeTitle._gap),
@@ -207,6 +241,7 @@ class _LargeTitleDelegate extends SliverPersistentHeaderDelegate {
       old.ds != ds ||
       old.topInset != topInset ||
       old.bottomHeight != bottomHeight ||
+      old.subtitleBelow != subtitleBelow ||
       old.leading != leading ||
       old.subtitle != subtitle ||
       old.bottom != bottom ||

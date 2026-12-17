@@ -25,7 +25,7 @@ import '../machines/start_mux_button.dart';
 import 'package:herdr_mobile/ui/core/kit.dart';
 
 import '../../shell/home_pages.dart';
-import '../work/work_views.dart' show WorkFooter, WorkGroupHeader, WorkLaneRow;
+import '../work/work_views.dart' show WorkFooter, WorkGroupHeader;
 import '../../support/step_clock.dart';
 import '../create/new_agent_session_screen.dart';
 import '../machines/machine_form_screen.dart';
@@ -397,12 +397,13 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
       onRefresh: () async {
         await Future.wait([context.read<FleetRepository>().retryAll(), if (sessions != null) sessions.refresh()]);
       },
-      edgeOffset: SliverLargeTitle.extent(context),
+      edgeOffset: SliverLargeTitle.extent(context, subtitleBelow: true),
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverLargeTitle(
             title: 'Agents',
+            subtitleBelow: true,
             // The board's one status line. Steps once a minute, so "heard 3m
             // ago" grows while nothing else changes: a board that went quiet
             // says so instead of looking live.
@@ -497,14 +498,14 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
                       enabled: false,
                       onReviewed: () => false,
                       onClose: groupClose(context, g.group, picking: _selection.active),
-                      child: WorkGroupHeader(record: g.group.base, machine: g.group.machine, count: g.group.count),
+                      child: WorkGroupHeader(
+                        record: g.group.base,
+                        machine: g.group.machine,
+                        count: g.group.count,
+                        waiting: g.group.lanes.where((l) => l.state == 'waiting').length,
+                      ),
                     ),
                   ),
-                ),
-                final WorkLaneLine l => Collapse(
-                  key: l.key,
-                  open: l.open,
-                  child: _inGroup(true, WorkLaneRow(lane: l.lane, record: l.group.base, machine: l.group.machine)),
                 ),
                 final SessionLine l => Collapse(
                   key: l.key,
@@ -980,11 +981,9 @@ class _StatusLine {
     ],
   );
 
-  /// The line, with [heard] for this minute. One line, cut at its end: the
-  /// header is one line (redesign 2026-12) and the machine count beside it
-  /// says what the end would.
-  TextSpan span(BuildContext context, {required String? heard}) =>
-      _join(context.ds, _facts(heard), onReview: onReview);
+  /// The line, with [heard] for this minute. One line, cut at its end, on its
+  /// own under the header's, so the review count is not what gets cut.
+  TextSpan span(BuildContext context, {required String? heard}) => _join(context.ds, _facts(heard), onReview: onReview);
 }
 
 enum _FactKind { loud, quiet, review }

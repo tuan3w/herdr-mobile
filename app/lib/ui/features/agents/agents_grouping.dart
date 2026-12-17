@@ -756,20 +756,6 @@ class WorkGroupLine extends AgentEntry {
   Key get key => ValueKey('group/${group.key}');
 }
 
-/// A lane of a [WorkGroup] no session runs: `waiting` or `merged`. Not an
-/// agent: nothing selects it, and a tap shows the work.
-class WorkLaneLine extends AgentEntry {
-  const WorkLaneLine(this.group, this.lane, {required this.open, required this.last});
-
-  final WorkGroup group;
-  final WorkLane lane;
-  final bool open;
-  final bool last;
-
-  @override
-  Key get key => ValueKey('lane/${group.key}/${lane.id}');
-}
-
 /// The place a card held until a moment ago, shrinking to nothing: an agent
 /// that stopped waiting leaves Needs you, and the rows below glide up into
 /// the gap instead of jumping by a whole card. Only the board adds these, for
@@ -987,8 +973,8 @@ List<AgentEntry> _sectionLines(
   AgentEntry line(int i) {
     final shown = shownAt(i);
     final group = groupAt(i);
-    // A group's rows run on without a rule; its last one, or its last lane, closes it.
-    final last = i == items.length - 1 || (group != null && (groupAt(i + 1) == group || group.lanes.isNotEmpty));
+    // A group's rows run on without a rule; its last one closes it.
+    final last = i == items.length - 1 || (group != null && groupAt(i + 1) == group);
     return switch (items[i]) {
       PaneItem(:final row) => AgentLine(
         row,
@@ -1019,9 +1005,6 @@ List<AgentEntry> _sectionLines(
       if (groupAt(i) case final g? when i == 0 || groupAt(i - 1) != g)
         WorkGroupLine(g, open: [for (var j = i; j < items.length && groupAt(j) == g; j++) shownAt(j)].any((s) => s)),
       line(i),
-      if (groupAt(i) case final g? when i == items.length - 1 || groupAt(i + 1) != g)
-        for (final (k, lane) in g.lanes.indexed)
-          WorkLaneLine(g, lane, open: shownAt(i), last: k < g.lanes.length - 1 || i == items.length - 1),
     ],
     // After the section's rows, open ("Show less") or closed ("12 more idle").
     if (foldable && open) more(),
