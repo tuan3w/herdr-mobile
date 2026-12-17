@@ -175,6 +175,12 @@ void main() {
         );
         expect(find.text('Not connected'), findsOneWidget, reason: 'machines that are down have their own section');
         expect(find.text('Retry'), findsNWidgets(2), reason: 'attention and reconnecting offer a retry');
+        expect(
+          find.text('3 machines not connected'),
+          findsOneWidget,
+          reason: 'one band for the enabled machines that are down; the switched-off one is not counted',
+        );
+        expect(find.text('Retry all'), findsOneWidget);
         await _tearDown(tester, h);
       });
     }
