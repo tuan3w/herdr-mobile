@@ -278,7 +278,7 @@ class BatchTargetRow extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: Gap.hair),
               child: ExcludeSemantics(
-                child: StatusGlyph(status: status, size: IconSize.bar),
+                child: StatusGlyph(status: status, size: IconSize.bar, blankIdle: true),
               ),
             ),
             const SizedBox(width: Gap.md),
