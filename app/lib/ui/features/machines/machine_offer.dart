@@ -135,7 +135,7 @@ class _OfferSheetState extends State<_OfferSheet> {
           Padding(
             padding: const EdgeInsets.only(left: Gap.gutter, right: Gap.gutter, bottom: Gap.sm),
             child: Text(
-              'Machines $source already knows. This phone signs in with $source’s key, so each must accept it.',
+              'They sign in with its key, so each must accept it.',
               style: Type.secondary.copyWith(color: ds.textSecondary),
             ),
           ),

@@ -17,6 +17,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:herdr_mobile/data/models/machine_profile.dart';
 import 'package:herdr_mobile/data/repositories/machine_offers.dart';
 import 'package:herdr_mobile/data/repositories/notification_settings.dart';
@@ -170,6 +171,7 @@ void main() {
   /// A machine whose desktop herdr-core knows nine more, with worst-case
   /// names and addresses, two of them reached through another machine.
   Future<UiHarness> offer() async {
+    SharedPreferences.setMockInitialValues({}); // a decline in one case is saved, so each starts empty
     final h = await UiHarness.create([
       (
         profile: const MachineProfile(
@@ -227,6 +229,24 @@ void main() {
             await flush(tester);
             // One unticked: the button counts what is ticked.
             await tester.tap(find.text('gpu'));
+            await flush(tester);
+          },
+        );
+      });
+      testWidgets('machines-offer-skipped $tag', (tester) async {
+        await shoot(
+          tester,
+          'machines-offer-skipped',
+          b,
+          size,
+          scale,
+          (h) => const MachinesScreen(),
+          harness: offer,
+          after: (tester, h) async {
+            // Turned down: the row stays, quiet, so they can be added later.
+            await tester.tap(find.textContaining('Add 7 machines'));
+            await flush(tester);
+            await tester.tap(find.text('Don’t offer these'));
             await flush(tester);
           },
         );
