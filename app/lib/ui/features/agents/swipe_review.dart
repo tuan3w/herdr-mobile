@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent, PointerEvent;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -111,6 +112,12 @@ String _reviewedMessage(int count) => count == 1 ? 'Marked reviewed' : 'Marked $
 /// moved on in the meantime) the row slides back in. A row that was reviewed
 /// is reset in place, since the board then moves it to another section.
 ///
+/// A swipe to the right, when [onClose] is set, uncovers a danger "Close"
+/// instead, and never commits on release: past [closeWidth] the row stays
+/// open on a real button (closing ends a session and cannot be undone, so it
+/// takes a deliberate tap, then the confirm sheet). It shuts again on a tap
+/// anywhere else (a scroll starts with one), a swipe back, or a second finger.
+///
 /// The widget is built (and cheap) for every row, enabled or not, so that a
 /// row's state survives its status changing.
 class SwipeToReview extends StatefulWidget {
@@ -120,7 +127,15 @@ class SwipeToReview extends StatefulWidget {
     required this.onReviewed,
     required this.child,
     this.inset = 0,
+    this.onClose,
   });
+
+  /// Taps of the revealed Close; null when this row cannot be closed (not
+  /// finished, offline, or the board is picking).
+  final VoidCallback? onClose;
+
+  /// Width of the revealed Close, and of the swipe that opens it.
+  static const closeWidth = 96.0;
 
   /// False while the row is not finished, offline, or the board is picking.
   final bool enabled;
@@ -164,6 +179,9 @@ class _SwipeToReviewState extends State<SwipeToReview> with SingleTickerProvider
   bool _dragging = false;
   bool _armed = false;
 
+  /// The row rests open on its Close button.
+  bool _closeOpen = false;
+
   /// A second finger came down: this touch is over.
   bool _cancelled = false;
 
@@ -171,11 +189,34 @@ class _SwipeToReviewState extends State<SwipeToReview> with SingleTickerProvider
   bool _leaving = false;
 
   double get _threshold => SwipeToReview.threshold(_width);
+  bool get _canClose => widget.onClose != null;
+
+  bool _armedAt(double travel) =>
+      (widget.enabled && travel >= _threshold) || (_canClose && -travel >= SwipeToReview.closeWidth);
+
+  void _setOpen(bool open) {
+    if (_closeOpen == open) return;
+    _closeOpen = open;
+    final router = GestureBinding.instance.pointerRouter;
+    open ? router.addGlobalRoute(_outside) : router.removeGlobalRoute(_outside);
+  }
+
+  // A touch anywhere but on the Close button shuts the row. It lands before
+  // the row's own tap, which is off while open, so it opens nothing.
+  void _outside(PointerEvent e) {
+    if (e is! PointerDownEvent || !mounted) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final p = box.globalToLocal(e.position);
+    if (Rect.fromLTWH(0, 0, SwipeToReview.closeWidth, box.size.height).contains(p)) return;
+    _springBack(0);
+  }
 
   @override
   void didUpdateWidget(SwipeToReview old) {
     super.didUpdateWidget(old);
-    if (!widget.enabled && old.enabled && !_leaving && _offset.value != 0) {
+    final v = _offset.value;
+    if (!_leaving && v != 0 && ((v > 0 && !widget.enabled) || (v < 0 && !_canClose))) {
       // Picking started or the agent moved on mid-drag: put the row back.
       _dragging = false;
       _springBack(0);
@@ -184,13 +225,19 @@ class _SwipeToReviewState extends State<SwipeToReview> with SingleTickerProvider
 
   @override
   void dispose() {
+    _setOpen(false);
     _offset.dispose();
     super.dispose();
   }
 
   // Past the threshold the row slows down; to the wrong side it hardly moves.
   double _shown(double travel) {
-    if (travel <= 0) return -rubberBand(-travel, 36);
+    if (travel <= 0) {
+      if (!_canClose) return -rubberBand(-travel, 36);
+      const t = SwipeToReview.closeWidth;
+      return travel >= -t ? travel : -t - rubberBand(-travel - t, _width * 0.25);
+    }
+    if (!widget.enabled) return rubberBand(travel, 36);
     final t = _threshold;
     return travel <= t ? travel : t + rubberBand(travel - t, _width * 0.5);
   }
@@ -221,7 +268,7 @@ class _SwipeToReviewState extends State<SwipeToReview> with SingleTickerProvider
     // Grabbing a row that is still springing back continues from where it is.
     _offset.stop();
     _travel = _offset.value;
-    _armed = _travel >= _threshold;
+    _armed = _armedAt(_travel);
     _dragging = true;
   }
 
@@ -229,7 +276,7 @@ class _SwipeToReviewState extends State<SwipeToReview> with SingleTickerProvider
     if (!_dragging) return;
     _travel -= d.delta.dx;
     _offset.value = _shown(_travel);
-    final armed = _travel >= _threshold;
+    final armed = _armedAt(_travel);
     if (armed && !_armed) Haptics.tick();
     _armed = armed;
   }
@@ -241,7 +288,24 @@ class _SwipeToReviewState extends State<SwipeToReview> with SingleTickerProvider
     final speed = (-d.velocity.pixelsPerSecond.dx).clamp(-6000.0, 6000.0);
     final slope = _shown(_travel + 1) - _shown(_travel);
     final carried = _travel + math.max(0.0, speed) * SwipeToReview.projection;
-    final commit = _travel >= _threshold || (_travel >= SwipeToReview.minFlickTravel && carried >= _threshold);
+    if (_travel < 0 && _canClose) {
+      // Never a commit: the row rests open on its button, or goes back.
+      const t = SwipeToReview.closeWidth;
+      final out = -_travel + math.max(0.0, -speed) * SwipeToReview.projection;
+      if (-_travel >= t || (-_travel >= SwipeToReview.minFlickTravel && out >= t)) {
+        _setOpen(true);
+        if (Motion.reduced(context)) {
+          _offset.value = -t;
+        } else {
+          _offset.animateWith(_spring(_back, _offset.value, -t, speed * slope));
+        }
+      } else {
+        _springBack(speed * slope);
+      }
+      return;
+    }
+    final commit =
+        widget.enabled && (_travel >= _threshold || (_travel >= SwipeToReview.minFlickTravel && carried >= _threshold));
     if (!commit) {
       _springBack(speed * slope);
       return;
@@ -263,6 +327,7 @@ class _SwipeToReviewState extends State<SwipeToReview> with SingleTickerProvider
   }
 
   void _springBack(double velocity) {
+    _setOpen(false);
     if (Motion.reduced(context)) {
       _offset.value = 0;
       return;
@@ -297,7 +362,7 @@ class _SwipeToReviewState extends State<SwipeToReview> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    final enabled = widget.enabled && !_leaving;
+    final enabled = (widget.enabled || _canClose) && !_leaving;
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: _down,
@@ -310,11 +375,7 @@ class _SwipeToReviewState extends State<SwipeToReview> with SingleTickerProvider
         onHorizontalDragUpdate: enabled ? _update : null,
         onHorizontalDragEnd: enabled ? _end : null,
         onHorizontalDragCancel: enabled ? _cancel : null,
-        child: AnimatedBuilder(
-          animation: _offset,
-          builder: _frame,
-          child: IgnorePointer(ignoring: _leaving, child: widget.child),
-        ),
+        child: AnimatedBuilder(animation: _offset, builder: _frame, child: widget.child),
       ),
     );
   }
@@ -331,9 +392,66 @@ class _SwipeToReviewState extends State<SwipeToReview> with SingleTickerProvider
         child: Stack(
           fit: StackFit.passthrough,
           children: [
-            d > 0.5 ? _revealed(context, d) : const SizedBox.shrink(),
-            Transform.translate(offset: Offset(-d, 0), child: child),
+            d > 0.5 && widget.enabled
+                ? _revealed(context, d)
+                : d < -0.5 && _canClose
+                ? _closeButton(context, -d)
+                : const SizedBox.shrink(),
+            Transform.translate(
+              offset: Offset(-d, 0),
+              child: IgnorePointer(ignoring: _leaving || _closeOpen, child: child),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// What a swipe to the right uncovers: the Close button, [d] of it showing.
+  /// Its words stay put at the screen's edge while the row slides off them.
+  Widget _closeButton(BuildContext context, double d) {
+    final ds = context.ds;
+    const t = SwipeToReview.closeWidth;
+    return Positioned(
+      top: 0,
+      bottom: 0,
+      left: 0,
+      width: d,
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.centerLeft,
+          minWidth: 0,
+          maxWidth: double.infinity,
+          child: SizedBox(
+            width: t,
+            height: double.infinity,
+            child: PressBuilder(
+              onTap: _closeOpen
+                  ? () {
+                      _springBack(0);
+                      widget.onClose!();
+                    }
+                  : null,
+              semanticLabel: 'Close',
+              minTapSize: kMinTap,
+              builder: (context, pressed) => ColoredBox(
+                color: pressed ? ds.washPressed(ds.danger) : ds.wash(ds.danger),
+                child: Opacity(
+                  opacity: (d / (t * 0.55)).clamp(0.0, 1.0),
+                  child: Center(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(LucideIcons.x, size: IconSize.bar, color: ds.dangerText),
+                        const SizedBox(width: Gap.sm),
+                        Text('Close', maxLines: 1, softWrap: false, style: Type.label.copyWith(color: ds.dangerText)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -382,11 +500,14 @@ class _SwipeToReviewState extends State<SwipeToReview> with SingleTickerProvider
 /// only while [enabled]; the same wrapper stays around the row whatever its
 /// status, so the row's state survives the status changing.
 class ReviewAction extends StatelessWidget {
-  const ReviewAction({super.key, required this.enabled, required this.onReviewed, required this.child});
+  const ReviewAction({super.key, required this.enabled, required this.onReviewed, required this.child, this.onClose});
 
   final bool enabled;
   final bool Function() onReviewed;
   final Widget child;
+
+  /// A "Close" action too, for a row that can be closed (opens the confirm).
+  final VoidCallback? onClose;
 
   void _review() {
     if (!enabled) return;
@@ -397,7 +518,10 @@ class ReviewAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: Semantics(
-      customSemanticsActions: enabled ? {const CustomSemanticsAction(label: 'Mark reviewed'): _review} : null,
+      customSemanticsActions: {
+        if (enabled) const CustomSemanticsAction(label: 'Mark reviewed'): _review,
+        const CustomSemanticsAction(label: 'Close'): ?onClose,
+      },
       child: child,
     ),
   );

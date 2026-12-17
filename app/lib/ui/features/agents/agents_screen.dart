@@ -39,6 +39,7 @@ import 'agents_grouping.dart';
 import 'batch_action_bar.dart';
 import 'batch_actions_sheet.dart';
 import 'board_selection.dart';
+import 'close_work_sheet.dart';
 import 'reply_sheet.dart';
 import 'swipe_review.dart';
 
@@ -303,8 +304,12 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
 
   /// A work group's rows sit one step in from its header: flush, a run of
   /// same-looking rows did not read as belonging to the header (critic).
-  static Widget _inGroup(bool grouped, Widget child) =>
-      grouped ? Padding(padding: const EdgeInsets.only(left: Gap.lg), child: child) : child;
+  static Widget _inGroup(bool grouped, Widget child) => grouped
+      ? Padding(
+          padding: const EdgeInsets.only(left: Gap.lg),
+          child: child,
+        )
+      : child;
 
   @override
   Widget build(BuildContext context) {
@@ -496,14 +501,31 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
                       l.name != null,
                       l.front
                           ? AgentCard(agent: l.agent)
-                          : AgentCompactRow(agent: l.agent, divider: !l.last, name: l.name),
+                          : AgentCompactRow(
+                              agent: l.agent,
+                              divider: !l.last,
+                              name: l.name,
+                              onClose: l.group == null
+                                  ? null
+                                  : rowClose(context, l.agent, l.group!, l.name!, picking: _selection.active),
+                            ),
                     ),
                   ),
                 ),
                 final WorkGroupLine g => Collapse(
                   key: g.key,
                   open: g.open,
-                  child: WorkGroupHeader(record: g.group.base, machine: g.group.machine, count: g.group.count),
+                  child: SwipeToReview(
+                    enabled: false,
+                    onReviewed: () => false,
+                    onClose: groupClose(context, g.group, picking: _selection.active),
+                    child: ReviewAction(
+                      enabled: false,
+                      onReviewed: () => false,
+                      onClose: groupClose(context, g.group, picking: _selection.active),
+                      child: WorkGroupHeader(record: g.group.base, machine: g.group.machine, count: g.group.count),
+                    ),
+                  ),
                 ),
                 final WorkLaneLine l => Collapse(
                   key: l.key,

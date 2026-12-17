@@ -236,6 +236,32 @@ no lanes left to run, so most boards look as before.
 - Idle's fold counts a group as one row and folds it whole.
 - Agent sessions (keeper) are not grouped yet: they carry no record.
 
+#### Closing done work
+
+The desktop's "close done work" (`close_work.dart`, `close_work_sheet.dart`).
+
+- A rightward swipe on a group header or a group's session row reveals a
+  danger `Close`. Release never commits: past 96 dp the row rests open on a
+  real button (44 dp or more), and a tap anywhere else, a scroll, a swipe back
+  or a second finger shuts it. Rightward because leftward is swipe to review;
+  never committing because closing ends a session and cannot be undone, so it
+  takes a deliberate tap and then ONE confirm sheet. Screen readers get a
+  `Close` action.
+- Not offered while the board is picking, for an offline machine, or when a
+  session of the group (the row) is working or waiting for an answer. Rows
+  without a record and agent sessions have no Close.
+- A record is finished when its status is `done` or `review`, its PR is merged
+  or closed, or every task is ticked (`WorkRecord.finished`, as the desktop).
+- A group closes every session of it and first marks done each finished record
+  of it (lanes without a session included) that is not done yet. One row closes
+  its pane only, and marks its record only when finished, not done and no other
+  session of the group shares it. Unfinished records are never marked: the sheet
+  says `Stays open for work resume`.
+- Marks are `work.done` (`work set <slug> status=done`) and go first. If any
+  fails (refused, old helper, offline, timeout), nothing is closed and the toast
+  says `Not closed: <record>: <reason>`; else `Closed 3 · marked 1 done`. The
+  work records are read again after.
+
 The swipe walk (Needs you, then To review), `agentsWorking`, the title
 switcher (the sections and rows as the board shows them) and batch targets
 read the same layout (`boardLayoutOf`, `groupByStatus`), so their order is the

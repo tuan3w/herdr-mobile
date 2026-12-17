@@ -145,7 +145,9 @@ const _laneNames = [
   'Unit: x',
 ];
 
-List<Map<String, Object?>> _groupRecords(int lanes) => [
+// [calm]: nothing works or waits (the group can be closed) and the first lane
+// is in review (finished), the rest still open.
+List<Map<String, Object?>> _groupRecords(int lanes, {bool calm = false}) => [
   {
     ..._record(
       'app--export',
@@ -160,6 +162,7 @@ List<Map<String, Object?>> _groupRecords(int lanes) => [
   for (var i = 1; i <= lanes; i++)
     {
       ..._record('app--export--p$i', '/home/dev/src/app.export--p$i', title: 'lane $i'),
+      if (calm && i == 1) 'status': 'review',
       'lane': {
         'parent': 'app--export',
         'change': 'export-csv',
@@ -183,7 +186,7 @@ void main() {
   });
 
   // [group]: how many sessions run on the lanes change (0: the usual board).
-  Future<UiHarness> harness({int group = 0}) async {
+  Future<UiHarness> harness({int group = 0, bool calm = false}) async {
     if (group > 0) {
       final h = await UiHarness.create([
         (
@@ -196,7 +199,7 @@ void main() {
                   id: 'w1:p$i',
                   ws: 'w1',
                   agent: 'claude',
-                  status: group > 3 ? 'working' : ['blocked', 'working', 'idle'][i % 3],
+                  status: calm ? 'idle' : (group > 3 ? 'working' : ['blocked', 'working', 'idle'][i % 3]),
                 ),
               (id: 'w1:px', ws: 'w1', agent: 'codex', status: 'working'),
             ],
@@ -210,7 +213,7 @@ void main() {
         ),
       ]);
       h.transports['a']!.onHostCall = (svc, method, args) async => {
-        'records': _groupRecords(group > 3 ? group + 1 : 4),
+        'records': _groupRecords(group > 3 ? group + 1 : 4, calm: calm),
       };
       h.fleet.work.refresh();
       return h;
@@ -258,6 +261,7 @@ void main() {
     Widget Function(UiHarness h) home, {
     Future<void> Function(WidgetTester tester, UiHarness h)? after,
     int group = 0,
+    bool calm = false,
   }) async {
     const dpr = 2.625;
     tester.view.physicalSize = size * dpr;
@@ -265,7 +269,7 @@ void main() {
     tester.view.padding = const FakeViewPadding(top: 24 * dpr, bottom: 20 * dpr);
     tester.view.viewPadding = tester.view.padding;
     addTearDown(tester.view.reset);
-    final h = (await tester.runAsync(() => harness(group: group)))!;
+    final h = (await tester.runAsync(() => harness(group: group, calm: calm)))!;
     final key = GlobalKey();
     await tester.pumpWidget(
       MultiProvider(
@@ -364,6 +368,30 @@ void main() {
     for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)]) {
       testWidgets('$name ${size.width.toInt()}x${size.height.toInt()} x$scale', (tester) async {
         await shoot(tester, name, size, scale, (h) => const HomeShell(), group: group);
+      });
+    }
+  }
+
+  // Close done work: the header swiped open on its Close button, then the confirm sheet.
+  for (final sheet in [false, true]) {
+    for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)]) {
+      testWidgets('close ${sheet ? 'sheet' : 'reveal'} ${size.width.toInt()}x${size.height.toInt()} x$scale', (
+        tester,
+      ) async {
+        await shoot(
+          tester,
+          sheet ? 'close-sheet' : 'close-reveal',
+          size,
+          scale,
+          (h) => const HomeShell(),
+          group: 3,
+          calm: true,
+          after: (tester, h) async {
+            await tester.drag(find.textContaining('Export the audit log').first, const Offset(160, 0));
+            await tester.pump(const Duration(seconds: 1));
+            if (sheet) await tester.tap(find.text('Close').first);
+          },
+        );
       });
     }
   }

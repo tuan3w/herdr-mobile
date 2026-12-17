@@ -654,11 +654,14 @@ Preconnect? warmPane(BuildContext context, AgentRowData agent) {
 /// The dense two-line row (the old list), with the same time-in-state label.
 /// In a work group, one line: [name] only, the group's header says the rest.
 class AgentCompactRow extends StatelessWidget {
-  const AgentCompactRow({super.key, required this.agent, required this.divider, this.name});
+  const AgentCompactRow({super.key, required this.agent, required this.divider, this.name, this.onClose});
 
   final AgentRowData agent;
   final bool divider;
   final String? name;
+
+  /// The swipe's Close, for a row of a work group that can be closed.
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -675,12 +678,14 @@ class AgentCompactRow extends StatelessWidget {
     final row = SwipeToReview(
       enabled: swipeable,
       onReviewed: review,
+      onClose: onClose,
       inset: Gap.md,
       child: SelectableRowFrame(
         state: sel,
         child: ReviewAction(
           enabled: swipeable,
           onReviewed: review,
+          onClose: onClose,
           child: PreconnectTap(
             enabled: !sel.active,
             start: (context) => warmPane(context, agent),
