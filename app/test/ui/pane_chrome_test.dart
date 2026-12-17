@@ -162,7 +162,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(tester.getSize(find.byType(PaneTopBar)).height, 52);
-      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNothing);
       expect(find.byTooltip('Pane options'), findsOneWidget);
       await _tearDown(tester, h);
     });
@@ -378,7 +378,7 @@ void main() {
       expect(dockText('1. Yes'), findsOneWidget);
       expect(h.previews.open[_key(1)], 1);
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await settle(tester);
 
       expect(find.byType(PaneScreen), findsNothing);

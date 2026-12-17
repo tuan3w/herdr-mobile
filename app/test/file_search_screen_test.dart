@@ -482,7 +482,7 @@ void main() {
       await type(tester, 'report');
       expect(runs.single.cancelled, isFalse);
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await _settle(tester);
 
       expect(find.byType(FileSearchScreen), findsNothing);

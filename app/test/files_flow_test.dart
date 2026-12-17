@@ -152,7 +152,7 @@ void main() {
       await tapRow(tester, 'docs');
       final read = lists(fs);
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await _settle(tester);
 
       expect(session.paths, [_root]);
@@ -260,7 +260,7 @@ void main() {
       await tester.tap(find.byTooltip('Hide hidden files'));
       await _settle(tester);
       expect(find.text('.notes'), findsNothing);
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await _settle(tester);
       expect(find.byTooltip('Show hidden files'), findsOneWidget, reason: 'and back up');
       expect(find.text('.gitignore'), findsNothing);
@@ -280,7 +280,7 @@ void main() {
       expect(session.options.recentOnly, isTrue);
       expect(session.options.sort, FileSort.modified);
       expect(find.text('Nothing changed in the last hour'), findsOneWidget, reason: 'lib/sub is 2.5 hours old');
-      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNothing);
     });
   });
 
@@ -396,7 +396,7 @@ void main() {
       await tester.tap(find.text('go'));
       await _settle(tester);
       expect(find.byType(FileViewerScreen), findsOneWidget);
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await _settle(tester);
       await tester.tap(find.text('go'));
       await _settle(tester);

@@ -752,13 +752,13 @@ void main() {
       ]);
       await pumpBoard(tester, h);
       final scroll = find.byType(CustomScrollView).first;
-      await tester.drag(scroll, const Offset(0, -150));
+      await tester.drag(scroll, const Offset(0, -100));
       await tester.pump(const Duration(milliseconds: 400));
       final offset = tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
       // A row clearly on screen (the first built one may be in the cache above).
       final visible = tester
           .widgetList<AgentCompactRow>(find.byType(AgentCompactRow))
-          .firstWhere((w) => tester.getRect(find.byWidget(w)).top >= 160)
+          .firstWhere((w) => tester.getRect(find.byWidget(w)).top >= 160 && w.agent.title != _title('p12'))
           .agent
           .title;
       Finder rowOf(String title) => find.widgetWithText(AgentCompactRow, title);

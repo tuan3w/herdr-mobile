@@ -86,7 +86,7 @@ void main() {
       expect(find.byType(FileRow).evaluate().length, lessThan(30));
     });
 
-    testWidgets('tapping a folder opens it; back returns; the system back gesture works too', (tester) async {
+    testWidgets('tapping a folder opens it; the back gesture returns, one folder at a time', (tester) async {
       await _pump(tester, FileBrowserScreen(machine: machineWithFiles(projectFs()), path: '/home/dev/herdr-mobile'));
       await _settle(tester);
 
@@ -95,7 +95,7 @@ void main() {
       expect(find.text('Thiết kế giao diện.md'), findsOneWidget);
       expect(find.text('3 items'), findsNothing);
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await _settle(tester);
       expect(find.text('AGENTS.md'), findsOneWidget);
 
@@ -106,9 +106,9 @@ void main() {
       await _settle(tester);
       expect(find.text('main.dart'), findsOneWidget);
 
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await _settle(tester);
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await _settle(tester);
       expect(find.text('AGENTS.md'), findsOneWidget);
     });
@@ -120,7 +120,7 @@ void main() {
       await tester.tap(find.text('latest'));
       await _settle(tester);
       expect(find.text('Thiết kế giao diện.md'), findsOneWidget);
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await _settle(tester);
 
       await tester.scrollUntilVisible(
@@ -284,7 +284,7 @@ void main() {
       await host(tester, machine, (context) async => chosen = await pickRemoteDirectory(context, machine));
       await tester.tap(find.text('go'));
       await _settle(tester);
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await _settle(tester);
       expect(chosen, isNull);
 
@@ -433,7 +433,7 @@ void main() {
       expect(find.byType(FileViewerScreen), findsNothing);
       expect(find.text('Copy path'), findsOneWidget, reason: 'the page offers what it can');
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await _settle(tester);
       path = '/home/dev/locked.txt';
       await tester.tap(find.text('go'));

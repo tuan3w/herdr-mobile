@@ -349,7 +349,8 @@ void main() {
       expect(_keyText(tester), key, reason: 'the private half of the installed key is not lost');
       expect(_shownLine(tester), line);
 
-      await _tap(tester, find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
+      await _flush(tester);
       await _tapButton(tester, 'Discard');
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(MachineFormScreen), findsNothing);

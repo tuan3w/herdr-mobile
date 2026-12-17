@@ -304,7 +304,7 @@ void main() {
     await _settle(tester);
     expect(find.byType(PaneScreen), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.binding.handlePopRoute();
     await _settle(tester);
 
     expect(find.byType(PaneScreen), findsNothing);
@@ -1041,7 +1041,7 @@ void main() {
 
       tester.view.viewInsets = FakeViewPadding.zero;
       await tester.pump();
-      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNothing);
       expect(find.byTooltip('Show keys'), findsNothing);
       await teardown(tester);
     });

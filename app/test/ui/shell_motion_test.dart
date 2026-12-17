@@ -132,17 +132,16 @@ void main() {
       await teardownBoard(tester, h);
     });
 
-    testWidgets('the header: the machines chip on the left, + and Settings on the right', (tester) async {
+    testWidgets('the header: the machines count, + and Settings on the right', (tester) async {
       final h = await pump(tester);
       expect(chip, findsOneWidget);
-      expect(find.text('1 of 1 machine'), findsOneWidget);
-      final title = tester.getRect(find.text('Agents').first);
-      final mark = tester.getRect(find.byKey(const ValueKey('machine-health-mark')));
-      expect(mark.left, moreOrLessEquals(title.left, epsilon: 1), reason: 'on the large title’s edge');
+      expect(find.text('1/1'), findsOneWidget);
       expect(tester.getSize(chip).height, greaterThanOrEqualTo(kMinTap));
+      final count = tester.getRect(chip);
       final plus = tester.getRect(find.byTooltip('New agent session'));
       final gear = tester.getRect(find.byTooltip('Settings'));
-      expect(plus.right, lessThan(gear.left), reason: '+ first, the gear last');
+      expect(count.right, lessThanOrEqualTo(plus.left), reason: 'the count first');
+      expect(plus.right, lessThan(gear.left), reason: '+ next, the gear last');
       expect(
         find.descendant(of: find.byType(SliverLargeTitle), matching: find.byType(CircleButton)),
         findsNWidgets(2),
@@ -151,11 +150,11 @@ void main() {
       await teardownBoard(tester, h);
     });
 
-    testWidgets('the chip opens Machines with Back in its bar; Back returns home, then leaves', (tester) async {
+    testWidgets('the chip opens Machines with no Back button; Back returns home, then leaves', (tester) async {
       final h = await pump(tester);
       await openMachines(tester);
       expect(find.byType(MachinesScreen), findsOneWidget);
-      expect(find.byType(AppBackButton), findsOneWidget);
+      expect(find.byType(AppBackButton), findsNothing, reason: 'the system gesture is Back');
 
       await back(tester);
       await tester.pumpAndSettle();
@@ -199,7 +198,7 @@ void main() {
       final h = await pump(tester);
       await openSettings(tester);
       expect(find.byType(SettingsScreen), findsOneWidget);
-      expect(find.byType(AppBackButton), findsOneWidget);
+      expect(find.byType(AppBackButton), findsNothing);
       await back(tester);
       await tester.pumpAndSettle();
       expect(find.byType(SettingsScreen), findsNothing);

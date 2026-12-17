@@ -150,7 +150,7 @@ void main() {
       }
 
       await expectLine(['a'], 'main · Claude Code');
-      await expectLine(['a', 'b'], 'main · Claude Code · box-a');
+      await expectLine(['a', 'b'], 'a › box-a · main · Claude Code');
     });
 
     testWidgets('120 agents in one section: counted in full, the list ends clear of the bottom edge', (tester) async {
@@ -263,7 +263,7 @@ void main() {
     });
   });
 
-  // The left of home's header: the fleet at a glance, and the way to Machines.
+  // The first action of home's header: the fleet at a glance, and the way to Machines.
   group('the machines chip', () {
     LinkDot mark(WidgetTester tester) => tester.widget<LinkDot>(find.byKey(const ValueKey('machine-health-mark')));
 
@@ -279,14 +279,14 @@ void main() {
       await pumpUi(tester, h, height: _tall);
       final ds = tester.element(find.byType(AgentsScreen)).ds;
 
-      expect(find.text('2 of 2 machines'), findsOneWidget, reason: 'switched off is neither a problem nor online');
+      expect(find.text('2/2'), findsOneWidget, reason: 'switched off is neither a problem nor online');
       expect(mark(tester).mark, LinkMark.dot, reason: 'all online: the quiet filled dot, as on Machines');
       expect(mark(tester).colorIn(ds), isNot(ds.done), reason: 'healthy is not news: no status colour');
 
       h.transports['b']!.failure = const HerdrTransportException('Host key changed', fatal: true);
       h.fleet.connection('b')!.reconnect();
       await settle(tester);
-      expect(find.text('1 of 2 machines'), findsOneWidget);
+      expect(find.text('1/2'), findsOneWidget);
       expect(mark(tester).mark, LinkMark.target, reason: 'one needs the person: a different shape, not only a colour');
       expect(mark(tester).colorIn(ds), ds.blocked);
       expect(find.bySemanticsLabel('1 of 2 machines online'), findsOneWidget);
@@ -467,9 +467,7 @@ void main() {
     RenderParagraph paragraph(WidgetTester tester, Finder f) => tester.renderObject<RenderParagraph>(f);
 
     for (final scale in [1.6, 2.0]) {
-      testWidgets('the status line takes a second line at 320 dp and ${scale}x instead of cutting its end', (
-        tester,
-      ) async {
+      testWidgets('the status line stays one line at 320 dp and ${scale}x, cut at its end', (tester) async {
         final h = await UiHarness.create([
           (
             profile: _machine('a', 'studio'),
@@ -484,15 +482,13 @@ void main() {
 
         final line = find.descendant(
           of: find.byType(SliverLargeTitle),
-          matching: find.textContaining('not connected', findRichText: true),
+          matching: find.textContaining('needs you', findRichText: true),
         );
         expect(line, findsOneWidget);
-        final p = paragraph(tester, line);
-        expect(p.didExceedMaxLines, isFalse, reason: 'the end, "1 not connected", is the part that matters');
         final oneLine = Type.secondary.fontSize! * Type.secondary.height! * kBarTextScale;
-        expect(p.size.height, greaterThan(oneLine * 1.5), reason: 'it wrapped to a second line');
-        // The header grew with it: the strip under it is not overlapped.
-        expect(tester.getRect(line).bottom, lessThanOrEqualTo(tester.getRect(find.byType(StatusStrip)).top));
+        expect(paragraph(tester, line).size.height, lessThan(oneLine * 1.5), reason: 'one line, never two');
+        // The machine count says what the cut end would.
+        expect(find.text('1/2'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await teardownUi(tester, h);
       });
@@ -515,11 +511,6 @@ void main() {
       expect(count, findsOneWidget);
       expect(paragraph(tester, count).didExceedMaxLines, isFalse);
       expect(count.hitTestable(), findsOneWidget);
-      final line = find.descendant(
-        of: find.byType(SliverLargeTitle),
-        matching: find.textContaining('not connected', findRichText: true),
-      );
-      expect(paragraph(tester, line).didExceedMaxLines, isFalse, reason: 'the end still shows');
       expect(tester.takeException(), isNull);
       await teardownUi(tester, h);
     });
@@ -599,7 +590,7 @@ void main() {
       await pumpUi(tester, h, height: _tall);
 
       final header = tester.getRect(
-        find.descendant(of: find.byType(SliverPersistentHeader), matching: find.byType(ClipRect)).first,
+        find.descendant(of: find.byType(SliverPersistentHeader), matching: find.byType(Container)).first,
       );
       final refresh = tester.widget<RefreshIndicator>(find.byType(RefreshIndicator));
       expect(refresh.edgeOffset, header.bottom);
