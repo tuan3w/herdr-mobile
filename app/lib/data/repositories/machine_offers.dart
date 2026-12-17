@@ -32,12 +32,20 @@ class OfferedMachine {
 String addressKey(String user, String host, int port) => '$user@${host.toLowerCase()}:$port';
 
 /// What one machine offers: the machines its herdr-core knows that this phone
-/// does not have yet ([machines]), and the ones it cannot add ([unavailable]).
+/// does not have yet ([machines]), the ones the person turned down before
+/// ([declined], still reachable, offered unticked) and the ones it cannot add
+/// ([unavailable]).
 class MachineOffer {
-  const MachineOffer({required this.source, required this.machines, required this.unavailable});
+  const MachineOffer({
+    required this.source,
+    required this.machines,
+    required this.unavailable,
+    this.declined = const [],
+  });
 
   final MachineProfile source;
   final List<OfferedMachine> machines;
+  final List<OfferedMachine> declined;
   final List<OfferedMachine> unavailable;
 }
 
@@ -45,7 +53,7 @@ class MachineOffer {
 /// adds them in one go instead of typing each. Asked once each time a machine
 /// comes online (one helper call, nothing while it stays online). Nothing is
 /// ever added without the person's tap; what they leave unticked when they add
-/// is remembered and not offered again.
+/// is remembered and no longer ticked, but stays reachable to add later.
 class MachineOffers extends ChangeNotifier {
   MachineOffers(this._machines) {
     _machines.addListener(notifyListeners);
@@ -106,12 +114,13 @@ class MachineOffers extends ChangeNotifier {
   /// machine two sources list is offered under the first.
   List<MachineOffer> get offers {
     final have = {for (final m in _machines.machines) addressKey(m.username, m.host, m.port)};
-    final taken = {...have, ..._declined};
+    final taken = {...have};
     final out = <MachineOffer>[];
     for (final source in _machines.machines) {
       final list = _lists[source.id];
       if (list == null || source.auth != SshAuth.key) continue;
       final add = <OfferedMachine>[];
+      final skipped = <OfferedMachine>[];
       final unavailable = <OfferedMachine>[];
       for (final m in list) {
         if (m.unsupported != null || m.host == null || m.user == null || m.port == null) {
@@ -119,9 +128,11 @@ class MachineOffers extends ChangeNotifier {
           continue;
         }
         final o = OfferedMachine(name: m.name, host: _reachable(m.host!, source), port: m.port!, user: m.user!);
-        if (taken.add(o.key)) add.add(o);
+        if (taken.add(o.key)) (_declined.contains(o.key) ? skipped : add).add(o);
       }
-      if (add.isNotEmpty) out.add(MachineOffer(source: source, machines: add, unavailable: unavailable));
+      if (add.isNotEmpty || skipped.isNotEmpty) {
+        out.add(MachineOffer(source: source, machines: add, declined: skipped, unavailable: unavailable));
+      }
     }
     return out;
   }
@@ -132,13 +143,13 @@ class MachineOffers extends ChangeNotifier {
       host == 'localhost' || host == '::1' || host.startsWith('127.') ? source.host : host;
 
   /// Adds [picked] from [offer] with the source's key, as herdr-core machines,
-  /// and stops offering the rest of [offer]. Returns how many were added.
+  /// and stops ticking the rest of [offer]. Returns how many were added.
   Future<int> add(MachineOffer offer, Set<String> picked) async {
     final secrets = await _machines.secretsFor(offer.source.id);
     final key = secrets.privateKeyPem;
     if (key == null) throw StateError('${offer.source.label} has no saved key');
     var added = 0;
-    for (final m in offer.machines.where((m) => picked.contains(m.key))) {
+    for (final m in [...offer.machines, ...offer.declined].where((m) => picked.contains(m.key))) {
       await _machines.save(
         MachineProfile(
           id: _machines.newId(),
@@ -160,7 +171,7 @@ class MachineOffers extends ChangeNotifier {
     return added;
   }
 
-  /// Stops offering the machines at [keys].
+  /// Stops ticking the machines at [keys] (they stay reachable, unticked).
   Future<void> decline(Iterable<String> keys) async {
     if (keys.isEmpty) return;
     _declined = {..._declined, ...keys};

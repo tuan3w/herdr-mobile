@@ -38,15 +38,23 @@ class MachineOfferRows extends StatelessWidget {
                     // The plus sits in the machines' link-dot column, the words on their names.
                     SizedBox(
                       width: RowMetrics.leadingExtent,
-                      child: Icon(LucideIcons.plus, size: IconSize.lead, color: ds.accentText),
+                      child: Icon(
+                        LucideIcons.plus,
+                        size: IconSize.lead,
+                        color: offer.machines.isEmpty ? ds.textSecondary : ds.accentText,
+                      ),
                     ),
                     const SizedBox(width: RowMetrics.gap),
                     Expanded(
                       child: Text(
-                        'Add ${countOf(offer.machines.length, 'machine')} from ${offer.source.label}',
+                        offer.machines.isEmpty
+                            ? '${countOf(offer.declined.length, 'machine')} you skipped on ${offer.source.label}'
+                            : 'Add ${countOf(offer.machines.length, 'machine')} from ${offer.source.label}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: Type.labelStrong.copyWith(color: ds.accentText),
+                        style: Type.labelStrong.copyWith(
+                          color: offer.machines.isEmpty ? ds.textSecondary : ds.accentText,
+                        ),
                       ),
                     ),
                   ],
@@ -60,8 +68,9 @@ class MachineOfferRows extends StatelessWidget {
 }
 
 /// The confirm sheet: every machine [offer] lists with its address, all
-/// ticked, the ones that cannot be added shown with why. Add adds the ticked
-/// ones and stops offering the rest; `Don't offer these` adds nothing.
+/// ticked, the ones turned down before unticked, the ones that cannot be added
+/// shown with why. Add adds the ticked ones and unticks the rest next time;
+/// `Don't offer these` adds nothing.
 Future<void> showMachineOffer(BuildContext context, MachineOffers offers, MachineOffer offer) => showAppSheet<void>(
   context,
   builder: (ctx) => _OfferSheet(offers: offers, offer: offer),
@@ -116,7 +125,8 @@ class _OfferSheetState extends State<_OfferSheet> {
           loading: _adding,
           onPressed: n == 0 || _adding ? null : _add,
         ),
-        AppButton(label: 'Don’t offer these', kind: AppButtonKind.ghost, onPressed: _adding ? null : _decline),
+        if (offer.machines.isNotEmpty)
+          AppButton(label: 'Don’t offer these', kind: AppButtonKind.ghost, onPressed: _adding ? null : _decline),
       ],
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -125,11 +135,11 @@ class _OfferSheetState extends State<_OfferSheet> {
           Padding(
             padding: const EdgeInsets.only(left: Gap.gutter, right: Gap.gutter, bottom: Gap.sm),
             child: Text(
-              'From herdr-core’s list there. They sign in with this machine’s key.',
+              'Machines $source already knows. This phone signs in with $source’s key, so each must accept it.',
               style: Type.secondary.copyWith(color: ds.textSecondary),
             ),
           ),
-          for (final m in offer.machines)
+          for (final m in [...offer.machines, ...offer.declined])
             ListRow(
               title: m.name,
               subtitle: m.address,

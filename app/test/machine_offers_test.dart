@@ -42,7 +42,7 @@ void main() {
     expect(offers.offers.single.machines.map((m) => m.name), ['m1']);
   });
 
-  test('adding copies the source key, as herdr-core, and declines what was unticked', () async {
+  test('adding copies the source key, as herdr-core, and unticks what was left', () async {
     final (offers, repo, secrets) = await _setUp();
     final offer = offers.offers.single;
     final added = await offers.add(offer, {offer.machines.first.key});
@@ -51,11 +51,15 @@ void main() {
     expect((rei.host, rei.port, rei.username, rei.backend), ('iki', 2222, 'pawan', Multiplexer.core));
     expect(secrets.secrets[rei.id]?.privateKeyPem, 'PEM');
     expect(secrets.secrets[rei.id]?.passphrase, 'pw');
-    // m1 was left unticked: not offered again, here or after a restart.
-    expect(offers.offers, isEmpty);
+    // m1 was left unticked: no longer ticked, here or after a restart, but still there to add.
+    expect(offers.offers.single.machines, isEmpty);
     final again = MachineOffers(repo);
     await pumpEventQueue();
     again.heard('u', _list);
+    final skipped = again.offers.single;
+    expect(skipped.machines, isEmpty);
+    expect(skipped.declined.map((m) => m.name), ['m1']);
+    expect(await again.add(skipped, {skipped.declined.single.key}), 1);
     expect(again.offers, isEmpty);
   });
 
