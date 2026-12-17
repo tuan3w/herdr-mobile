@@ -263,8 +263,10 @@ Future<void> showWorkSheet(BuildContext context, MachineConnection machine, Stri
           );
         }
         final url = r.pr?.url;
+        // No sheet title: the body leads with the desktop work panel's header
+        // ('Work · machine', then the title large), where a list sheet's
+        // title is a small grey label.
         return SheetScaffold(
-          title: r.title,
           kind: SheetKind.list,
           actions: [
             if (url != null && url.startsWith('https://'))
@@ -330,15 +332,36 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
     final checked = pr?.checkedAt;
     final prAge = checked == null ? null : now.difference(checked);
     final running = [...r.running, if (r.subagents > 0) r.subagents == 1 ? '1 subagent' : '${r.subagents} subagents'];
+    // The sheet's own inset (4) plus 16 puts the header and rows on the
+    // 20 gutter its actions use.
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Gap.gutter),
+      padding: const EdgeInsets.symmetric(horizontal: Gap.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            [r.status, if (readAge > _readStaleAfter) 'read ${agoWord(readAge)}'].join(' · '),
-            style: Type.captionStrong.copyWith(color: r.status == 'blocked' ? ds.blockedText : ds.textSecondary),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  'Work · ${widget.machine.profile.label}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Type.caption.copyWith(color: ds.textMuted),
+                ),
+              ),
+              const SizedBox(width: Gap.md),
+              Text(
+                [r.status, if (readAge > _readStaleAfter) 'read ${agoWord(readAge)}'].join(' · '),
+                style: Type.captionStrong.copyWith(color: r.status == 'blocked' ? ds.blockedText : ds.textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: Gap.xs),
+          Semantics(
+            header: true,
+            child: Text(r.title, style: Type.title.copyWith(color: ds.text)),
           ),
           if (r.summary.isNotEmpty) ...[
             const SizedBox(height: Gap.xs),
@@ -348,7 +371,7 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
           field(
             'PR',
             pr == null
-                ? Text('none yet', style: label)
+                ? Text('no PR', style: label)
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -384,30 +407,31 @@ class _WorkSheetBodyState extends State<_WorkSheetBody> {
                     ],
                   ),
           ),
-          if (r.branch.isNotEmpty)
-            field(
-              'Branch',
-              Text.rich(
-                TextSpan(
-                  text: r.branch,
-                  children: [TextSpan(text: '  on ${widget.machine.profile.label}', style: label)],
-                ),
-                style: Mono.small.copyWith(color: ds.text),
-              ),
-            ),
-          if (r.tickets.isNotEmpty)
-            field('Ticket', Text(r.tickets.join(', '), style: Mono.small.copyWith(color: ds.text))),
-          if (p != null && p.change != null)
-            field(
-              'Change',
-              Text(
-                '${p.change} · ${p.done}/${p.total}${p.verified > 0 ? ' · verified ${p.verified}' : ''}',
-                style: Mono.small.copyWith(color: ds.text),
-              ),
-            ),
+          field(
+            'Ticket',
+            r.tickets.isEmpty
+                ? Text('none', style: label)
+                : Text(r.tickets.join(', '), style: Mono.small.copyWith(color: ds.text)),
+          ),
+          if (r.branch.isNotEmpty) field('Branch', Text(r.branch, style: Mono.small.copyWith(color: ds.text))),
+          field(
+            'Progress',
+            p == null
+                ? Text('no OpenSpec change', style: label)
+                : Text(
+                    'phase ${p.phase}/${p.phases} · tasks ${p.done}/${p.total}'
+                    '${p.verified > 0 ? ' · verified ${p.verified}' : ''}',
+                    style: value,
+                  ),
+          ),
           if (phases.isNotEmpty) ...[
             const SizedBox(height: Gap.sm),
-            Text('Phases', style: Type.labelStrong.copyWith(color: ds.textMuted)),
+            Text(
+              p?.change == null ? 'Phases' : 'OpenSpec · ${p!.change}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Type.labelStrong.copyWith(color: ds.textMuted),
+            ),
             const SizedBox(height: Gap.xs),
             for (final ph in phases) ...[
               _PhaseRow(
@@ -472,11 +496,31 @@ class _PhaseRow extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: Gap.xs),
           child: Row(
             children: [
+              // The desktop work panel's phase mark: a tick when done, the
+              // working dot on the current phase, a ring for the rest. No
+              // number: the phase name carries it.
+              SizedBox(
+                width: IconSize.row,
+                child: Center(
+                  child: complete
+                      ? Icon(LucideIcons.check, size: IconSize.inline, color: ds.done)
+                      : Container(
+                          width: Gap.sm,
+                          height: Gap.sm,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: current ? ds.working : null,
+                            border: current ? null : Border.all(color: ds.textTertiary),
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(width: Gap.sm),
               Expanded(
                 child: Text(
                   phase.name,
-                  style: Type.secondary.copyWith(
-                    color: current ? ds.accentText : (complete ? ds.textSecondary : ds.text),
+                  style: (current ? Type.secondaryStrong : Type.secondary).copyWith(
+                    color: complete || current ? ds.text : ds.textSecondary,
                   ),
                 ),
               ),
