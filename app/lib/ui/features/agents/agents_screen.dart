@@ -26,7 +26,7 @@ import '../machines/start_mux_button.dart';
 import 'package:herdr_mobile/ui/core/kit.dart';
 
 import '../../shell/home_pages.dart';
-import '../work/work_views.dart' show WorkFooter;
+import '../work/work_views.dart' show WorkFooter, WorkGroupHeader, WorkLaneRow;
 import '../../support/step_clock.dart';
 import '../../support/tap_guard.dart';
 import '../create/new_agent_session_screen.dart';
@@ -301,6 +301,11 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
     });
   }
 
+  /// A work group's rows sit one step in from its header: flush, a run of
+  /// same-looking rows did not read as belonging to the header (critic).
+  static Widget _inGroup(bool grouped, Widget child) =>
+      grouped ? Padding(padding: const EdgeInsets.only(left: Gap.lg), child: child) : child;
+
   @override
   Widget build(BuildContext context) {
     final visible = TickerMode.valuesOf(context).enabled;
@@ -345,7 +350,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
     }
 
     final sessionList = sessions?.sessions ?? const <AgentSessionView>[];
-    final layout = boardLayout(overview.agents, sessionList, attention);
+    final layout = boardLayout(overview.agents, sessionList, attention, records: overview.records);
     _askBranches(layout);
     _preloadChats(layout);
     _warmNeedsYou(layout);
@@ -487,7 +492,31 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
                     // front of Needs you keeps its card and its answers;
                     // every other agent is a row (the triage walk, from the
                     // header, answers the waiting ones in turn).
-                    child: l.front ? AgentCard(agent: l.agent) : AgentCompactRow(agent: l.agent, divider: !l.last),
+                    child: _inGroup(
+                      l.name != null,
+                      l.front
+                          ? AgentCard(agent: l.agent)
+                          : AgentCompactRow(agent: l.agent, divider: !l.last, name: l.name),
+                    ),
+                  ),
+                ),
+                final WorkGroupLine g => Collapse(
+                  key: g.key,
+                  open: g.open,
+                  child: WorkGroupHeader(record: g.group.base, machine: g.group.machine, count: g.group.count),
+                ),
+                final WorkLaneLine l => Collapse(
+                  key: l.key,
+                  open: l.open,
+                  child: _inGroup(
+                    true,
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        WorkLaneRow(lane: l.lane, record: l.group.base, machine: l.group.machine),
+                        if (!l.last) Hairline(indent: ListRow.textIndent()),
+                      ],
+                    ),
                   ),
                 ),
                 final SessionLine l => Collapse(
