@@ -1,11 +1,6 @@
 import 'package:flutter/material.dart';
 
-// Light: a crisp edge shadow under a soft ambient one. Dark: a black shadow
-// vanishes on near-black, so the lift is a faint light ring instead.
-const _floatLight = [
-  BoxShadow(color: Color(0x0F000000), blurRadius: 2, offset: Offset(0, 1)),
-  BoxShadow(color: Color(0x14000000), blurRadius: 24, offset: Offset(0, 8)),
-];
+// A black shadow vanishes on near-black, so the lift is a faint light ring.
 const _floatDark = [BoxShadow(color: Color(0x14FFFFFF), blurRadius: 0, spreadRadius: 1)];
 
 /// Design tokens, in three tiers: a private palette (the hex values below),
@@ -19,8 +14,9 @@ const _floatDark = [BoxShadow(color: Color(0x14FFFFFF), blurRadius: 0, spreadRad
 ///
 /// The look is deliberately not Material: flat rows instead of cards, one
 /// accent, hairlines instead of elevation, status by shape as well as colour,
-/// and type doing the hierarchy. Light is "paper" (warm, Notion-like); dark is
-/// "ink" (cool near-black, Linear-like). See `docs/DESIGN.md`.
+/// and type doing the hierarchy. The palette is "ink": desktop herdr's graphite
+/// theme, sampled from a live herdr-app, so the phone and the desktop look like
+/// one product. See `docs/DESIGN.md`.
 @immutable
 class Ds extends ThemeExtension<Ds> {
   const Ds({
@@ -122,19 +118,19 @@ class Ds extends ThemeExtension<Ds> {
   final Color inverseAccent;
 
   /// Colour of the mark (check, "!") drawn on a filled status glyph or badge:
-  /// dark on the bright ink fills, white on the deeper paper fills.
-  Color get onStatus => isDark ? bg : const Color(0xFFFFFFFF);
+  /// dark on the bright ink fills.
+  Color get onStatus => bg;
 
   /// The faint orange wash behind a blocked agent's question (the one place a
   /// blocked card, dock or sheet is tinted).
-  Color get blockedWash => blocked.withValues(alpha: isDark ? 0.12 : 0.09);
+  Color get blockedWash => blocked.withValues(alpha: 0.12);
 
   /// A state's tint behind a panel, a strip or a primed chip.
   /// `blockedText` / `dangerText` reach 4.5:1 on it.
-  Color wash(Color c) => c.withValues(alpha: isDark ? 0.16 : 0.12);
+  Color wash(Color c) => c.withValues(alpha: 0.16);
 
   /// [wash], pressed.
-  Color washPressed(Color c) => c.withValues(alpha: isDark ? 0.22 : 0.16);
+  Color washPressed(Color c) => c.withValues(alpha: 0.22);
 
   /// The edge of a chip that is primed and waits for its confirmation: the
   /// one place a state is outlined, because a risky answer must not be missed.
@@ -142,8 +138,9 @@ class Ds extends ThemeExtension<Ds> {
 
   /// The accent as a tint: the selected tab's capsule, a selected chip, an
   /// active toggle, a selected row.
-  Color get accentWash => accent.withValues(alpha: isDark ? 0.16 : 0.09);
-  Color get accentWashPressed => accent.withValues(alpha: isDark ? 0.22 : 0.15);
+  // The ink accent is white: at 0.16 the link blue on it fell to 3.7:1.
+  Color get accentWash => accent.withValues(alpha: 0.10);
+  Color get accentWashPressed => accent.withValues(alpha: 0.14);
 
   /// A primary (accent-filled) control, pressed.
   Color get accentPressed => Color.alphaBlend(const Color(0x1F000000), accent);
@@ -155,18 +152,20 @@ class Ds extends ThemeExtension<Ds> {
   Color get skeleton => textTertiary.withValues(alpha: 0.2);
 
   /// Selected text in a field or a selectable block.
-  Color get selection => accent.withValues(alpha: 0.28);
+  /// The link blue, not [accent]: on ink the accent is the foreground, and a
+  /// white wash under white text would erase it.
+  Color get selection => accentText.withValues(alpha: 0.28);
 
   /// The chip behind inline code and image chips in running text, about what
   /// [fill] looks like on [bg] but translucent. Why: the selection highlight is
   /// painted under the text, and a span's opaque background covers it, so
   /// selected inline code showed as holes in the highlight.
-  Color get textChip => isDark ? const Color(0x08FFFFFF) : const Color(0x0B000000);
+  Color get textChip => const Color(0x08FFFFFF);
 
-  /// Selected output in a pane on the dark page. [selection] is a near-black
-  /// indigo there; the text keeps its own colour, so this only has to be seen
-  /// (still 7:1 with the terminal foreground).
-  Color get terminalSelection => accent.withValues(alpha: 0.5);
+  /// Selected output in a pane on the dark page; the text keeps its own
+  /// colour, so this only has to be seen (still 7:1 with the terminal
+  /// foreground: 0.25 of the link blue, where 0.3 falls under).
+  Color get terminalSelection => accentText.withValues(alpha: 0.25);
 
   /// The underline under a markdown link: present, quieter than its text.
   Color get linkUnderline => accentText.withValues(alpha: 0.4);
@@ -179,75 +178,48 @@ class Ds extends ThemeExtension<Ds> {
   Color get photoScrim => const Color(0x99000000);
   Color get onPhoto => const Color(0xFFFFFFFF);
 
-  /// Added lines as text: a deeper green on paper (`done` is a shape colour
-  /// there, 4.2:1); ink reuses `done` (6.7:1 or better). Removed lines use
+  /// Added lines as text: reuses `done` (6.7:1 or better). Removed lines use
   /// [dangerText].
-  Color get addedText => isDark ? done : const Color(0xFF1B7343);
+  Color get addedText => done;
 
   /// The one shadow: a surface floating over content (the bottom bars and the
   /// pill over them). Soft and wide, never a band.
-  List<BoxShadow> get floatShadow => isDark ? _floatDark : _floatLight;
+  List<BoxShadow> get floatShadow => _floatDark;
 
   bool get isDark => brightness == Brightness.dark;
 
-  /// Paper: warm off-white, warm near-black text.
-  static const paper = Ds(
-    brightness: Brightness.light,
-    bg: Color(0xFFFBFBFA),
-    surface: Color(0xFFFFFFFF),
-    fill: Color(0xFFF1F0EE),
-    fillPressed: Color(0xFFE8E7E4),
-    hairline: Color(0xFFEAE9E6),
-    text: Color(0xFF37352F),
-    textSecondary: Color(0xFF5F5E5A),
-    textMuted: Color(0xFF686764),
-    textTertiary: Color(0xFF8A8985),
-    border: Color(0xFFD3D1CC),
-    controlBorder: Color(0xFF8F8E8A),
-    accent: Color(0xFF5E6AD2),
-    onAccent: Color(0xFFFFFFFF),
-    accentText: Color(0xFF4B57BE),
-    scrim: Color(0x66000000),
-    blocked: Color(0xFFCC5A1E),
-    working: Color(0xFFB07F00),
-    done: Color(0xFF258A53),
-    danger: Color(0xFFD44C47),
-    blockedText: Color(0xFFA84A13),
-    dangerText: Color(0xFFB5342F),
-    pressTint: Color(0x0B000000),
-    inverseSurface: Color(0xFF2B2A27),
-    onInverse: Color(0xFFF1F1EF),
-    inverseAccent: Color(0xFFAAB2F5),
-  );
-
-  /// Ink: cool near-black with a surface ladder.
+  /// Ink: desktop herdr's graphite (chrome, background, raised) and its status colours.
   static const ink = Ds(
     brightness: Brightness.dark,
-    bg: Color(0xFF0D0E10),
-    surface: Color(0xFF16171A),
-    fill: Color(0xFF1C1D21),
-    fillPressed: Color(0xFF25262B),
-    hairline: Color(0xFF24262A),
-    text: Color(0xFFECEDEF),
-    textSecondary: Color(0xFF8D9098),
-    textMuted: Color(0xFF8B8E97),
-    textTertiary: Color(0xFF6A6D75),
-    border: Color(0xFF3A3D44),
-    controlBorder: Color(0xFF60646D),
-    accent: Color(0xFF5E6AD2),
-    onAccent: Color(0xFFFFFFFF),
-    accentText: Color(0xFF9AA3F2),
+    bg: Color(0xFF0E1311),
+    surface: Color(0xFF151C19),
+    fill: Color(0xFF242826),
+    fillPressed: Color(0xFF2A302E),
+    hairline: Color(0xFF232927),
+    text: Color(0xFFEEEEEF),
+    textSecondary: Color(0xFF979A99),
+    textMuted: Color(0xFF979A99),
+    // Lifted from the desktop's #676C6A and #5C625F, which miss the 3:1
+    // floor on fill and surface (token_contrast_test).
+    textTertiary: Color(0xFF707573),
+    border: Color(0xFF2F3633),
+    controlBorder: Color(0xFF656B68),
+    accent: Color(0xFFEEEEEF),
+    onAccent: Color(0xFF0E1311),
+    accentText: Color(0xFF8FB3FF),
     scrim: Color(0x99000000),
-    blocked: Color(0xFFF2994A),
-    working: Color(0xFFF2C94C),
-    done: Color(0xFF4CB782),
-    danger: Color(0xFFEB5757),
-    blockedText: Color(0xFFF2994A),
-    dangerText: Color(0xFFF26B6B),
+    blocked: Color(0xFFF0B44C),
+    working: Color(0xFF6AA7FF),
+    done: Color(0xFF7FC99A),
+    danger: Color(0xFFF06A63),
+    blockedText: Color(0xFFF0B44C),
+    // A step lighter than the desktop red: #F06A63 is 4.2:1 on its own wash.
+    dangerText: Color(0xFFF27A73),
     pressTint: Color(0x0BFFFFFF),
-    inverseSurface: Color(0xFF2A2B30),
-    onInverse: Color(0xFFF1F1EF),
-    inverseAccent: Color(0xFFAAB2F5),
+    // A step under fillPressed: #2A302E left a failed toast's red at 4.45:1.
+    inverseSurface: Color(0xFF262B29),
+    onInverse: Color(0xFFEEEEEF),
+    inverseAccent: Color(0xFF8FB3FF),
   );
 
   @override
@@ -437,12 +409,12 @@ abstract final class Mono {
   );
 }
 
-/// Type scale (Inter). Sizes are for the default text scale; they grow with the
+/// Type scale (Geist, as desktop herdr). Sizes are for the default text scale; they grow with the
 /// system setting. Tracking is size-specific: tight on large text, neutral on
 /// body, never one value for all sizes. Weight comes with the role: a screen
 /// never sets `fontWeight`, it picks the `Strong` variant.
 abstract final class Type {
-  static const family = 'Inter';
+  static const family = 'Geist';
 
   static const largeTitle = TextStyle(
     fontFamily: family,

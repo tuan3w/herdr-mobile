@@ -50,7 +50,6 @@ Future<NotificationSettings> _pump(
   double width = 360,
   double height = 1800,
   double textScale = 1,
-  Brightness brightness = Brightness.light,
   MemoryNotificationStore? store,
 }) async {
   tester.view
@@ -68,7 +67,7 @@ Future<NotificationSettings> _pump(
         Provider<Notifier>.value(value: notifier),
       ],
       child: MaterialApp(
-        theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
@@ -251,27 +250,25 @@ void main() {
     handle.dispose();
   });
 
-  for (final brightness in Brightness.values) {
-    testWidgets('320 dp at 2x text: no overflow, 44 dp targets, nothing clipped (${brightness.name})', (tester) async {
-      final notifier = _AskingNotifier();
-      await _pump(tester, notifier, width: 320, height: 640, textScale: 2, brightness: brightness);
-      await _tap(tester, _title);
-      notifier.answer!.complete(NotifyPermission.denied);
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(tester.takeException(), isNull);
+  testWidgets('320 dp at 2x text: no overflow, 44 dp targets, nothing clipped', (tester) async {
+    final notifier = _AskingNotifier();
+    await _pump(tester, notifier, width: 320, height: 640, textScale: 2);
+    await _tap(tester, _title);
+    notifier.answer!.complete(NotifyPermission.denied);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.takeException(), isNull);
 
-      for (final text in [_title, _alsoTitle, _blockedLine]) {
-        await tester.ensureVisible(find.text(text));
-        await tester.pump();
-        final paragraph = tester.renderObject<RenderParagraph>(find.text(text));
-        expect(paragraph.didExceedMaxLines, isFalse, reason: text);
-      }
-      for (final row in [_title, _alsoTitle]) {
-        final size = tester.getSize(_row(row));
-        expect(size.height, greaterThanOrEqualTo(44), reason: row);
-        expect(size.width, greaterThanOrEqualTo(44), reason: row);
-      }
-      expect(tester.takeException(), isNull);
-    });
-  }
+    for (final text in [_title, _alsoTitle, _blockedLine]) {
+      await tester.ensureVisible(find.text(text));
+      await tester.pump();
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(text));
+      expect(paragraph.didExceedMaxLines, isFalse, reason: text);
+    }
+    for (final row in [_title, _alsoTitle]) {
+      final size = tester.getSize(_row(row));
+      expect(size.height, greaterThanOrEqualTo(44), reason: row);
+      expect(size.width, greaterThanOrEqualTo(44), reason: row);
+    }
+    expect(tester.takeException(), isNull);
+  });
 }

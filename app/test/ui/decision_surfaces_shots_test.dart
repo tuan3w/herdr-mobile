@@ -1,11 +1,11 @@
-// Renders the decision surfaces to PNGs for review (light and dark, 412x892,
+// Renders the decision surfaces to PNGs for review (dark, 412x892,
 // 320x640 and 320x640 at 1.6 text): the dock with a diff, with a 400-line plan,
 // omp's plan question, the dangerous-mode chip, chips that overflow, long
 // titles and the compact layout. Off by default; it writes files:
 //
 //   DECISION_SHOTS=1 flutter test test/ui/decision_surfaces_shots_test.dart
 //
-// Output: $DECISION_SHOTS_DIR (default /tmp/decision_shots)/<case>-<light|dark>-<w>x<h>[-x1.6].png
+// Output: $DECISION_SHOTS_DIR (default /tmp/decision_shots)/<case>-dark-<w>x<h>[-x1.6].png
 @TestOn('vm')
 library;
 
@@ -98,8 +98,7 @@ void main() {
     WidgetTester tester,
     String name,
     FakeAgentSession session,
-    Size size,
-    Brightness brightness, {
+    Size size, {
     double scale = 1,
     double keyboard = 0,
     Future<void> Function()? then,
@@ -115,9 +114,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
           child: RepaintBoundary(key: key, child: child!),
@@ -134,9 +131,9 @@ void main() {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final tag = '${size.width.toInt()}x${size.height.toInt()}${scale == 1 ? '' : '-x$scale'}';
-      await File('$out/$name-${brightness.name}-$tag.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name-$tag.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${brightness.name} $size');
+    expect(tester.takeException(), isNull, reason: '$name $size');
   }
 
   final cases = <String, FakeAgentSession Function()>{
@@ -268,19 +265,17 @@ void main() {
     ),
   };
 
-  for (final brightness in Brightness.values) {
-    for (final (size, scale) in const [(Size(412, 892), 1.0), (Size(320, 640), 1.0), (Size(320, 640), 1.6)]) {
-      for (final entry in cases.entries) {
-        testWidgets('${entry.key} ${brightness.name} ${size.width.toInt()} x$scale', (tester) async {
-          await shoot(tester, entry.key, entry.value(), size, brightness, scale: scale);
-        });
-      }
+  for (final (size, scale) in const [(Size(412, 892), 1.0), (Size(320, 640), 1.0), (Size(320, 640), 1.6)]) {
+    for (final entry in cases.entries) {
+      testWidgets('${entry.key} ${size.width.toInt()} x$scale', (tester) async {
+        await shoot(tester, entry.key, entry.value(), size, scale: scale);
+      });
     }
-    testWidgets('compact ${brightness.name}', (tester) async {
-      await shoot(tester, 'compact', cases['danger-chip']!(), const Size(892, 412), brightness, keyboard: 180);
-    });
-    testWidgets('landscape ${brightness.name}', (tester) async {
-      await shoot(tester, 'landscape', cases['danger-chip']!(), const Size(892, 412), brightness);
-    });
   }
+  testWidgets('compact', (tester) async {
+    await shoot(tester, 'compact', cases['danger-chip']!(), const Size(892, 412), keyboard: 180);
+  });
+  testWidgets('landscape', (tester) async {
+    await shoot(tester, 'landscape', cases['danger-chip']!(), const Size(892, 412));
+  });
 }

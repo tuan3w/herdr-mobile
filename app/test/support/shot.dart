@@ -20,6 +20,7 @@ Future<void> loadAppFonts() async {
     await loader.load();
   }
 
+  await load('Geist', const ['Geist-Regular.ttf', 'Geist-Medium.ttf', 'Geist-SemiBold.ttf', 'Geist-Bold.ttf']);
   await load('Inter', const ['Inter-Regular.ttf', 'Inter-Medium.ttf', 'Inter-SemiBold.ttf', 'Inter-Bold.ttf']);
   await load('JetBrainsMono', const [
     'JetBrainsMono-Regular.ttf',
@@ -56,7 +57,6 @@ Future<void> shoot(
   WidgetTester tester,
   Widget home,
   String path, {
-  Brightness brightness = Brightness.light,
   Future<void> Function(WidgetTester tester)? pump,
   List<NavigatorObserver> observers = const [],
   Widget Function(Widget app)? wrap,
@@ -72,9 +72,7 @@ Future<void> shoot(
   final key = GlobalKey();
   Widget app = MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: AppTheme.light(),
-    darkTheme: AppTheme.dark(),
-    themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+    theme: AppTheme.dark(),
     navigatorObservers: observers,
     builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppTheme.systemBars(Theme.of(context).brightness),

@@ -1,4 +1,4 @@
-// Renders background work to PNGs for review, light and dark: nothing, one
+// Renders background work to PNGs for review, dark: nothing, one
 // job, two, forty, a 4,000-character Vietnamese command with a bidi override
 // (closed and open), a long id, an unknown start, the waiting state with its
 // two-line strip, Stopping / Could not confirm / Already finished, and the
@@ -7,7 +7,7 @@
 //
 //   BACKGROUND_SHOTS=1 flutter test test/ui/background_shots_test.dart
 //
-// Output: $BACKGROUND_SHOTS_DIR (default /tmp/bg_shots)/<case>-<light|dark>.png
+// Output: $BACKGROUND_SHOTS_DIR (default /tmp/bg_shots)/<case>-dark.png
 @TestOn('vm')
 library;
 
@@ -96,8 +96,7 @@ void main() {
   Future<void> shoot(
     WidgetTester tester,
     String name,
-    FakeAgentSession session,
-    Brightness brightness, {
+    FakeAgentSession session, {
     Size size = const Size(412, 892),
     double scale = 1,
     Future<void> Function()? then,
@@ -115,9 +114,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        theme: AppTheme.dark(),
         builder: (context, child) => RepaintBoundary(
           key: key,
           child: MediaQuery(
@@ -136,9 +133,9 @@ void main() {
     await tester.runAsync(() async {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      await File('$out/$name-${brightness.name}.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${brightness.name}');
+    expect(tester.takeException(), isNull, reason: name);
   }
 
   Future<void> open(WidgetTester tester) async {
@@ -479,23 +476,20 @@ void main() {
     ),
   };
 
-  for (final brightness in Brightness.values) {
-    for (final entry in scenarios.entries) {
-      testWidgets('${entry.key} ${brightness.name}', (tester) async {
-        final (make, then, size, scale, keyboard) = entry.value;
-        final s = current = make();
-        await shoot(
-          tester,
-          entry.key,
-          s,
-          brightness,
-          size: size,
-          scale: scale,
-          keyboard: keyboard,
-          settleMs: held.contains(entry.key) ? 10 : 600,
-          then: then == null ? null : () => then(tester),
-        );
-      });
-    }
+  for (final entry in scenarios.entries) {
+    testWidgets(entry.key, (tester) async {
+      final (make, then, size, scale, keyboard) = entry.value;
+      final s = current = make();
+      await shoot(
+        tester,
+        entry.key,
+        s,
+        size: size,
+        scale: scale,
+        keyboard: keyboard,
+        settleMs: held.contains(entry.key) ? 10 : 600,
+        then: then == null ? null : () => then(tester),
+      );
+    });
   }
 }

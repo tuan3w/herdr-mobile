@@ -1,13 +1,13 @@
 // Renders the session composer with the mic and the learned chips to PNGs for
 // review: idle (chips lead with what was sent most, a long Vietnamese one among
 // them), listening (Vietnamese words arriving), and stopped with the words in the box
-// (Send is back). Light and dark at 412x892, 320x640 at 1.6 text scale, and
+// (Send is back). Dark at 412x892, 320x640 at 1.6 text scale, and
 // 892x412 with the keyboard up (the compact layout). Off by default; it writes
 // files:
 //
 //   DICTATION_SHOTS=1 flutter test test/ui/dictation_shots_test.dart
 //
-// Output: $DICTATION_SHOTS_DIR (default /tmp/dictation_shots)/<case>-<light|dark>-<w>x<h>[-x1.6].png
+// Output: $DICTATION_SHOTS_DIR (default /tmp/dictation_shots)/<case>-dark-<w>x<h>[-x1.6].png
 @TestOn('vm')
 library;
 
@@ -48,8 +48,7 @@ void main() {
   Future<void> shoot(
     WidgetTester tester,
     String name,
-    Size size,
-    Brightness brightness, {
+    Size size, {
     double scale = 1,
     double keyboard = 0,
     bool listen = false,
@@ -89,9 +88,7 @@ void main() {
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+          theme: AppTheme.dark(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
             child: RepaintBoundary(key: key, child: child!),
@@ -124,23 +121,21 @@ void main() {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final tag = '${size.width.toInt()}x${size.height.toInt()}${scale == 1 ? '' : '-x$scale'}';
-      await File('$out/$name-${brightness.name}-$tag.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name-$tag.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${brightness.name} $size');
+    expect(tester.takeException(), isNull, reason: '$name $size');
   }
 
   const sizes = [(Size(412, 892), 1.0, 0.0), (Size(320, 640), 1.6, 0.0), (Size(892, 412), 1.0, 220.0)];
   for (final (size, scale, keyboard) in sizes) {
-    for (final brightness in Brightness.values) {
-      testWidgets('idle ${brightness.name} ${size.width}', (tester) async {
-        await shoot(tester, 'idle', size, brightness, scale: scale, keyboard: keyboard);
-      });
-      testWidgets('listening ${brightness.name} ${size.width}', (tester) async {
-        await shoot(tester, 'listening', size, brightness, scale: scale, keyboard: keyboard, listen: true);
-      });
-      testWidgets('stopped ${brightness.name} ${size.width}', (tester) async {
-        await shoot(tester, 'stopped', size, brightness, scale: scale, keyboard: keyboard, listen: true, stop: true);
-      });
-    }
+    testWidgets('idle ${size.width}', (tester) async {
+      await shoot(tester, 'idle', size, scale: scale, keyboard: keyboard);
+    });
+    testWidgets('listening ${size.width}', (tester) async {
+      await shoot(tester, 'listening', size, scale: scale, keyboard: keyboard, listen: true);
+    });
+    testWidgets('stopped ${size.width}', (tester) async {
+      await shoot(tester, 'stopped', size, scale: scale, keyboard: keyboard, listen: true, stop: true);
+    });
   }
 }

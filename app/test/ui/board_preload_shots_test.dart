@@ -1,11 +1,11 @@
 // Renders the first frame of an open from the Agents board to PNGs for review:
 // what the person sees the first moment the chat is up, with the board's chat
-// preload ("after") and without it ("before": a cold link). Light and dark at
+// preload ("after") and without it ("before": a cold link). Dark at
 // 412x892, and 320x640 at text scale 1.6 for the observed chat. Off by default:
 //
 //   PRELOAD_SHOTS=1 flutter test test/ui/board_preload_shots_test.dart
 //
-// Output: $PRELOAD_SHOTS_DIR (default /dev/shm/preload/shots)/<case>-<before|after>-<light|dark>.png
+// Output: $PRELOAD_SHOTS_DIR (default /dev/shm/preload/shots)/<case>-<before|after>-dark.png
 @TestOn('vm')
 library;
 
@@ -37,46 +37,38 @@ void main() {
     });
   }
 
-  for (final brightness in Brightness.values) {
-    final mode = brightness.name;
-    for (final preload in [false, true]) {
-      final when = preload ? 'after' : 'before';
+  for (final preload in [false, true]) {
+    final when = preload ? 'after' : 'before';
 
-      for (final (kind, small) in [
-        ('observed', false),
-        ('session', false),
-        if (brightness == Brightness.light) ('observed-small', true),
-      ]) {
-        testWidgets('$kind $when $mode', (tester) async {
-          final key = GlobalKey();
-          final rig = await pumpPreloadBoard(
-            tester,
-            preload: preload,
-            holdTails: kind.startsWith('observed'),
-            slowAttach: kind == 'session',
-            paneStatus: 'idle',
-            size: small ? const Size(320, 640) : phone,
-            pixelRatio: small ? 1.6 : phoneDpr,
-            textScale: small ? 1.6 : 1,
-            brightness: brightness,
-            boundary: key,
-          );
-          if (preload) {
-            // The hosts answered while the board was in front.
-            if (kind == 'session') {
-              rig.openAttachGates();
-            } else {
-              await rig.deliverTails(tester);
-            }
+    for (final (kind, small) in [('observed', false), ('session', false), ('observed-small', true)]) {
+      testWidgets('$kind $when', (tester) async {
+        final key = GlobalKey();
+        final rig = await pumpPreloadBoard(
+          tester,
+          preload: preload,
+          holdTails: kind.startsWith('observed'),
+          slowAttach: kind == 'session',
+          paneStatus: 'idle',
+          size: small ? const Size(320, 640) : phone,
+          pixelRatio: small ? 1.6 : phoneDpr,
+          textScale: small ? 1.6 : 1,
+          boundary: key,
+        );
+        if (preload) {
+          // The hosts answered while the board was in front.
+          if (kind == 'session') {
+            rig.openAttachGates();
+          } else {
+            await rig.deliverTails(tester);
           }
-          await tester.pump(const Duration(milliseconds: 100));
-          await tester.tap(rig.row(kind == 'session' ? PreloadRig.sessionTitle('a', 1) : PreloadRig.paneTitle('a', 1)));
-          await firstFrameOfRoute(tester);
-          await grab(tester, key, '$kind-$when-$mode');
-          if (!preload && kind == 'session') rig.openAttachGates();
-          await rig.finish(tester);
-        }, skip: !on);
-      }
+        }
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(rig.row(kind == 'session' ? PreloadRig.sessionTitle('a', 1) : PreloadRig.paneTitle('a', 1)));
+        await firstFrameOfRoute(tester);
+        await grab(tester, key, '$kind-$when');
+        if (!preload && kind == 'session') rig.openAttachGates();
+        await rig.finish(tester);
+      }, skip: !on);
     }
   }
 }

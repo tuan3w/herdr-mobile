@@ -35,7 +35,7 @@ Future<void> _pumpSession(
   addTearDown(tester.view.reset);
   addTearDown(tester.view.resetViewInsets);
   Widget app = MaterialApp(
-    theme: AppTheme.light(),
+    theme: AppTheme.dark(),
     home: AgentSessionScreen(key: ObjectKey(session), session: session),
   );
   if (phrases != null) app = ChangeNotifierProvider.value(value: phrases, child: app);
@@ -194,7 +194,7 @@ void main() {
         ChangeNotifierProvider.value(
           value: phrases,
           child: MaterialApp(
-            theme: AppTheme.light(),
+            theme: AppTheme.dark(),
             home: const Scaffold(body: SingleChildScrollView(child: QuickPhrasesSection())),
           ),
         ),

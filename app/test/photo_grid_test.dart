@@ -550,7 +550,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: Scaffold(
             body: CustomScrollView(
               slivers: [PhotoGrid(files: files, entries: entries, thumbs: thumbs, onOpen: onOpen ?? (_) {})],
@@ -759,7 +759,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           key: UniqueKey(),
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: FileBrowserScreen(machine: machineWithFiles(fs), path: dir, mode: mode),
         ),
       );
@@ -940,38 +940,32 @@ void main() {
       }
 
       for (final (label, size) in [('412x892', const Size(412, 892)), ('320x640', const Size(320, 640))]) {
-        for (final brightness in Brightness.values) {
-          testWidgets('grid $label ${brightness.name}', (tester) async {
-            final (fs, dir) = await trip(tester);
-            await shoot(
-              tester,
-              FileBrowserScreen(machine: machineWithFiles(fs), path: dir),
-              '${out.path}/grid_${label}_${brightness.name}.png',
-              brightness: brightness,
-              pump: (tester) async {
-                tester.view.physicalSize = size * phoneDpr;
-                await tester.pump();
-                await _settle(tester);
-                await tester.tap(_photosChip);
-                await _settle(tester);
-                await loaded(tester);
-              },
-            );
-          });
-        }
-      }
-
-      testWidgets('a folder of five photos has no toggle (light and dark)', (tester) async {
-        for (final brightness in Brightness.values) {
-          final (fs, dir) = await photoFolder(tester, 5);
+        testWidgets('grid $label', (tester) async {
+          final (fs, dir) = await trip(tester);
           await shoot(
             tester,
             FileBrowserScreen(machine: machineWithFiles(fs), path: dir),
-            '${out.path}/five_${brightness.name}.png',
-            brightness: brightness,
-            pump: (tester) async => _settle(tester),
+            '${out.path}/grid_$label.png',
+            pump: (tester) async {
+              tester.view.physicalSize = size * phoneDpr;
+              await tester.pump();
+              await _settle(tester);
+              await tester.tap(_photosChip);
+              await _settle(tester);
+              await loaded(tester);
+            },
           );
-        }
+        });
+      }
+
+      testWidgets('a folder of five photos has no toggle', (tester) async {
+        final (fs, dir) = await photoFolder(tester, 5);
+        await shoot(
+          tester,
+          FileBrowserScreen(machine: machineWithFiles(fs), path: dir),
+          '${out.path}/five.png',
+          pump: (tester) async => _settle(tester),
+        );
       });
 
       testWidgets('the list view of the trip folder, for comparison with the toggle on', (tester) async {

@@ -51,7 +51,7 @@ Future<void> _pump(WidgetTester tester, Widget home, {_Routes? routes, Size size
     ..devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(key: UniqueKey(), theme: AppTheme.light(), navigatorObservers: [?routes], home: home),
+    MaterialApp(key: UniqueKey(), theme: AppTheme.dark(), navigatorObservers: [?routes], home: home),
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));

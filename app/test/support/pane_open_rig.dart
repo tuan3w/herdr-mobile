@@ -85,7 +85,6 @@ class OpenRig {
   static Future<OpenRig> start(
     WidgetTester tester, {
     String status = 'working',
-    Brightness brightness = Brightness.dark,
     Size size = const Size(412, 892),
     double ratio = 1,
     double textScale = 1,
@@ -137,7 +136,7 @@ class OpenRig {
           attentionSetProvider(),
         ],
         child: MaterialApp(
-          theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+          theme: AppTheme.dark(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
             child: RepaintBoundary(key: rig.boundary, child: child!),

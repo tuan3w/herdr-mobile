@@ -132,7 +132,7 @@ void main() {
     Future<void> pump(WidgetTester tester, {required double scale, required double width}) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: MediaQuery(
             data: MediaQueryData(textScaler: TextScaler.linear(scale)),
             child: Center(

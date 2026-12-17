@@ -4,7 +4,7 @@ import 'package:herdr_mobile/ui/core/kit.dart';
 import 'package:herdr_mobile/ui/features/attach/selection_circle.dart';
 
 Widget _circle(int? number, {bool reduced = false}) => MaterialApp(
-  theme: AppTheme.light(),
+  theme: AppTheme.dark(),
   home: MediaQuery(
     data: MediaQueryData(disableAnimations: reduced),
     child: Scaffold(

@@ -1,4 +1,4 @@
-// Renders the content the agents send to PNGs for review (light and dark,
+// Renders the content the agents send to PNGs for review (Dark,
 // 412x892 and 320x640, text scale 1 and 1.6): pictures (inline, uri only,
 // malformed, huge uri, 50 in a row, a 1 MB one), links and embedded resources,
 // locations, tool output with its copy foot, and the copy toolbar and sheet.
@@ -6,7 +6,7 @@
 //
 //   CONTENT_SHOTS=1 flutter test test/ui/content_shots_test.dart
 //
-// Output: $CONTENT_SHOTS_DIR (default /tmp/content_shots)/<case>-<light|dark>-<w>x<h>-<scale>.png
+// Output: $CONTENT_SHOTS_DIR (default /tmp/content_shots)/<case>-dark-<w>x<h>-<scale>.png
 @TestOn('vm')
 library;
 
@@ -89,7 +89,6 @@ void main() {
     String name,
     FakeAgentSession session,
     Size size,
-    Brightness brightness,
     double scale, {
     Future<void> Function()? then,
   }) async {
@@ -103,9 +102,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        theme: AppTheme.dark(),
         builder: (context, child) => RepaintBoundary(
           key: key,
           child: MediaQuery(
@@ -142,9 +139,9 @@ void main() {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final tag = '${size.width.toInt()}x${size.height.toInt()}-${scale == 1 ? '1' : scale}';
-      await File('$out/$name-${brightness.name}-$tag.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name-$tag.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${brightness.name} $size $scale');
+    expect(tester.takeException(), isNull, reason: '$name $size $scale');
   }
 
   FakeAgentSession session(List<TranscriptItem> items, {bool live = false}) {
@@ -368,15 +365,13 @@ void main() {
     );
   };
 
-  for (final brightness in Brightness.values) {
-    for (final size in const [Size(412, 892), Size(320, 640)]) {
-      for (final scale in const [1.0, 1.6]) {
-        for (final entry in scenarios.entries) {
-          testWidgets('${entry.key} ${brightness.name} ${size.width.toInt()} x$scale', (tester) async {
-            final (s, then) = await entry.value(tester);
-            await shoot(tester, entry.key, s, size, brightness, scale, then: then);
-          });
-        }
+  for (final size in const [Size(412, 892), Size(320, 640)]) {
+    for (final scale in const [1.0, 1.6]) {
+      for (final entry in scenarios.entries) {
+        testWidgets('${entry.key} ${size.width.toInt()} x$scale', (tester) async {
+          final (s, then) = await entry.value(tester);
+          await shoot(tester, entry.key, s, size, scale, then: then);
+        });
       }
     }
   }

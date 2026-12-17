@@ -84,8 +84,8 @@ class _Base extends StatelessWidget {
   );
 }
 
-MaterialApp _app(Widget home, {Brightness brightness = Brightness.light, double scale = 1}) => MaterialApp(
-  theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+MaterialApp _app(Widget home, {double scale = 1}) => MaterialApp(
+  theme: AppTheme.dark(),
   navigatorObservers: [ToastRouteObserver()],
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
@@ -615,7 +615,7 @@ class _AgentEnv {
           ChangeNotifierProvider.value(value: settings),
           attentionSetProvider(),
         ],
-        child: _app(home, brightness: Brightness.dark, scale: scale),
+        child: _app(home, scale: scale),
       ),
     );
     for (var i = 0; i < 6; i++) {

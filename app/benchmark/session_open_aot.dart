@@ -58,7 +58,7 @@ Future<void> main() async {
   runApp(
     MaterialApp(
       navigatorKey: nav,
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: const Scaffold(body: Center(child: Text('Agents'))),
     ),
   );

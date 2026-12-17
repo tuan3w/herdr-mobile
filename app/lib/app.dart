@@ -325,19 +325,13 @@ class _HerdrMobileAppState extends State<HerdrMobileApp> with WidgetsBindingObse
       builder: (context, _) => MaterialApp(
         title: 'herdr',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(terminal: widget.appSettings.darkTerminal ? TerminalPalette.dark : null),
-        darkTheme: AppTheme.dark(),
-        themeMode: themeModeOf(widget.appSettings.theme),
-        // A switch is instant: a cross-fade would lerp ThemeData on every
-        // frame and rebuild every mounted screen with it, including the
-        // hidden Agents board and a live pane.
-        themeAnimationDuration: Duration.zero,
+        // Dark only, in desktop herdr's graphite (see `Ds.ink`).
+        theme: AppTheme.dark(),
         // Lets the navigator and screens that opt in (non-secret form text,
         // the board's folded sections) survive Android reclaiming the process.
         restorationScopeId: 'herdr',
         // One region for every screen, including ones without an AppBar
         // (the empty state), so the bars never fall back to OEM defaults.
-        // The theme here is the resolved one, so `system` follows the phone.
         builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
           value: AppTheme.systemBars(Theme.of(context).brightness),
           // Edge to edge draws under the bars; screens handle top and
@@ -355,13 +349,6 @@ class _HerdrMobileAppState extends State<HerdrMobileApp> with WidgetsBindingObse
     ),
   );
 }
-
-/// How a saved [ThemeChoice] maps onto the app's [ThemeMode].
-ThemeMode themeModeOf(ThemeChoice choice) => switch (choice) {
-  ThemeChoice.light => ThemeMode.light,
-  ThemeChoice.dark => ThemeMode.dark,
-  ThemeChoice.system => ThemeMode.system,
-};
 
 /// Puts the agent screen the app was left on back in front, once (see
 /// [resumeAgent]). It lives inside the home route because the navigator does

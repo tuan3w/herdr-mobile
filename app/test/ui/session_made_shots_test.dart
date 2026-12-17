@@ -3,12 +3,12 @@
 // with four pages and a launch command, a long launch command, a running app, a
 // database port, and an app with no known launch. Media: real thumbnails of
 // pictures from a fake machine, a video and a picture a tool returned. Links: a
-// pull request, a release and four said links (a tailnet dashboard, a long label, a Vietnamese label, a very long address). Light and dark at 412x892, and 320x640 at text
+// pull request, a release and four said links (a tailnet dashboard, a long label, a Vietnamese label, a very long address). Dark at 412x892, and 320x640 at text
 // scale 1.6. Off by default; it writes files:
 //
 //   MADE_SHOTS=1 flutter test test/ui/session_made_shots_test.dart
 //
-// Output: $MADE_SHOTS_DIR (default /tmp/made_shots)/<tab>-<light|dark>-<w>x<h>[-x1.6].png
+// Output: $MADE_SHOTS_DIR (default /tmp/made_shots)/<tab>-dark-<w>x<h>[-x1.6].png
 @TestOn('vm')
 library;
 
@@ -85,11 +85,7 @@ void main() {
     Directory(out).createSync(recursive: true);
   });
 
-  final cases = [
-    (Brightness.light, const Size(412, 892), 1.0),
-    (Brightness.dark, const Size(412, 892), 1.0),
-    (Brightness.light, const Size(320, 640), 1.6),
-  ];
+  final cases = [(Brightness.dark, const Size(412, 892), 1.0), (Brightness.dark, const Size(320, 640), 1.6)];
   // (tab, picture name, what the machine's helper says): the Apps tab as a
   // machine with no helper (unknown), where every server listens, and where
   // none does; the Pages tab with a file the machine says is gone.
@@ -102,9 +98,9 @@ void main() {
     ('Docs', 'docs', _Host.none),
     ('Links', 'links', _Host.none),
   ];
-  for (final (brightness, size, scale) in cases) {
+  for (final (_, size, scale) in cases) {
     for (final (tab, name, host) in variants) {
-      final tag = '${brightness.name}-${size.width.round()}x${size.height.round()}${scale == 1.0 ? '' : '-x$scale'}';
+      final tag = '${size.width.round()}x${size.height.round()}${scale == 1.0 ? '' : '-x$scale'}';
       testWidgets('$name: $tag', (tester) async {
         final fleet = emptyFleet();
         addTearDown(fleet.dispose);
@@ -214,7 +210,6 @@ void main() {
           tester,
           Scaffold(body: SessionBar(session: session)),
           '$out/$name-$tag.png',
-          brightness: brightness,
           size: size,
           wrap: (app) => withFleet(fleet, app),
           pump: (t) async {

@@ -81,7 +81,8 @@ void main() {
     _raw.createSync(recursive: true);
   });
 
-  for (final b in Brightness.values) {
+  {
+    const b = Brightness.dark;
     final tone = b.name;
 
     Future<void> shot(
@@ -97,7 +98,6 @@ void main() {
         tester,
         home,
         '${_raw.path}/${name}_$tone.png',
-        brightness: b,
         wrap: demoProviders(fleet, factory: factory, extra: extra),
         imageScale: 3,
         pump: pump,

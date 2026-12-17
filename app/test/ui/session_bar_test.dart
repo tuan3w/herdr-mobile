@@ -21,7 +21,7 @@ void main() {
           ..live = ['npm test'];
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.light(),
+        theme: AppTheme.dark(),
         home: AgentSessionScreen(key: ObjectKey(session), session: session),
       ),
     );

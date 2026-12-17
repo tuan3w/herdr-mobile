@@ -22,7 +22,7 @@ double contrast(Color a, Color b) {
 }
 
 void main() {
-  for (final ds in [Ds.paper, Ds.ink]) {
+  for (final ds in [Ds.ink]) {
     final name = ds.isDark ? 'ink' : 'paper';
     final surfaces = {'bg': ds.bg, 'surface': ds.surface, 'fill': ds.fill, 'fillPressed': ds.fillPressed};
 

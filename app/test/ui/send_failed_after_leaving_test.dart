@@ -36,7 +36,7 @@ Future<_Rig> _open(WidgetTester tester) async {
     ChangeNotifierProvider<AgentScreens>.value(
       value: screens,
       child: MaterialApp(
-        theme: AppTheme.light(),
+        theme: AppTheme.dark(),
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(

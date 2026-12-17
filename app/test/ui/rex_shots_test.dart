@@ -2,12 +2,12 @@
 // form with rex chosen (a 120-character socket path, the keyboard up) and the
 // board with a rex machine holding an agent that is blocked on a permission with
 // a 100-character message of its own, a working one and one nobody reports on
-// (`unknown`). Light and dark at 412x892, and 320x640 at 1.6 text scale. Off by
+// (`unknown`). Dark at 412x892, and 320x640 at 1.6 text scale. Off by
 // default; it writes files:
 //
 //   REX_SHOTS=1 flutter test test/ui/rex_shots_test.dart
 //
-// Output: $REX_SHOTS_DIR (default /dev/shm/rex_shots)/<case>-<light|dark>-<w>x<h>[-x1.6].png
+// Output: $REX_SHOTS_DIR (default /dev/shm/rex_shots)/<case>-dark-<w>x<h>[-x1.6].png
 @TestOn('vm')
 library;
 
@@ -66,7 +66,6 @@ void main() {
   Future<void> shoot(
     WidgetTester tester,
     String name,
-    Brightness b,
     Size size,
     double scale, {
     required Future<UiHarness> Function() harness,
@@ -99,9 +98,7 @@ void main() {
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           restorationScopeId: 'shots',
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          themeMode: b == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+          theme: AppTheme.dark(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
             child: RepaintBoundary(key: key, child: child!),
@@ -120,9 +117,9 @@ void main() {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final tag = '${size.width.toInt()}x${size.height.toInt()}${scale == 1 ? '' : '-x$scale'}';
-      await File('$out/$name-${b.name}-$tag.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name-$tag.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${b.name} $size');
+    expect(tester.takeException(), isNull, reason: '$name $size');
     await tester.pumpWidget(const SizedBox());
     h.dispose();
   }
@@ -181,24 +178,21 @@ void main() {
   }
 
   for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)]) {
-    for (final b in Brightness.values) {
-      final tag = '${b.name} ${size.width.toInt()}x${size.height.toInt()} x$scale';
-      testWidgets('board $tag', (tester) async {
-        await shoot(tester, 'board', b, size, scale, harness: rexBoard, home: (h) => const HomeShell());
-      });
-      testWidgets('form $tag', (tester) async {
-        await shoot(
-          tester,
-          'form',
-          b,
-          size,
-          scale,
-          harness: formHarness,
-          keyboard: 300,
-          home: (h) => const MachineFormScreen(),
-          after: chooseRex,
-        );
-      });
-    }
+    final tag = '${size.width.toInt()}x${size.height.toInt()} x$scale';
+    testWidgets('board $tag', (tester) async {
+      await shoot(tester, 'board', size, scale, harness: rexBoard, home: (h) => const HomeShell());
+    });
+    testWidgets('form $tag', (tester) async {
+      await shoot(
+        tester,
+        'form',
+        size,
+        scale,
+        harness: formHarness,
+        keyboard: 300,
+        home: (h) => const MachineFormScreen(),
+        after: chooseRex,
+      );
+    });
   }
 }

@@ -29,7 +29,7 @@ const _patient = 2400;
 
 Future<void> _pumpHome(WidgetTester tester, Widget home) async {
   usePhoneSurface(tester);
-  await tester.pumpWidget(MaterialApp(key: UniqueKey(), theme: AppTheme.light(), home: home));
+  await tester.pumpWidget(MaterialApp(key: UniqueKey(), theme: AppTheme.dark(), home: home));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
 }

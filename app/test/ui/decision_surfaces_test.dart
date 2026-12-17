@@ -26,16 +26,13 @@ Future<void> pumpScreen(
   Size size = const Size(412, 892),
   double textScale = 1,
   LastSeen? lastSeen,
-  Brightness brightness = Brightness.light,
 }) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   Widget app = MaterialApp(
     navigatorObservers: [FocusRouteObserver()],
-    theme: AppTheme.light(),
-    darkTheme: AppTheme.dark(),
-    themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+    theme: AppTheme.dark(),
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
       child: child!,
@@ -542,7 +539,7 @@ void main() {
       final session = withOptions([modeOption('bypassPermissions'), modelOption]);
       await pumpScreen(tester, session);
       final chip = tester.widget<AppChip>(find.widgetWithText(AppChip, 'Bypass Permissions'));
-      final ds = AppTheme.light().extension<Ds>()!;
+      final ds = AppTheme.dark().extension<Ds>()!;
       expect(chip.tint, ds.dangerText);
       expect(chip.leading, isA<Icon>(), reason: 'a shape, not only a colour');
       expect(

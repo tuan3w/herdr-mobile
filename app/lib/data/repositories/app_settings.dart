@@ -1,9 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Which look the app wears. [system] follows the phone's dark mode.
-enum ThemeChoice { light, dark, system }
-
 /// What opening an agent that runs in a herdr pane (and can be followed
 /// through its own log, see `ObservedSessions`) shows: the [chat] the app has
 /// for agent sessions, or the pane's [terminal]. Agents without a readable
@@ -40,14 +37,6 @@ enum BackgroundHold {
 /// Where [AppSettings] are kept between launches. Null is "never saved" (or
 /// saved as something this version does not know).
 abstract interface class AppSettingsStore {
-  Future<ThemeChoice?> readTheme();
-
-  Future<void> writeTheme(ThemeChoice theme);
-
-  Future<bool?> readDarkTerminal();
-
-  Future<void> writeDarkTerminal(bool dark);
-
   Future<OpenAgentsAs?> readOpenAgentsAs();
 
   Future<void> writeOpenAgentsAs(OpenAgentsAs value);
@@ -62,39 +51,9 @@ abstract interface class AppSettingsStore {
 }
 
 class PrefsAppSettingsStore implements AppSettingsStore {
-  static const _themeKey = 'app.theme.v1';
-  static const _darkTerminalKey = 'app.darkTerminal.v1';
   static const _openAsKey = 'app.openAgentsAs.v1';
   static const _smoothTextKey = 'app.smoothText.v1';
   static const _holdKey = 'app.backgroundHold.v1';
-
-  @override
-  Future<ThemeChoice?> readTheme() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.get(_themeKey);
-    for (final choice in ThemeChoice.values) {
-      if (choice.name == saved) return choice;
-    }
-    return null;
-  }
-
-  @override
-  Future<void> writeTheme(ThemeChoice theme) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_themeKey, theme.name);
-  }
-
-  @override
-  Future<bool?> readDarkTerminal() async {
-    final saved = (await SharedPreferences.getInstance()).get(_darkTerminalKey);
-    return saved is bool ? saved : null;
-  }
-
-  @override
-  Future<void> writeDarkTerminal(bool dark) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_darkTerminalKey, dark);
-  }
 
   @override
   Future<OpenAgentsAs?> readOpenAgentsAs() async {
@@ -140,8 +99,13 @@ class PrefsAppSettingsStore implements AppSettingsStore {
 }
 
 /// App-wide preferences that are not about one screen. Load it before
-/// `runApp`, so the very first frame is already in the chosen theme and on the
-/// tab the person left.
+/// `runApp`, so the very first frame is already on the tab the person left.
+///
+/// There was a theme (`app.theme.v1`: light, dark or system) and a dark
+/// terminal on the light theme (`app.darkTerminal.v1`); they went when the app
+/// took desktop herdr's graphite and became dark only (owner decision: the
+/// phone and the desktop should look like one product). Saved values stay in
+/// the preferences, unused.
 ///
 /// There was a board density (`app.density.v1`: `Cards` or `Compact`); it went
 /// when the board became status sections of rows with one decision card
@@ -153,21 +117,9 @@ class AppSettings extends ChangeNotifier {
 
   final AppSettingsStore _store;
 
-  /// Light until the person chooses otherwise, which includes every install
-  /// that predates this setting.
-  static const defaultTheme = ThemeChoice.light;
-
-  ThemeChoice _theme = defaultTheme;
-  bool _darkTerminal = false;
   OpenAgentsAs _openAs = OpenAgentsAs.chat;
   bool _smoothText = true;
   BackgroundHold _hold = BackgroundHold.defaultHold;
-
-  ThemeChoice get theme => _theme;
-
-  /// Panes stay dark on the light theme. Off by default: a pane is drawn in
-  /// the colours of the theme.
-  bool get darkTerminal => _darkTerminal;
 
   /// How agents that can be followed through their log open; [OpenAgentsAs.chat]
   /// until the person chooses.
@@ -186,36 +138,15 @@ class AppSettings extends ChangeNotifier {
   /// Reads the saved settings. Anything missing or unreadable is the default.
   Future<void> load() async {
     try {
-      _theme = await _store.readTheme() ?? defaultTheme;
-      _darkTerminal = await _store.readDarkTerminal() ?? false;
       _openAs = await _store.readOpenAgentsAs() ?? OpenAgentsAs.chat;
       _smoothText = await _store.readSmoothText() ?? true;
       _hold = await _store.readBackgroundHold() ?? BackgroundHold.defaultHold;
     } on Object {
-      _theme = defaultTheme;
-      _darkTerminal = false;
       _openAs = OpenAgentsAs.chat;
       _smoothText = true;
       _hold = BackgroundHold.defaultHold;
     }
     notifyListeners();
-  }
-
-  /// Applies [theme] right away and saves it.
-  Future<void> setTheme(ThemeChoice theme) {
-    if (theme != _theme) {
-      _theme = theme;
-      notifyListeners();
-    }
-    return _store.writeTheme(_theme);
-  }
-
-  Future<void> setDarkTerminal(bool dark) {
-    if (dark != _darkTerminal) {
-      _darkTerminal = dark;
-      notifyListeners();
-    }
-    return _store.writeDarkTerminal(_darkTerminal);
   }
 
   /// Applies [value] right away and saves it.

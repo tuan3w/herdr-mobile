@@ -8,7 +8,7 @@ import 'package:herdr_mobile/ui/core/kit.dart';
 // (docs/DESIGN.md "Motion": interruption starts from the live value).
 
 Widget _app(Widget child) => MaterialApp(
-  theme: AppTheme.light(),
+  theme: AppTheme.dark(),
   home: Scaffold(body: Center(child: child)),
 );
 

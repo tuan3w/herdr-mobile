@@ -87,7 +87,7 @@ Future<void> _pumpTab(WidgetTester tester, _Rig rig) async {
     ..physicalSize = const Size(412, 892) * 2
     ..devicePixelRatio = 2;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: rig.tab));
+  await tester.pumpWidget(MaterialApp(theme: AppTheme.dark(), home: rig.tab));
   await tester.pumpAndSettle();
 }
 
@@ -454,34 +454,31 @@ void main() {
     expect(find.textContaining('‹U+202E›'), findsOneWidget, reason: 'hidden characters in a name show as escapes');
   });
 
-  testWidgets('light and dark shots', (tester) async {
-    for (final dark in [false, true]) {
-      final rig = _Rig(
-        recents: [
-          recent(
-            'Báo cáo tổng kết quý bốn năm 2026 của phòng kế hoạch và đầu tư — bản cuối cùng.docx',
-            size: 1536 * 1024,
-          ),
-          recent('IMG_2031.jpg', size: 4 * _mb, path: '/home/dev/.herdr-mobile/inbox/abc/IMG_2031.jpg'),
-          recent('release-notes.md', size: 3 * 1024),
-          recent('Ảnh màn hình 2026-05-20.png', size: 812 * 1024),
-          recent('backup.tar.gz', size: 180 * _mb),
-          recent('empty.txt', size: 0),
-        ],
-        fs: FakeFs()..addFile('/home/dev/.herdr-mobile/inbox/abc/IMG_2031.jpg', 'x'),
-      );
-      rig.picker.queued.add([phoneFile('screen-recording.mp4', 30 * _mb), phoneFile('Hợp đồng thuê nhà.pdf', 2 * _mb)]);
-      await shoot(
-        tester,
-        rig.tab,
-        '/tmp/attach_files_tab_${dark ? 'dark' : 'light'}.png',
-        brightness: dark ? Brightness.dark : Brightness.light,
-        pump: (tester) async {
-          await tester.pumpAndSettle();
-          await choose(tester);
-        },
-      );
-    }
+  testWidgets('dark shots', (tester) async {
+    final rig = _Rig(
+      recents: [
+        recent(
+          'Báo cáo tổng kết quý bốn năm 2026 của phòng kế hoạch và đầu tư — bản cuối cùng.docx',
+          size: 1536 * 1024,
+        ),
+        recent('IMG_2031.jpg', size: 4 * _mb, path: '/home/dev/.herdr-mobile/inbox/abc/IMG_2031.jpg'),
+        recent('release-notes.md', size: 3 * 1024),
+        recent('Ảnh màn hình 2026-05-20.png', size: 812 * 1024),
+        recent('backup.tar.gz', size: 180 * _mb),
+        recent('empty.txt', size: 0),
+      ],
+      fs: FakeFs()..addFile('/home/dev/.herdr-mobile/inbox/abc/IMG_2031.jpg', 'x'),
+    );
+    rig.picker.queued.add([phoneFile('screen-recording.mp4', 30 * _mb), phoneFile('Hợp đồng thuê nhà.pdf', 2 * _mb)]);
+    await shoot(
+      tester,
+      rig.tab,
+      '/tmp/attach_files_tab_dark.png',
+      pump: (tester) async {
+        await tester.pumpAndSettle();
+        await choose(tester);
+      },
+    );
   });
 }
 

@@ -4,7 +4,7 @@ import 'package:herdr_mobile/ui/core/kit.dart';
 
 Future<void> _pump(WidgetTester tester, {bool reduced = false}) => tester.pumpWidget(
   MaterialApp(
-    theme: AppTheme.light(),
+    theme: AppTheme.dark(),
     home: MediaQuery(
       data: MediaQueryData(disableAnimations: reduced),
       child: const Scaffold(body: Center(child: BusySpinner())),

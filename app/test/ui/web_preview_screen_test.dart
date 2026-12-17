@@ -73,7 +73,7 @@ void main() {
       withFleet(
         fleet,
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: Builder(
             builder: (context) => Scaffold(
               body: Center(
@@ -430,7 +430,7 @@ void main() {
         withFleet(
           fleet,
           MaterialApp(
-            theme: AppTheme.light(),
+            theme: AppTheme.dark(),
             home: Builder(
               builder: (context) => Scaffold(
                 body: Center(
@@ -635,7 +635,7 @@ void main() {
     tester,
   ) async {
     await pump(tester, ServerPage(Uri.parse('http://localhost:3000/')));
-    final accent = AppTheme.light().extension<Ds>()!.accent;
+    final accent = AppTheme.dark().extension<Ds>()!.accent;
     Finder bar() => find.byWidgetPredicate((w) => w is ColoredBox && w.color == accent);
 
     web.startLoading('http://localhost:51111/page2.html', 40);
@@ -654,7 +654,7 @@ void main() {
     final gate = transport.webGate = Completer();
     await pump(tester, ServerPage(Uri.parse('http://localhost:3000/')));
     expect(web.backgrounds, isNotEmpty);
-    expect(web.backgrounds, everyElement(AppTheme.light().extension<Ds>()!.bg), reason: 'no white before a page is in');
+    expect(web.backgrounds, everyElement(AppTheme.dark().extension<Ds>()!.bg), reason: 'no white before a page is in');
 
     gate.complete();
     await _settle(tester);

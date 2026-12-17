@@ -114,7 +114,7 @@ void main() {
           final first = make(cache);
           await tester.pumpWidget(
             MaterialApp(
-              theme: AppTheme.light(),
+              theme: AppTheme.dark(),
               home: AgentSessionScreen(session: first),
             ),
           );
@@ -138,7 +138,7 @@ void main() {
           // The route being pushed: the screen's initState acquires the session.
           await tester.pumpWidget(
             MaterialApp(
-              theme: AppTheme.light(),
+              theme: AppTheme.dark(),
               home: AgentSessionScreen(session: s),
             ),
           );

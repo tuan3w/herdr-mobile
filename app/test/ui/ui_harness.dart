@@ -128,7 +128,6 @@ Future<void> pumpUi(
   double width = 360,
   double height = 740,
   double textScale = 1,
-  Brightness brightness = Brightness.dark,
 }) async {
   tester.view
     ..physicalSize = Size(width, height) * 2
@@ -153,7 +152,7 @@ Future<void> pumpUi(
         attentionSetProvider(),
       ],
       child: MaterialApp(
-        theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,

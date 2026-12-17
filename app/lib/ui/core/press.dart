@@ -165,7 +165,7 @@ class _PressBuilderState extends State<PressBuilder> {
     child = CustomPaint(
       key: PressBuilder.focusRingKey,
       foregroundPainter: _ring
-          ? _FocusRing(Theme.of(context).extension<Ds>() ?? Ds.paper, context.findRenderObject)
+          ? _FocusRing(Theme.of(context).extension<Ds>() ?? Ds.ink, context.findRenderObject)
           : null,
       child: child,
     );

@@ -40,7 +40,7 @@ Future<FakeAgentSession> _open(WidgetTester tester, AgentSessionState state, Ear
   final session = FakeAgentSession(state: state)..earlierValue = earlier;
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: Scaffold(body: TranscriptView(session: session)),
     ),
   );

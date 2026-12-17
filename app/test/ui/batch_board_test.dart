@@ -91,7 +91,6 @@ Future<void> _pump(
   double width = 360,
   double height = _tall,
   double textScale = 1,
-  Brightness brightness = Brightness.dark,
   double bottomInset = 0,
 }) async {
   tester.view
@@ -108,7 +107,7 @@ Future<void> _pump(
         attentionSetProvider(),
       ],
       child: MaterialApp(
-        theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+        theme: AppTheme.dark(),
         navigatorObservers: [ToastRouteObserver()],
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
@@ -999,44 +998,42 @@ void main() {
       for (var i = 1; i <= 30; i++) _pane(i, const ['working', 'blocked', 'done', 'idle', 'idle', 'unknown'][i % 6]),
     ];
 
-    for (final brightness in Brightness.values) {
-      testWidgets('30 agents, 320 dp, 2x text, ${brightness.name}: no overflow in any step', (tester) async {
-        final h = await BoardHarness.create([
-          _machine('a', thirty(), label: 'máy-chủ-xây-dựng-rất-dài', title: longTitle),
-        ]);
-        await _pump(tester, h, width: 320, height: 640, textScale: 2, brightness: brightness, bottomInset: 24);
+    testWidgets('30 agents, 320 dp, 2x text,: no overflow in any step', (tester) async {
+      final h = await BoardHarness.create([
+        _machine('a', thirty(), label: 'máy-chủ-xây-dựng-rất-dài', title: longTitle),
+      ]);
+      await _pump(tester, h, width: 320, height: 640, textScale: 2, bottomInset: 24);
 
-        // Open the idle fold (after Idle's rows), so All has every
-        // agent to pick, then back up to the first one.
-        await tester.scrollUntilVisible(find.byType(AgentMoreRow), 400, scrollable: find.byType(Scrollable).first);
-        await _tap(tester, find.byType(AgentMoreRow));
-        await tester.scrollUntilVisible(_row(longTitle('w1:p1')), -400, scrollable: find.byType(Scrollable).first);
-        await _settle(tester);
-        await _longPress(tester, _row(longTitle('w1:p1')));
-        expect(tester.takeException(), isNull);
-        expect(_selected(1), findsOneWidget);
+      // Open the idle fold (after Idle's rows), so All has every
+      // agent to pick, then back up to the first one.
+      await tester.scrollUntilVisible(find.byType(AgentMoreRow), 400, scrollable: find.byType(Scrollable).first);
+      await _tap(tester, find.byType(AgentMoreRow));
+      await tester.scrollUntilVisible(_row(longTitle('w1:p1')), -400, scrollable: find.byType(Scrollable).first);
+      await _settle(tester);
+      await _longPress(tester, _row(longTitle('w1:p1')));
+      expect(tester.takeException(), isNull);
+      expect(_selected(1), findsOneWidget);
 
-        await _tap(tester, find.text('All'));
-        expect(tester.takeException(), isNull);
-        expect(_selected(30), findsOneWidget);
+      await _tap(tester, find.text('All'));
+      expect(tester.takeException(), isNull);
+      expect(_selected(30), findsOneWidget);
 
-        for (final action in ['Stop', 'Message', 'Close']) {
-          await _tap(tester, find.text(action));
-          expect(tester.takeException(), isNull, reason: action);
-          if (action == 'Message') {
-            await tester.enterText(find.byType(TextField), 'Chạy lại toàn bộ rồi báo kết quả cho tôi biết nhé');
-            await _settle(tester);
-            expect(tester.takeException(), isNull);
-          }
-          // At 2x text on a short phone the sheet scrolls to its buttons.
-          await tester.ensureVisible(_sheetCancel);
+      for (final action in ['Stop', 'Message', 'Close']) {
+        await _tap(tester, find.text(action));
+        expect(tester.takeException(), isNull, reason: action);
+        if (action == 'Message') {
+          await tester.enterText(find.byType(TextField), 'Chạy lại toàn bộ rồi báo kết quả cho tôi biết nhé');
           await _settle(tester);
-          await _tap(tester, _sheetCancel);
-          expect(find.byType(BatchSheet), findsNothing);
+          expect(tester.takeException(), isNull);
         }
-        await teardownBoard(tester, h);
-      });
-    }
+        // At 2x text on a short phone the sheet scrolls to its buttons.
+        await tester.ensureVisible(_sheetCancel);
+        await _settle(tester);
+        await _tap(tester, _sheetCancel);
+        expect(find.byType(BatchSheet), findsNothing);
+      }
+      await teardownBoard(tester, h);
+    });
 
     testWidgets('one agent at 2x text on a narrow phone', (tester) async {
       final h = await _studio([_pane(1, 'working')]);

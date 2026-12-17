@@ -1,7 +1,7 @@
 // Renders Settings to PNGs for review: the five groups (closed, each open, the
 // update row, downloading behind another group, Android blocking
 // notifications), the update sheet at each stage, with and without a
-// walkthrough clip, and the tab bar mark. Light and dark, 412 dp
+// walkthrough clip, and the tab bar mark. 412 dp
 // at text scale 1 and 1.6, and 320 dp at 2 for the groups. Off by default; it
 // writes files:
 //
@@ -123,107 +123,100 @@ void main() {
     },
   };
 
-  for (final dark in [false, true]) {
-    // `shoot` fixes the surface at 412x892; text scale 1.6 is the stress.
-    for (final scale in [1.0, 1.6]) {
-      for (final MapEntry(key: name, value: setup) in states.entries) {
-        if (dark && !{'available', 'downloading'}.contains(name)) continue;
-        testWidgets('$name ${dark ? 'dark' : 'light'} x$scale', (tester) async {
-          final feed = FakeReleaseFeed();
-          final files = FakeReleaseFiles();
-          final update = await make(feed, files);
-          tester.platformDispatcher.textScaleFactorTestValue = scale;
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-          await setup(update, feed, files);
-          await shoot(
-            tester,
-            SettingsScreen(update: update),
-            '$out/$name-${dark ? 'dark' : 'light'}-x$scale.png',
-            brightness: dark ? Brightness.dark : Brightness.light,
-            wrap: (app) => MultiProvider(
-              providers: [
-                ChangeNotifierProvider(create: (_) => AppSettings(MemoryAppSettingsStore())),
-                ChangeNotifierProvider(create: (_) => TerminalSettings(MemoryTerminalSettingsStore())),
-                ChangeNotifierProvider(create: (_) => NotificationSettings(MemoryNotificationStore())),
-                Provider<Notifier>.value(value: const NullNotifier()),
-              ],
-              child: app,
-            ),
-            // The three states that differ only in About's check row; the
-            // others are the update sheet at that stage.
-            pump: (t) async {
-              if (const {'checking-none', 'uptodate', 'check-failed'}.contains(name)) {
-                await openSettingsGroup(t, 'About');
-              } else {
-                await t.tap(find.text('Update available'));
-                await t.pump(const Duration(milliseconds: 600));
-              }
-            },
-          );
-        });
-      }
+  // `shoot` fixes the surface at 412x892; text scale 1.6 is the stress.
+  for (final scale in [1.0, 1.6]) {
+    for (final MapEntry(key: name, value: setup) in states.entries) {
+      testWidgets('$name dark x$scale', (tester) async {
+        final feed = FakeReleaseFeed();
+        final files = FakeReleaseFiles();
+        final update = await make(feed, files);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await setup(update, feed, files);
+        await shoot(
+          tester,
+          SettingsScreen(update: update),
+          '$out/$name-dark-x$scale.png',
+          wrap: (app) => MultiProvider(
+            providers: [
+              ChangeNotifierProvider(create: (_) => AppSettings(MemoryAppSettingsStore())),
+              ChangeNotifierProvider(create: (_) => TerminalSettings(MemoryTerminalSettingsStore())),
+              ChangeNotifierProvider(create: (_) => NotificationSettings(MemoryNotificationStore())),
+              Provider<Notifier>.value(value: const NullNotifier()),
+            ],
+            child: app,
+          ),
+          // The three states that differ only in About's check row; the
+          // others are the update sheet at that stage.
+          pump: (t) async {
+            if (const {'checking-none', 'uptodate', 'check-failed'}.contains(name)) {
+              await openSettingsGroup(t, 'About');
+            } else {
+              await t.tap(find.text('Update available'));
+              await t.pump(const Duration(milliseconds: 600));
+            }
+          },
+        );
+      });
     }
   }
 
   // Settings as the person meets it: the five groups, one open at a time, a
   // newer version's row on top and open. [taps] are what is tapped, in order,
   // before the capture.
-  for (final dark in [false, true]) {
-    for (final (size, scale) in [(phone, 1.0), (const Size(320, 640), 2.0)]) {
-      final tag = '${dark ? 'dark' : 'light'}-${size.width.toInt()}-x$scale';
-      final cases = <String, ({List<String> taps, bool update, bool blocked, bool downloading})>{
-        'groups-update-open': (taps: [], update: true, blocked: false, downloading: false),
-        'groups-update-closed': (taps: ['Update available'], update: true, blocked: false, downloading: false),
-        'groups-downloading': (taps: ['Look'], update: true, blocked: false, downloading: true),
-        'groups-quiet': (taps: [], update: false, blocked: false, downloading: false),
-        'groups-look': (taps: ['Look'], update: false, blocked: false, downloading: false),
-        'groups-agents': (taps: ['Agents'], update: false, blocked: false, downloading: false),
-        'groups-notifications-blocked': (taps: ['Notifications'], update: false, blocked: true, downloading: false),
-        'groups-about': (taps: ['About'], update: true, blocked: false, downloading: false),
-      };
-      for (final MapEntry(key: name, value: c) in cases.entries) {
-        testWidgets('$name $tag', (tester) async {
-          final feed = FakeReleaseFeed();
-          final files = FakeReleaseFiles();
-          final update = await make(feed, files);
-          if (c.update) {
-            feed.answer = _release;
-            await update.check();
-          }
-          if (c.downloading) {
-            unawaited(update.download());
-            files.report(20 * 1024 * 1024 + 100000);
-          }
-          tester.platformDispatcher.textScaleFactorTestValue = scale;
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-          final notifications = NotificationSettings(MemoryNotificationStore(NotificationChoice(enabled: c.blocked)));
-          await notifications.load();
-          final phrases = QuickPhrases(MemoryQuickPhrasesStore(['continue', 'yes, go ahead', 'run the tests']));
-          await phrases.load();
-          await shoot(
-            tester,
-            SettingsScreen(update: c.update ? update : null),
-            '$out/$name-$tag.png',
-            brightness: dark ? Brightness.dark : Brightness.light,
-            size: size,
-            wrap: (app) => MultiProvider(
-              providers: [
-                ChangeNotifierProvider(create: (_) => AppSettings(MemoryAppSettingsStore())),
-                ChangeNotifierProvider(create: (_) => TerminalSettings(MemoryTerminalSettingsStore())),
-                ChangeNotifierProvider.value(value: notifications),
-                ChangeNotifierProvider.value(value: phrases),
-                Provider<Notifier>.value(value: c.blocked ? FakeNotifier(granted: false) : const NullNotifier()),
-              ],
-              child: app,
-            ),
-            pump: (t) async {
-              for (final label in c.taps) {
-                await openSettingsGroup(t, label);
-              }
-            },
-          );
-        });
-      }
+  for (final (size, scale) in [(phone, 1.0), (const Size(320, 640), 2.0)]) {
+    final tag = 'dark-${size.width.toInt()}-x$scale';
+    final cases = <String, ({List<String> taps, bool update, bool blocked, bool downloading})>{
+      'groups-update-open': (taps: [], update: true, blocked: false, downloading: false),
+      'groups-update-closed': (taps: ['Update available'], update: true, blocked: false, downloading: false),
+      'groups-downloading': (taps: ['Look'], update: true, blocked: false, downloading: true),
+      'groups-quiet': (taps: [], update: false, blocked: false, downloading: false),
+      'groups-look': (taps: ['Look'], update: false, blocked: false, downloading: false),
+      'groups-agents': (taps: ['Agents'], update: false, blocked: false, downloading: false),
+      'groups-notifications-blocked': (taps: ['Notifications'], update: false, blocked: true, downloading: false),
+      'groups-about': (taps: ['About'], update: true, blocked: false, downloading: false),
+    };
+    for (final MapEntry(key: name, value: c) in cases.entries) {
+      testWidgets('$name $tag', (tester) async {
+        final feed = FakeReleaseFeed();
+        final files = FakeReleaseFiles();
+        final update = await make(feed, files);
+        if (c.update) {
+          feed.answer = _release;
+          await update.check();
+        }
+        if (c.downloading) {
+          unawaited(update.download());
+          files.report(20 * 1024 * 1024 + 100000);
+        }
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final notifications = NotificationSettings(MemoryNotificationStore(NotificationChoice(enabled: c.blocked)));
+        await notifications.load();
+        final phrases = QuickPhrases(MemoryQuickPhrasesStore(['continue', 'yes, go ahead', 'run the tests']));
+        await phrases.load();
+        await shoot(
+          tester,
+          SettingsScreen(update: c.update ? update : null),
+          '$out/$name-$tag.png',
+          size: size,
+          wrap: (app) => MultiProvider(
+            providers: [
+              ChangeNotifierProvider(create: (_) => AppSettings(MemoryAppSettingsStore())),
+              ChangeNotifierProvider(create: (_) => TerminalSettings(MemoryTerminalSettingsStore())),
+              ChangeNotifierProvider.value(value: notifications),
+              ChangeNotifierProvider.value(value: phrases),
+              Provider<Notifier>.value(value: c.blocked ? FakeNotifier(granted: false) : const NullNotifier()),
+            ],
+            child: app,
+          ),
+          pump: (t) async {
+            for (final label in c.taps) {
+              await openSettingsGroup(t, label);
+            }
+          },
+        );
+      });
     }
   }
 

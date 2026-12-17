@@ -1,11 +1,11 @@
 // Renders the board while a machine drops and the connection strip opens
 // above the list (and again when it recovers), at the frames that matter: at
-// rest, the first frame after the drop, half way, settled. Light and dark at
+// rest, the first frame after the drop, half way, settled. Dark at
 // 412x892, and 320x640 at text scale 1.6. Off by default; it writes files:
 //
 //   STRIP_SHOTS=1 flutter test test/ui/board_strip_shots_test.dart
 //
-// Output: $STRIP_SHOTS_DIR (default /dev/shm/board_strip_shots)/<name>-<light|dark>-<w>x<h>[-x1.6].png,
+// Output: $STRIP_SHOTS_DIR (default /dev/shm/board_strip_shots)/<name>-dark-<w>x<h>[-x1.6].png,
 // name = `<tag><frame>`, tag from STRIP_SHOTS_TAG (`before` or `after`).
 @TestOn('vm')
 library;
@@ -40,12 +40,11 @@ void main() {
     Directory(out).createSync(recursive: true);
   });
 
-  for (final (brightness, size, scale) in [
-    (Brightness.light, const Size(412, 892), 1.0),
+  for (final (_, size, scale) in [
     (Brightness.dark, const Size(412, 892), 1.0),
-    (Brightness.light, const Size(320, 640), 1.6),
+    (Brightness.dark, const Size(320, 640), 1.6),
   ]) {
-    final suffix = '${brightness.name}-${size.width.round()}x${size.height.round()}${scale == 1 ? '' : '-x$scale'}';
+    final suffix = '${size.width.round()}x${size.height.round()}${scale == 1 ? '' : '-x$scale'}';
     testWidgets('a machine drops under the board: $suffix', (tester) async {
       const dpr = 2.625;
       tester.view.physicalSize = size * dpr;
@@ -68,9 +67,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+          theme: AppTheme.dark(),
           navigatorObservers: [ToastRouteObserver()],
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),

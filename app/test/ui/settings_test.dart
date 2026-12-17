@@ -120,7 +120,6 @@ Future<void> pumpScreen(
   double width = 360,
   double height = 740,
   double textScale = 1,
-  Brightness brightness = Brightness.light,
 }) async {
   tester.view
     ..physicalSize = Size(width, height) * 2
@@ -138,7 +137,7 @@ Future<void> pumpScreen(
         ChangeNotifierProvider.value(value: phrases),
       ],
       child: MaterialApp(
-        theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
@@ -153,103 +152,16 @@ Future<void> pumpScreen(
 void main() {
   setUpAll(loadAppFonts);
 
-  group('the app follows the theme setting', () {
-    testWidgets('light on a fresh install, even when the phone is dark', (tester) async {
-      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-      final app = AppSettings(MemoryAppSettingsStore());
-      await app.load();
-      await pumpApp(tester, app, TerminalSettings(MemoryTerminalSettingsStore()));
-      expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode, ThemeMode.light);
-      final context = tester.element(find.byType(Scaffold).first);
-      expect(Theme.of(context).brightness, Brightness.light);
-      expect(barsOf(tester), AppTheme.systemBars(Brightness.light));
-      await disposeApp(tester);
-    });
-
-    testWidgets('changing it applies at once, bars included', (tester) async {
-      final app = AppSettings(MemoryAppSettingsStore());
-      await app.load();
-      await pumpApp(tester, app, TerminalSettings(MemoryTerminalSettingsStore()));
-
-      await app.setTheme(ThemeChoice.dark);
-      await tester.pump();
-      expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode, ThemeMode.dark);
-      expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, Brightness.dark);
-      expect(barsOf(tester), AppTheme.systemBars(Brightness.dark));
-
-      await app.setTheme(ThemeChoice.light);
-      await tester.pump();
-      expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, Brightness.light);
-      expect(barsOf(tester), AppTheme.systemBars(Brightness.light));
-      await disposeApp(tester);
-    });
-
-    testWidgets('system follows the phone, and its bars follow the phone live', (tester) async {
-      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-      final app = AppSettings(MemoryAppSettingsStore(ThemeChoice.system));
-      await app.load();
-      await pumpApp(tester, app, TerminalSettings(MemoryTerminalSettingsStore()));
-      expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode, ThemeMode.system);
-      expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, Brightness.dark);
-      expect(barsOf(tester), AppTheme.systemBars(Brightness.dark));
-
-      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
-      await tester.pump();
-      expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, Brightness.light);
-      expect(barsOf(tester), AppTheme.systemBars(Brightness.light));
-      await disposeApp(tester);
-    });
-
-    testWidgets('a stored dark choice is dark on the very first frame', (tester) async {
-      final app = AppSettings(MemoryAppSettingsStore(ThemeChoice.dark));
-      await app.load();
-      final machines = MachineRepository(profiles: MemoryProfileStore(), secrets: MemorySecretStore());
-      await machines.load();
-      final screens = AgentScreens();
-      addTearDown(screens.dispose);
-      await tester.pumpWidget(
-        HerdrMobileApp(
-          machines: machines,
-          network: FakeNetwork(),
-          snapshotCache: MemorySnapshotCache(),
-          terminalSettings: TerminalSettings(MemoryTerminalSettingsStore()),
-          appSettings: app,
-          agentScreens: screens,
-        ),
-      );
-      expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, Brightness.dark);
-      await disposeApp(tester);
-    });
-
-    test('the mapping onto ThemeMode', () {
-      expect(themeModeOf(ThemeChoice.light), ThemeMode.light);
-      expect(themeModeOf(ThemeChoice.dark), ThemeMode.dark);
-      expect(themeModeOf(ThemeChoice.system), ThemeMode.system);
-    });
+  testWidgets('the app is dark on the very first frame, bars included', (tester) async {
+    final app = AppSettings(MemoryAppSettingsStore());
+    await app.load();
+    await pumpApp(tester, app, TerminalSettings(MemoryTerminalSettingsStore()));
+    expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, Brightness.dark);
+    expect(barsOf(tester), AppTheme.systemBars(Brightness.dark));
+    await disposeApp(tester);
   });
 
   group('the Settings screen', () {
-    testWidgets('picking a theme changes the setting and the screen', (tester) async {
-      final store = MemoryAppSettingsStore();
-      final app = AppSettings(store);
-      await pumpScreen(tester, app: app, terminal: TerminalSettings(MemoryTerminalSettingsStore()));
-      expect(find.text('Settings'), findsOneWidget);
-      await openSettingsGroup(tester, 'Look');
-      expect(find.text('Light · 11.5 pt'), findsOneWidget);
-
-      await tester.tap(find.text('Dark'));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(app.theme, ThemeChoice.dark);
-      expect(store.writes, ['theme dark']);
-      expect(find.text('Dark · 11.5 pt'), findsOneWidget, reason: 'the row says what it is set to');
-
-      await tester.tap(find.text('System'));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(app.theme, ThemeChoice.system);
-    });
-
     testWidgets('font size steps within the pinch range and stays in sync with the pane', (tester) async {
       final store = MemoryTerminalSettingsStore();
       final terminal = TerminalSettings(store);
@@ -383,71 +295,60 @@ void main() {
       expect(find.byType(LicensePage), findsOneWidget);
     });
 
-    for (final brightness in Brightness.values) {
-      testWidgets('320 dp at 2x text scrolls without overflow (${brightness.name})', (tester) async {
-        await pumpScreen(
-          tester,
-          app: AppSettings(MemoryAppSettingsStore()),
-          terminal: TerminalSettings(MemoryTerminalSettingsStore()),
-          width: 320,
-          height: 640,
-          textScale: 2,
-          brightness: brightness,
-        );
-        expect(tester.takeException(), isNull);
-        // The first four rows fit this screen at this size; the fifth (About) is
-        // the one that scrolls into view at 2x text on 320 dp (it is below the
-        // fold by a row's height, and Storage is why).
-        for (final group in ['Look', 'Agents', 'Notifications', 'Storage']) {
-          expect(tester.getRect(find.text(group)).bottom, lessThan(640), reason: group);
-        }
-        expect(find.text('About'), findsOneWidget, reason: 'built, and reachable by scrolling');
+    testWidgets('320 dp at 2x text scrolls without overflow', (tester) async {
+      await pumpScreen(
+        tester,
+        app: AppSettings(MemoryAppSettingsStore()),
+        terminal: TerminalSettings(MemoryTerminalSettingsStore()),
+        width: 320,
+        height: 640,
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      // The first four rows fit this screen at this size; the fifth (About) is
+      // the one that scrolls into view at 2x text on 320 dp (it is below the
+      // fold by a row's height, and Storage is why).
+      for (final group in ['Look', 'Agents', 'Notifications', 'Storage']) {
+        expect(tester.getRect(find.text(group)).bottom, lessThan(640), reason: group);
+      }
+      expect(find.text('About'), findsOneWidget, reason: 'built, and reachable by scrolling');
 
-        await openSettingsGroup(tester, 'Look');
-        expect(tester.takeException(), isNull);
-        // Every interactive piece keeps a 44 dp target.
-        for (final target in [
-          find.byWidgetPredicate((w) => w is PressBuilder && w.semanticLabel == 'Increase font size'),
-          find.byWidgetPredicate((w) => w is PressBuilder && w.semanticLabel == 'Decrease font size'),
-          find.widgetWithText(SwitchRow, 'Wrap long lines'),
-          find.widgetWithText(SwitchRow, 'Dark terminal'),
-          find.byType(Segmented<ThemeChoice>),
-        ]) {
-          final size = tester.getSize(target);
-          expect(size.height, greaterThanOrEqualTo(44), reason: '$target');
-          expect(size.width, greaterThanOrEqualTo(44), reason: '$target');
-        }
-        // The three theme options all still read in full.
-        for (final label in ['Light', 'Dark', 'System']) {
-          final text = tester.renderObject<RenderParagraph>(find.text(label));
-          expect(text.didExceedMaxLines, isFalse, reason: label);
-        }
+      await openSettingsGroup(tester, 'Look');
+      expect(tester.takeException(), isNull);
+      // Every interactive piece keeps a 44 dp target.
+      for (final target in [
+        find.byWidgetPredicate((w) => w is PressBuilder && w.semanticLabel == 'Increase font size'),
+        find.byWidgetPredicate((w) => w is PressBuilder && w.semanticLabel == 'Decrease font size'),
+        find.widgetWithText(SwitchRow, 'Wrap long lines'),
+      ]) {
+        final size = tester.getSize(target);
+        expect(size.height, greaterThanOrEqualTo(44), reason: '$target');
+        expect(size.width, greaterThanOrEqualTo(44), reason: '$target');
+      }
+      // The Agents group too: its segmented control and the longest summary
+      // ("Opens as chat · 2 phrases") meet two lines at this size.
+      await openSettingsGroup(tester, 'Agents');
+      // With five rows the open group has to scroll itself into view from
+      // further down, which takes longer than the fold.
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(Segmented<OpenAgentsAs>)).height, greaterThanOrEqualTo(44));
+      for (final label in ['Chat', 'Terminal']) {
+        final text = tester.renderObject<RenderParagraph>(find.text(label));
+        expect(text.didExceedMaxLines, isFalse, reason: label);
+      }
+      expect(
+        tester.renderObject<RenderParagraph>(find.textContaining('2 phrases')).didExceedMaxLines,
+        isFalse,
+        reason: 'the row shows the value, wrapping rather than cutting it',
+      );
 
-        // The Agents group too: its segmented control and the longest summary
-        // ("Opens as chat · 2 phrases") meet two lines at this size.
-        await openSettingsGroup(tester, 'Agents');
-        // With five rows the open group has to scroll itself into view from
-        // further down, which takes longer than the fold.
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        expect(tester.getSize(find.byType(Segmented<OpenAgentsAs>)).height, greaterThanOrEqualTo(44));
-        for (final label in ['Chat', 'Terminal']) {
-          final text = tester.renderObject<RenderParagraph>(find.text(label));
-          expect(text.didExceedMaxLines, isFalse, reason: label);
-        }
-        expect(
-          tester.renderObject<RenderParagraph>(find.textContaining('2 phrases')).didExceedMaxLines,
-          isFalse,
-          reason: 'the row shows the value, wrapping rather than cutting it',
-        );
-
-        await openSettingsGroup(tester, 'About');
-        await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(tester.takeException(), isNull);
-        expect(find.text('Licenses'), findsOneWidget);
-      });
-    }
+      await openSettingsGroup(tester, 'About');
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Licenses'), findsOneWidget);
+    });
   });
 
   // Settings is a page over home, opened from the gear in its header (there
@@ -475,35 +376,9 @@ void main() {
       expect(find.byType(AgentsScreen).hitTestable(), findsOneWidget);
       await teardownUi(tester, h);
     });
-
-    testWidgets('changing the theme in Settings reaches the harness settings', (tester) async {
-      final h = await UiHarness.create([]);
-      await pumpUi(tester, h, brightness: Brightness.light);
-      await openSettings(tester);
-      // The group folds open, then scrolls itself into view: the next tap is
-      // after the page has stopped, as a person's would be.
-      await openSettingsGroup(tester, 'Look');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Dark'));
-      await settle(tester);
-      expect(h.appSettings.theme, ThemeChoice.dark);
-      await teardownUi(tester, h);
-    });
   });
 
   group('the app remembers where it was', () {
-    testWidgets('a theme change leaves Settings open: the shell is built once', (tester) async {
-      final app = AppSettings(MemoryAppSettingsStore());
-      await app.load();
-      await pumpApp(tester, app, TerminalSettings(MemoryTerminalSettingsStore()));
-      await tester.tap(find.byTooltip('Settings'));
-      await tester.pumpAndSettle();
-      await app.setTheme(ThemeChoice.dark);
-      await tester.pump();
-      expect(find.byType(SettingsScreen).hitTestable(), findsOneWidget);
-      await disposeApp(tester);
-    });
-
     testWidgets(
       'the app puts the agent screen it was left on back in front, once, without the slide; leaving to the board forgets it',
       (tester) async {
@@ -556,41 +431,5 @@ void main() {
         await disposeApp(tester);
       },
     );
-  });
-
-  group('the terminal palette follows the theme', () {
-    TerminalPalette paletteUnder(WidgetTester tester) => tester.element(find.byType(Scaffold).first).terminal;
-
-    testWidgets('light on paper, dark on ink, dark on paper when asked', (tester) async {
-      final app = AppSettings(MemoryAppSettingsStore());
-      await app.load();
-      await pumpApp(tester, app, TerminalSettings(MemoryTerminalSettingsStore()));
-      expect(paletteUnder(tester), same(TerminalPalette.light));
-
-      await app.setTheme(ThemeChoice.dark);
-      await tester.pump();
-      expect(paletteUnder(tester), same(TerminalPalette.dark));
-
-      await app.setTheme(ThemeChoice.light);
-      await app.setDarkTerminal(true);
-      await tester.pump();
-      expect(paletteUnder(tester), same(TerminalPalette.dark));
-
-      await app.setDarkTerminal(false);
-      await tester.pump();
-      expect(paletteUnder(tester), same(TerminalPalette.light));
-      await disposeApp(tester);
-    });
-
-    testWidgets('the Dark terminal switch in Settings sets it', (tester) async {
-      final app = AppSettings(MemoryAppSettingsStore());
-      await pumpScreen(tester, app: app, terminal: TerminalSettings(MemoryTerminalSettingsStore()));
-      await openSettingsGroup(tester, 'Look');
-      await tester.ensureVisible(find.text('Dark terminal'));
-      await tester.pump();
-      await tester.tap(find.text('Dark terminal'));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(app.darkTerminal, isTrue);
-    });
   });
 }

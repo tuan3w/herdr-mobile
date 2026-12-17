@@ -11,7 +11,7 @@ Future<void> _pump(WidgetTester tester, Widget child, {double width = 200}) asyn
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: Scaffold(body: child),
     ),
   );

@@ -14,7 +14,7 @@ import '../support/subagent_fixtures.dart' show play;
 // UNVERIFIED against a session): what the person reads.
 
 Widget _app(Widget body) => MaterialApp(
-  theme: AppTheme.light(),
+  theme: AppTheme.dark(),
   home: Scaffold(body: body),
 );
 

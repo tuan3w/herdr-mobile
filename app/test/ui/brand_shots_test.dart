@@ -1,5 +1,5 @@
 // Renders the brand mark where people meet it, for review: the launcher on
-// light and dark wallpaper, the Android 13 themed icon, the status bar, the
+// Dark wallpaper, the Android 13 themed icon, the status bar, the
 // generated platform files, and the first-run screen with the tab bar.
 // Off by default; it writes files:
 //
@@ -249,14 +249,7 @@ void main() {
     });
   });
 
-  for (final brightness in Brightness.values) {
-    testWidgets('first run · ${brightness.name}', (tester) async {
-      await shoot(
-        tester,
-        Material(child: _firstRun()),
-        '$out/first_run_${brightness.name}.png',
-        brightness: brightness,
-      );
-    });
-  }
+  testWidgets('first run ·', (tester) async {
+    await shoot(tester, Material(child: _firstRun()), '$out/first_run.png');
+  });
 }

@@ -38,7 +38,7 @@ Future<void> pumpLive(
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   Widget app = MaterialApp(
-    theme: AppTheme.light(),
+    theme: AppTheme.dark(),
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(disableAnimations: reducedMotion),
       child: child!,
@@ -180,7 +180,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: AgentSessionScreen(key: ObjectKey(session), session: session),
         ),
       );

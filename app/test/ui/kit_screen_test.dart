@@ -25,7 +25,7 @@ void _narrow(WidgetTester tester) {
 }
 
 Widget _app(Widget home, {double textScale = 1.6}) => MaterialApp(
-  theme: AppTheme.light(),
+  theme: AppTheme.dark(),
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
     child: child!,
@@ -80,16 +80,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final dark in [false, true]) {
-    testWidgets('every entry builds at 320 dp, 1.6x, ${dark ? 'dark' : 'light'}', (tester) async {
-      _narrow(tester);
-      for (final entry in kitCatalog) {
-        await tester.pumpWidget(_app(KitEntryPage(key: ValueKey(entry.slug), entry: entry, dark: dark, scale: 1.6)));
-        await _settle(tester);
-        expect(tester.takeException(), isNull, reason: entry.name);
-      }
-      await tester.pumpWidget(const SizedBox());
+  testWidgets('every entry builds at 320 dp, 1.6x', (tester) async {
+    _narrow(tester);
+    for (final entry in kitCatalog) {
+      await tester.pumpWidget(_app(KitEntryPage(key: ValueKey(entry.slug), entry: entry, scale: 1.6)));
       await _settle(tester);
-    });
-  }
+      expect(tester.takeException(), isNull, reason: entry.name);
+    }
+    await tester.pumpWidget(const SizedBox());
+    await _settle(tester);
+  });
 }

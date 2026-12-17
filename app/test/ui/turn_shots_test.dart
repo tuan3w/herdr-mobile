@@ -1,4 +1,4 @@
-// Renders the turn model to PNGs for review (light and dark, 412x892 and
+// Renders the turn model to PNGs for review (dark, 412x892 and
 // 320x640, text scale 1 and 1.6): a finished turn folded and expanded, a live
 // turn with its status line, 40 tool calls, a failed command, a long file
 // path, a 300-file Changed card, Vietnamese, a call waiting for permission and
@@ -6,7 +6,7 @@
 //
 //   TURN_SHOTS=1 flutter test test/ui/turn_shots_test.dart
 //
-// Output: $TURN_SHOTS_DIR (default /tmp/turn_shots)/<case>-<light|dark>-<w>x<h>-<scale>.png
+// Output: $TURN_SHOTS_DIR (default /tmp/turn_shots)/<case>-dark-<w>x<h>-<scale>.png
 @TestOn('vm')
 library;
 
@@ -46,7 +46,6 @@ void main() {
     String name,
     FakeAgentSession session,
     Size size,
-    Brightness brightness,
     double scale, {
     Future<void> Function()? then,
     SinceLeft? sinceLeft,
@@ -61,9 +60,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        theme: AppTheme.dark(),
         builder: (context, child) => RepaintBoundary(
           key: key,
           child: MediaQuery(
@@ -91,9 +88,9 @@ void main() {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final tag = '${size.width.toInt()}x${size.height.toInt()}-${scale == 1 ? '1' : scale}';
-      await File('$out/$name-${brightness.name}-$tag.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name-$tag.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${brightness.name} $size $scale');
+    expect(tester.takeException(), isNull, reason: '$name $size $scale');
   }
 
   FakeAgentSession session(List<TranscriptItem> items, {bool live = false, List<PendingRequest> pending = const []}) {
@@ -236,46 +233,35 @@ void main() {
     ),
   };
 
-  for (final brightness in Brightness.values) {
-    for (final size in const [Size(412, 892), Size(320, 640)]) {
-      for (final scale in const [1.0, 1.6]) {
-        for (final entry in scenarios.entries) {
-          testWidgets('${entry.key} ${brightness.name} ${size.width.toInt()} x$scale', (tester) async {
-            final then = entry.value.$2;
-            await shoot(
-              tester,
-              entry.key,
-              entry.value.$1(),
-              size,
-              brightness,
-              scale,
-              then: then == null ? null : () => then(tester),
-            );
-          });
-        }
-        testWidgets('divider ${brightness.name} ${size.width.toInt()} x$scale', (tester) async {
-          final items = [...richTurn(prefix: 'old'), ...richTurn(prefix: 'new')];
-          final s = session(items);
-          await shoot(
-            tester,
-            'divider',
-            s,
-            size,
-            brightness,
-            scale,
-            sinceLeft: SinceLeft(
-              since: at(0),
-              steps: 13,
-              tools: 11,
-              messages: 2,
-              stops: 0,
-              notes: 0,
-              needsYou: 0,
-              firstUnseenKey: 'newu',
-            ),
-          );
+  for (final size in const [Size(412, 892), Size(320, 640)]) {
+    for (final scale in const [1.0, 1.6]) {
+      for (final entry in scenarios.entries) {
+        testWidgets('${entry.key} ${size.width.toInt()} x$scale', (tester) async {
+          final then = entry.value.$2;
+          await shoot(tester, entry.key, entry.value.$1(), size, scale, then: then == null ? null : () => then(tester));
         });
       }
+      testWidgets('divider ${size.width.toInt()} x$scale', (tester) async {
+        final items = [...richTurn(prefix: 'old'), ...richTurn(prefix: 'new')];
+        final s = session(items);
+        await shoot(
+          tester,
+          'divider',
+          s,
+          size,
+          scale,
+          sinceLeft: SinceLeft(
+            since: at(0),
+            steps: 13,
+            tools: 11,
+            messages: 2,
+            stops: 0,
+            notes: 0,
+            needsYou: 0,
+            firstUnseenKey: 'newu',
+          ),
+        );
+      });
     }
   }
 }

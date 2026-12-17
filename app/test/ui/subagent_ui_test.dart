@@ -30,7 +30,7 @@ import '../support/turn_fixtures.dart';
 // sources (UNVERIFIED against a session).
 
 Widget _app(Widget body, {double textScale = 1}) => MaterialApp(
-  theme: AppTheme.light(),
+  theme: AppTheme.dark(),
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
     child: child!,

@@ -215,7 +215,7 @@ void main() {
       links.attach();
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           navigatorKey: links.navigatorKey,
           home: const Scaffold(body: Center(child: Text('board'))),
         ),
@@ -523,7 +523,7 @@ void main() {
             ),
           ],
           child: MaterialApp(
-            theme: AppTheme.light(),
+            theme: AppTheme.dark(),
             navigatorKey: links.navigatorKey,
             home: const HomeShell(pages: pages),
           ),

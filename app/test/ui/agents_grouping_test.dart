@@ -727,7 +727,7 @@ void main() {
     final row = _row('1', AgentStatus.working, h.fleet.connections.single);
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.light(),
+        theme: AppTheme.dark(),
         home: Scaffold(
           body: StateTime(
             agent: (

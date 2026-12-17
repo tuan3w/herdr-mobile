@@ -43,7 +43,7 @@ Future<MachineRepository> _pump(WidgetTester tester, {TransportFactory transport
         Provider<TransportFactory>.value(value: transportFactory),
         ChangeNotifierProvider.value(value: repo),
       ],
-      child: MaterialApp(restorationScopeId: 'test', theme: AppTheme.light(), home: const MachineFormScreen()),
+      child: MaterialApp(restorationScopeId: 'test', theme: AppTheme.dark(), home: const MachineFormScreen()),
     ),
   );
   await _flush(tester);

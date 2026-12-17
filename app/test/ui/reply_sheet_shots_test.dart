@@ -1,11 +1,11 @@
 // Renders the board's reply sheet to PNGs for review: a question with its
 // answers, and an agent that waits with no question read (the terminal's end
-// and the keys). Light and dark at 412x892, and 320x640 at text scale 1.6. Off
+// and the keys). Dark at 412x892, and 320x640 at text scale 1.6. Off
 // by default; it writes files:
 //
 //   REPLY_SHOTS=1 flutter test test/ui/reply_sheet_shots_test.dart
 //
-// Output: $REPLY_SHOTS_DIR (default /dev/shm/reply_shots)/<tag>-<case>-<light|dark>-<w>x<h>[-x1.6].png,
+// Output: $REPLY_SHOTS_DIR (default /dev/shm/reply_shots)/<tag>-<case>-dark-<w>x<h>[-x1.6].png,
 // tag from REPLY_SHOTS_TAG (`before` or `after`).
 @TestOn('vm')
 library;
@@ -47,13 +47,12 @@ void main() {
     Directory(out).createSync(recursive: true);
   });
 
-  for (final (brightness, size, scale) in [
-    (Brightness.light, const Size(412, 892), 1.0),
+  for (final (_, size, scale) in [
     (Brightness.dark, const Size(412, 892), 1.0),
-    (Brightness.light, const Size(320, 640), 1.6),
+    (Brightness.dark, const Size(320, 640), 1.6),
   ]) {
     for (final (name, prompt) in [('question', _prompt), ('no-question', null)]) {
-      final suffix = '${brightness.name}-${size.width.round()}x${size.height.round()}${scale == 1 ? '' : '-x$scale'}';
+      final suffix = '${size.width.round()}x${size.height.round()}${scale == 1 ? '' : '-x$scale'}';
       testWidgets('$name: $suffix', (tester) async {
         const dpr = 2.625;
         tester.view.physicalSize = size * dpr;
@@ -79,9 +78,7 @@ void main() {
             providers: h.providers,
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
-              theme: AppTheme.light(),
-              darkTheme: AppTheme.dark(),
-              themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+              theme: AppTheme.dark(),
               navigatorObservers: [ToastRouteObserver()],
               builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),

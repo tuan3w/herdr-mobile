@@ -15,6 +15,9 @@ Future<void> main() async {
       'HerdrSymbols (Noto Sans Symbols)',
     ], await rootBundle.loadString('assets/fonts/HerdrSymbols-OFL.txt'));
   });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const ['Geist'], await rootBundle.loadString('assets/fonts/Geist-OFL.txt'));
+  });
   await configureSystemUi();
   await launchApp();
 }

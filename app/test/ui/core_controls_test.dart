@@ -7,20 +7,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:herdr_mobile/data/models/herdr_models.dart';
 import 'package:herdr_mobile/ui/core/kit.dart';
 
-Future<void> pumpCore(
-  WidgetTester tester,
-  Widget child, {
-  Brightness brightness = Brightness.light,
-  double width = 412,
-  double height = 892,
-}) async {
+Future<void> pumpCore(WidgetTester tester, Widget child, {double width = 412, double height = 892}) async {
   tester.view
     ..physicalSize = Size(width, height) * 2
     ..devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+      theme: AppTheme.dark(),
       home: Scaffold(body: child),
     ),
   );
@@ -39,7 +33,7 @@ double contrast(Color a, Color b) {
 
 void main() {
   group('design tokens', () {
-    for (final ds in [Ds.paper, Ds.ink]) {
+    for (final ds in [Ds.ink]) {
       final name = ds.isDark ? 'ink' : 'paper';
       test('$name text tiers reach 4.5:1 on every surface', () {
         for (final bg in [ds.bg, ds.surface, ds.fill]) {
@@ -383,17 +377,15 @@ void main() {
         ),
       );
 
-      for (final brightness in Brightness.values) {
-        testWidgets('the counts are readable on the pill and on the capsule (${brightness.name})', (tester) async {
-          final ds = brightness == Brightness.dark ? Ds.ink : Ds.paper;
-          await pumpCore(tester, switchOf(0, (_) {}, kinds: 2), brightness: brightness);
-          await tester.pumpAndSettle();
-          Color countColor(String s) => tester.widget<Text>(find.text(s)).style!.color!;
-          // Kind 0 is chosen (count 10, on the capsule); kind 1 is not (count 11, on the pill).
-          expect(contrast(countColor('10'), ds.isDark ? ds.fillPressed : ds.surface), greaterThanOrEqualTo(4.5));
-          expect(contrast(countColor('11'), ds.fill), greaterThanOrEqualTo(4.5));
-        });
-      }
+      testWidgets('the counts are readable on the pill and on the capsule', (tester) async {
+        final ds = Ds.ink;
+        await pumpCore(tester, switchOf(0, (_) {}, kinds: 2));
+        await tester.pumpAndSettle();
+        Color countColor(String s) => tester.widget<Text>(find.text(s)).style!.color!;
+        // Kind 0 is chosen (count 10, on the capsule); kind 1 is not (count 11, on the pill).
+        expect(contrast(countColor('10'), ds.isDark ? ds.fillPressed : ds.surface), greaterThanOrEqualTo(4.5));
+        expect(contrast(countColor('11'), ds.fill), greaterThanOrEqualTo(4.5));
+      });
 
       testWidgets('a semantic label replaces what is spoken for that option', (tester) async {
         final handle = tester.ensureSemantics();
@@ -463,7 +455,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(capsule(Ds.paper), findsNothing);
+        expect(capsule(Ds.ink), findsNothing);
         expect(tester.getSemantics(find.text('Key')).flagsCollection.isSelected, Tristate.isFalse);
         expect(tester.getSemantics(find.text('Password')).flagsCollection.isSelected, Tristate.isFalse);
         handle.dispose();
@@ -606,7 +598,7 @@ void main() {
         Padding(
           padding: const EdgeInsets.all(20),
           child: StatusStrip(
-            color: Ds.paper.blocked,
+            color: Ds.ink.blocked,
             title: 'build-server',
             detail: 'Reconnecting…',
             action: AppButton(label: 'Retry', compact: true, kind: AppButtonKind.secondary, onPressed: () => retried++),
@@ -619,50 +611,7 @@ void main() {
     });
   });
 
-  group('sheets', () {
-    testWidgets('an open sheet restyles live when the theme flips', (tester) async {
-      final mode = ValueNotifier(ThemeMode.light);
-      addTearDown(mode.dispose);
-      await tester.pumpWidget(
-        ValueListenableBuilder(
-          valueListenable: mode,
-          builder: (context, m, _) => MaterialApp(
-            theme: AppTheme.light(),
-            darkTheme: AppTheme.dark(),
-            themeMode: m,
-            home: Scaffold(
-              body: Builder(
-                builder: (context) => Center(
-                  child: AppButton(
-                    label: 'open',
-                    onPressed: () => showActionSheet(
-                      context,
-                      actions: [SheetAction(label: 'Edit', icon: Icons.edit, onTap: () {})],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      Color sheetColor() =>
-          (tester
-                      .widget<DecoratedBox>(
-                        find.descendant(of: find.byType(SheetSurface), matching: find.byType(DecoratedBox)).first,
-                      )
-                      .decoration
-                  as BoxDecoration)
-              .color!;
-      expect(sheetColor(), Ds.paper.surface);
-
-      mode.value = ThemeMode.dark;
-      await tester.pumpAndSettle();
-      expect(sheetColor(), Ds.ink.surface);
-    });
-  });
+  group('sheets', () {});
 
   group('AnswerChip', () {
     Widget chip({AnswerChipState state = AnswerChipState.rest, bool hold = true}) => Padding(

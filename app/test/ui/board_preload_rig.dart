@@ -116,7 +116,6 @@ Future<PreloadRig> pumpPreloadBoard(
   int recentAttached = 0,
   Size size = const Size(412, 1800),
   double pixelRatio = 2,
-  Brightness brightness = Brightness.light,
   Duration coverGrace = const Duration(seconds: 6),
   int maxWorking = ChatPreload.defaultMaxWorking,
   String network = 'wifi',
@@ -200,7 +199,7 @@ Future<PreloadRig> pumpPreloadBoard(
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
           child: boundary == null ? child! : RepaintBoundary(key: boundary, child: child!),

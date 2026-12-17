@@ -2,7 +2,7 @@
 // Checkout row to PNGs for review, with worst-case data: a 40-character repo
 // name, 12 checkouts, a 60-character branch, one checkout with 31 panes (past
 // the `Show all` cap), a blocked agent in a collapsed repo, an offline machine,
-// text scale 1 and 2, light and dark, 412 and 320 wide, plus the demo fleet's
+// text scale 1 and 2, Dark, 412 and 320 wide, plus the demo fleet's
 // repo for the release still (demo-repo-light-412.png). Off by default; it
 // writes files:
 //
@@ -145,7 +145,6 @@ void main() {
   Future<void> machineShot(
     WidgetTester tester,
     String name, {
-    Brightness brightness = Brightness.light,
     Size size = phone,
     double scale = 1,
     bool offline = false,
@@ -188,7 +187,6 @@ void main() {
       tester,
       MachineScreen(machine: machine),
       '$out/$name.png',
-      brightness: brightness,
       size: size,
       wrap: (app) => MultiProvider(
         providers: [
@@ -211,8 +209,7 @@ void main() {
   testWidgets('machine: worst case, light 412', (tester) => machineShot(tester, 'machine-light-412'));
   testWidgets(
     'machine: worst case, dark 320 at 2x',
-    (tester) =>
-        machineShot(tester, 'machine-dark-320-2x', brightness: Brightness.dark, size: const Size(320, 640), scale: 2),
+    (tester) => machineShot(tester, 'machine-dark-320-2x', size: const Size(320, 640), scale: 2),
   );
   testWidgets(
     'machine: the 31-pane checkout past its cap',
@@ -231,7 +228,6 @@ void main() {
     (tester) => machineShot(
       tester,
       'machine-collapsed-blocked-dark-412',
-      brightness: Brightness.dark,
       after: (t) async {
         await t.scrollUntilVisible(find.text('api-gateway'), 400, scrollable: find.byType(Scrollable).first);
         await t.tap(find.text('api-gateway').first);
@@ -244,7 +240,7 @@ void main() {
   );
   testWidgets(
     'machine: offline dims everything and turns the buttons off',
-    (tester) => machineShot(tester, 'machine-offline-dark-412', brightness: Brightness.dark, offline: true),
+    (tester) => machineShot(tester, 'machine-offline-dark-412', offline: true),
   );
   testWidgets(
     'machine: the Closed worktrees row, light 412',
@@ -262,7 +258,6 @@ void main() {
     (tester) => machineShot(
       tester,
       'machine-closed-sheet-dark-320-2x',
-      brightness: Brightness.dark,
       size: const Size(320, 640),
       scale: 2,
       after: (t) async {
@@ -295,13 +290,7 @@ void main() {
     h.dispose();
   });
 
-  Future<void> formShot(
-    WidgetTester tester,
-    String name, {
-    Brightness brightness = Brightness.light,
-    Size size = phone,
-    double scale = 1,
-  }) async {
+  Future<void> formShot(WidgetTester tester, String name, {Size size = phone, double scale = 1}) async {
     final h = await CreateHarness.create([
       (profile: profileOf('a', 'build-box'), snapshot: snapshotWith(const [])),
     ], waitOnline: false);
@@ -330,7 +319,6 @@ void main() {
         prefill: SessionPrefill(machineId: 'a', folder: _root1),
       ),
       '$out/$name.png',
-      brightness: brightness,
       size: size,
       wrap: (app) => MultiProvider(
         providers: [
@@ -379,8 +367,7 @@ void main() {
   testWidgets('form: Checkout row with a repo folder', (tester) => formShot(tester, 'form-row-light-412'));
   testWidgets(
     'form: the picker with 12 checkouts, dark 320 at 2x',
-    (tester) =>
-        formShot(tester, 'form-picker-dark-320-2x', brightness: Brightness.dark, size: const Size(320, 640), scale: 2),
+    (tester) => formShot(tester, 'form-picker-dark-320-2x', size: const Size(320, 640), scale: 2),
   );
   testWidgets('form: New worktree with the keyboard up', (tester) => formShot(tester, 'form-new-light-412'));
   testWidgets(

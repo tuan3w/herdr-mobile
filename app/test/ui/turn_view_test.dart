@@ -39,7 +39,7 @@ Future<void> pumpView(
 
 Widget _app(FakeAgentSession session, {SinceLeft? sinceLeft, double textScale = 1, bool reducedMotion = false}) =>
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context)
             .copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: reducedMotion),
@@ -367,7 +367,7 @@ void main() {
         return (la > lb ? la + 0.05 : lb + 0.05) / (la > lb ? lb + 0.05 : la + 0.05);
       }
 
-      for (final ds in [Ds.paper, Ds.ink]) {
+      for (final ds in [Ds.ink]) {
         for (final bg in [ds.bg, ds.surface, ds.fill, ds.fillPressed]) {
           expect(ratio(ds.addedText, bg), greaterThanOrEqualTo(4.5), reason: '${ds.brightness} added on $bg');
           expect(ratio(removedText(ds), bg), greaterThanOrEqualTo(4.5), reason: '${ds.brightness} removed on $bg');
@@ -663,7 +663,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: AgentSessionScreen(key: ObjectKey(session), session: session),
         ),
       );

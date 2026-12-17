@@ -12,7 +12,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 // is over only the new one is. Under reduced motion it is replaced at once.
 
 Widget _app(Widget body, {bool reduced = false}) => MaterialApp(
-  theme: AppTheme.light(),
+  theme: AppTheme.dark(),
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
     child: child!,

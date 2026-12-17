@@ -159,7 +159,6 @@ Future<void> pumpUnder(
   Widget home, {
   Size size = const Size(360, 800),
   double textScale = 1,
-  Brightness brightness = Brightness.dark,
   bool connect = true,
   Key? boundary,
 }) async {
@@ -178,7 +177,7 @@ Future<void> pumpUnder(
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+        theme: AppTheme.dark(),
         builder: (context, child) => RepaintBoundary(
           key: boundary,
           child: MediaQuery(
@@ -198,7 +197,6 @@ Future<void> pumpPast(
   HistoryEnv e, {
   Size size = const Size(360, 800),
   double textScale = 1,
-  Brightness brightness = Brightness.dark,
   String? machineId,
   String? cwd,
   bool connect = true,
@@ -209,7 +207,6 @@ Future<void> pumpPast(
   PastSessionsScreen(machineId: machineId, cwd: cwd),
   size: size,
   textScale: textScale,
-  brightness: brightness,
   connect: connect,
   boundary: boundary,
 );

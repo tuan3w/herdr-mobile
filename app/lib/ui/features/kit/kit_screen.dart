@@ -54,15 +54,12 @@ class KitScreen extends StatelessWidget {
   }
 }
 
-/// One entry's states, each under its [SectionLabel], in the theme and text
+/// One entry's states, each under its [SectionLabel], in the text
 /// scale chosen at the top (the page's own bar keeps the app's).
 class KitEntryPage extends StatefulWidget {
-  const KitEntryPage({super.key, required this.entry, this.dark, this.scale = 1});
+  const KitEntryPage({super.key, required this.entry, this.scale = 1});
 
   final KitEntry entry;
-
-  /// The theme the states start in; null follows the app's.
-  final bool? dark;
 
   /// The text scale the states start at.
   final double scale;
@@ -80,13 +77,11 @@ class KitEntryPage extends StatefulWidget {
 }
 
 class _KitEntryPageState extends State<KitEntryPage> {
-  late bool? _dark = widget.dark;
   late double _scale = widget.scale;
 
   @override
   Widget build(BuildContext context) {
     final ds = context.ds;
-    final dark = _dark ?? Theme.of(context).brightness == Brightness.dark;
     final media = MediaQuery.of(context);
     final entry = widget.entry;
     return Scaffold(
@@ -100,14 +95,6 @@ class _KitEntryPageState extends State<KitEntryPage> {
             child: Row(
               children: [
                 Expanded(
-                  child: Segmented<bool>(
-                    value: dark,
-                    onChanged: (v) => setState(() => _dark = v),
-                    options: const [SegmentOption(false, 'Light'), SegmentOption(true, 'Dark')],
-                  ),
-                ),
-                const SizedBox(width: Gap.md),
-                Expanded(
                   child: Segmented<double>(
                     value: _scale,
                     onChanged: (v) => setState(() => _scale = v),
@@ -119,7 +106,7 @@ class _KitEntryPageState extends State<KitEntryPage> {
           ),
           Expanded(
             child: Theme(
-              data: dark ? AppTheme.dark() : AppTheme.light(),
+              data: AppTheme.dark(),
               child: MediaQuery(
                 // The states sit under this page's bar: the status bar and
                 // gesture insets are not theirs to clear.

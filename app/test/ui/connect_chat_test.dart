@@ -33,7 +33,7 @@ Future<(CreateHarness, HerdrStub)> _open(WidgetTester tester, {String target = '
   final machine = h.connection('a');
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       navigatorObservers: [ToastRouteObserver()],
       home: Scaffold(
         body: Builder(

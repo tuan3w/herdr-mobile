@@ -6,7 +6,7 @@
 //
 //   ROSTER_SHOTS=1 flutter test test/ui/observed_roster_shots_test.dart
 //
-// Output: $ROSTER_SHOTS_DIR (default /tmp/roster_shots)/<case>-<light|dark>.png
+// Output: $ROSTER_SHOTS_DIR (default /tmp/roster_shots)/<case>-dark.png
 @TestOn('vm')
 library;
 
@@ -149,52 +149,48 @@ void main() {
     ),
   };
 
-  for (final brightness in Brightness.values) {
-    for (final e in scenarios.entries) {
-      testWidgets('${e.key} ${brightness.name}', (tester) async {
-        final (make, then, size, scale) = e.value;
-        final s = current = make();
-        const dpr = 2.625;
-        tester.view.physicalSize = size * dpr;
-        tester.view.devicePixelRatio = dpr;
-        tester.view.padding = const FakeViewPadding(top: 24 * dpr, bottom: 20 * dpr);
-        tester.view.viewPadding = tester.view.padding;
-        addTearDown(tester.view.reset);
-        final key = GlobalKey();
-        await tester.pumpWidget(
-          MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.light(),
-            darkTheme: AppTheme.dark(),
-            themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
-            builder: (context, child) => RepaintBoundary(
-              key: key,
-              child: MediaQuery(
-                data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
-                child: child!,
-              ),
+  for (final e in scenarios.entries) {
+    testWidgets(e.key, (tester) async {
+      final (make, then, size, scale) = e.value;
+      final s = current = make();
+      const dpr = 2.625;
+      tester.view.physicalSize = size * dpr;
+      tester.view.devicePixelRatio = dpr;
+      tester.view.padding = const FakeViewPadding(top: 24 * dpr, bottom: 20 * dpr);
+      tester.view.viewPadding = tester.view.padding;
+      addTearDown(tester.view.reset);
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.dark(),
+          builder: (context, child) => RepaintBoundary(
+            key: key,
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
             ),
-            home: Scaffold(
-              body: SafeArea(
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: SubagentsChip(session: s),
-                ),
+          ),
+          home: Scaffold(
+            body: SafeArea(
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: SubagentsChip(session: s),
               ),
             ),
           ),
-        );
-        await tester.pump(Dwell.tapGuard);
-        await then?.call(tester);
-        await tester.pump(Duration(milliseconds: held.contains(e.key) ? 10 : 600));
-        final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-        await tester.runAsync(() async {
-          final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
-          final data = await image.toByteData(format: ui.ImageByteFormat.png);
-          await File('$out/${e.key}-${brightness.name}.png').writeAsBytes(data!.buffer.asUint8List());
-        });
-        expect(tester.takeException(), isNull, reason: '${e.key} ${brightness.name}');
+        ),
+      );
+      await tester.pump(Dwell.tapGuard);
+      await then?.call(tester);
+      await tester.pump(Duration(milliseconds: held.contains(e.key) ? 10 : 600));
+      final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      await tester.runAsync(() async {
+        final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        await File('$out/${e.key}.png').writeAsBytes(data!.buffer.asUint8List());
       });
-    }
+      expect(tester.takeException(), isNull, reason: e.key);
+    });
   }
 }

@@ -15,7 +15,7 @@ const _chip = Key('chip');
 
 Future<void> _pump(WidgetTester tester, _Probe probe, {bool reduced = false}) async {
   Widget app() => MaterialApp(
-    theme: AppTheme.light(),
+    theme: AppTheme.dark(),
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
       child: child!,

@@ -12,10 +12,10 @@ void main() {
     var retry = 0;
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.light(),
+        theme: AppTheme.dark(),
         home: Scaffold(
           body: StatusStrip(
-            color: Ds.paper.danger,
+            color: Ds.ink.danger,
             title: 'Offline',
             detail: 'studio-mac',
             onTap: () => strip++,

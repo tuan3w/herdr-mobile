@@ -7,7 +7,7 @@
 //
 //   SUBAGENT_SHOTS=1 flutter test test/ui/subagent_shots_test.dart
 //
-// Output: $SUBAGENT_SHOTS_DIR (default /tmp/subagent_shots)/<case>-<light|dark>-<w>x<h>-<scale>.png
+// Output: $SUBAGENT_SHOTS_DIR (default /tmp/subagent_shots)/<case>-dark-<w>x<h>-<scale>.png
 @TestOn('vm')
 library;
 
@@ -56,7 +56,6 @@ void main() {
     Widget Function(FakeAgentSession) home,
     FakeAgentSession session,
     Size size,
-    Brightness brightness,
     double scale, {
     Future<void> Function()? then,
   }) async {
@@ -70,9 +69,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        theme: AppTheme.dark(),
         builder: (context, child) => RepaintBoundary(
           key: key,
           child: MediaQuery(
@@ -91,9 +88,9 @@ void main() {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final tag = '${size.width.toInt()}x${size.height.toInt()}-${scale == 1 ? '1' : scale}';
-      await File('$out/$name-${brightness.name}-$tag.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name-$tag.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${brightness.name} $size $scale');
+    expect(tester.takeException(), isNull, reason: '$name $size $scale');
   }
 
   Widget transcript(FakeAgentSession s) => Scaffold(
@@ -334,22 +331,11 @@ void main() {
       };
 
   for (final entry in scenarios.entries) {
-    for (final brightness in Brightness.values) {
-      for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)]) {
-        testWidgets('${entry.key} ${brightness.name} ${size.width.toInt()} x$scale', (tester) async {
-          final (make, home, action) = entry.value;
-          await shoot(
-            tester,
-            entry.key,
-            home,
-            make(),
-            size,
-            brightness,
-            scale,
-            then: action == null ? null : () => action(tester),
-          );
-        });
-      }
+    for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)]) {
+      testWidgets('${entry.key} ${size.width.toInt()} x$scale', (tester) async {
+        final (make, home, action) = entry.value;
+        await shoot(tester, entry.key, home, make(), size, scale, then: action == null ? null : () => action(tester));
+      });
     }
   }
 }

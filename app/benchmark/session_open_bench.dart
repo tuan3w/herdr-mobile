@@ -930,7 +930,7 @@ Future<_Opening> _open(
   await tester.pumpWidget(
     MaterialApp(
       navigatorKey: nav,
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: const Scaffold(body: Center(child: Text('Agents'))),
     ),
   );
@@ -1009,7 +1009,7 @@ Future<({List<double> frames, double reducerMs})> _stream(
   await tester.pumpWidget(
     MaterialApp(
       navigatorKey: nav,
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: const Scaffold(body: Center(child: Text('Agents'))),
     ),
   );

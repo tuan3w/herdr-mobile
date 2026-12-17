@@ -1,11 +1,11 @@
 // Renders the work-record surfaces to PNGs with worst-case records: the board
 // (card work line, compact row's line, the Work footer), the Work page, the
-// work sheet and the session bar's chips. Light and dark at 412x892, and
+// work sheet and the session bar's chips. Dark at 412x892, and
 // 320x640 at 1.6 text scale. Off by default; it writes files:
 //
 //   WORK_SHOTS=1 flutter test test/ui/work_shots_test.dart
 //
-// Output: $WORK_SHOTS_DIR (default /dev/shm/work_shots)/<case>-<light|dark>-<w>x<h>[-x1.6].png
+// Output: $WORK_SHOTS_DIR (default /dev/shm/work_shots)/<case>-dark-<w>x<h>[-x1.6].png
 @TestOn('vm')
 library;
 
@@ -184,7 +184,6 @@ void main() {
   Future<void> shoot(
     WidgetTester tester,
     String name,
-    Brightness b,
     Size size,
     double scale,
     Widget Function(UiHarness h) home, {
@@ -213,9 +212,7 @@ void main() {
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          themeMode: b == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+          theme: AppTheme.dark(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
             child: RepaintBoundary(key: key, child: child!),
@@ -234,9 +231,9 @@ void main() {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final tag = '${size.width.toInt()}x${size.height.toInt()}${scale == 1 ? '' : '-x$scale'}';
-      await File('$out/$name-${b.name}-$tag.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name-$tag.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${b.name} $size');
+    expect(tester.takeException(), isNull, reason: '$name $size');
     await tester.pumpWidget(const SizedBox());
     h.dispose();
   }
@@ -295,11 +292,9 @@ void main() {
 
   for (final MapEntry(key: name, value: (home, after)) in cases.entries) {
     for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)]) {
-      for (final b in Brightness.values) {
-        testWidgets('$name ${b.name} ${size.width.toInt()}x${size.height.toInt()} x$scale', (tester) async {
-          await shoot(tester, name, b, size, scale, home, after: after);
-        });
-      }
+      testWidgets('$name ${size.width.toInt()}x${size.height.toInt()} x$scale', (tester) async {
+        await shoot(tester, name, size, scale, home, after: after);
+      });
     }
   }
 }

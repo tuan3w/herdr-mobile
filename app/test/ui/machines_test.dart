@@ -72,7 +72,6 @@ Future<void> _pump(
   double width = 360,
   double height = 740,
   double scale = 1,
-  Brightness brightness = Brightness.light,
 }) async {
   tester.view
     ..physicalSize = Size(width, height) * 2
@@ -92,7 +91,7 @@ Future<void> _pump(
       ],
       child: MaterialApp(
         restorationScopeId: 'test',
-        theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
           child: child!,
@@ -163,7 +162,7 @@ void main() {
         expect(find.textContaining('Needs attention'), findsOneWidget);
         expect(find.text('Permission denied (publickey).'), findsOneWidget, reason: 'the reason, not just the state');
         expect(find.textContaining('Reconnecting'), findsOneWidget);
-        expect(find.text('Waiting for approval'), findsOneWidget);
+        expect(find.textContaining('Waiting for approval'), findsOneWidget);
         expect(find.text('Open sign-in page'), findsOneWidget);
         expect(
           find.textContaining('not connecting'),

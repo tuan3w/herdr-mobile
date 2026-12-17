@@ -22,11 +22,9 @@ import '../support/fake_agent_session.dart';
 import '../support/shot.dart' show phoneDpr;
 import 'support/render_corpus.dart';
 
-Widget _app(Widget child, {Brightness brightness = Brightness.light}) => MaterialApp(
-  theme: AppTheme.light(),
+Widget _app(Widget child) => MaterialApp(
+  theme: AppTheme.dark(),
   navigatorObservers: [ToastRouteObserver()],
-  darkTheme: AppTheme.dark(),
-  themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
   home: Scaffold(
     body: SingleChildScrollView(padding: const EdgeInsets.all(16), child: child),
   ),
@@ -184,7 +182,7 @@ void main() {
       expect(span('gone').style!.decoration, TextDecoration.lineThrough);
       expect(span('code').style!.fontFamily, monoFamily);
       expect(span('site').style!.decoration, TextDecoration.underline);
-      expect(span('site').style!.color, Ds.paper.accentText);
+      expect(span('site').style!.color, Ds.ink.accentText);
     });
 
     testWidgets('an ordered list keeps its start and every item is numbered', (tester) async {
@@ -581,7 +579,7 @@ void main() {
       ];
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: Scaffold(
             body: SelectionArea(
               onSelectionChanged: (content) => selected = content?.plainText,
@@ -780,7 +778,7 @@ void main() {
       for (final entry in worstCases().entries) {
         await tester.pumpWidget(
           MaterialApp(
-            theme: AppTheme.light(),
+            theme: AppTheme.dark(),
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.6)),
               child: child!,

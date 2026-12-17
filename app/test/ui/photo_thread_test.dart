@@ -62,7 +62,7 @@ Future<void> _pumpThread(WidgetTester tester, FakeAgentSession session, List<Ima
   await tester.pumpWidget(
     MaterialApp(
       key: UniqueKey(),
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: Scaffold(
         body: ThreadPhotos(
           session: session,
@@ -184,7 +184,7 @@ void main() {
       usePhoneSurface(tester);
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: Scaffold(body: ImageBlockView(block: block)),
         ),
       );
@@ -224,7 +224,7 @@ void main() {
       addTearDown(attachments.dispose);
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: Scaffold(
             body: Padding(
               padding: const EdgeInsets.all(16),

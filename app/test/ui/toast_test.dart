@@ -18,7 +18,7 @@ late BuildContext _ctx;
 Toaster get _toaster => Toaster.of(_ctx);
 
 Widget _app({Widget? home, bool reduceMotion = false}) => MaterialApp(
-  theme: AppTheme.light(),
+  theme: AppTheme.dark(),
   navigatorObservers: [ToastRouteObserver()],
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),

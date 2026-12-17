@@ -43,7 +43,6 @@ Future<void> _pump(
   double width = 360,
   double height = 740,
   double scale = 1,
-  Brightness brightness = Brightness.light,
   TransportFactory transportFactory = _noTransport,
 }) async {
   tester.view
@@ -58,7 +57,7 @@ Future<void> _pump(
       ],
       child: MaterialApp(
         restorationScopeId: 'test',
-        theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
           child: child!,
@@ -798,36 +797,25 @@ void main() {
   });
 
   group('layout', () {
-    for (final brightness in Brightness.values) {
-      for (final (width, scale) in [(360.0, 1.0), (320.0, 2.0)]) {
-        testWidgets('the panel fits at ${width.toInt()}dp ${scale}x, ${brightness.name}, with a very long name', (
-          tester,
-        ) async {
-          await _pump(
-            tester,
-            const MachineFormScreen(),
-            await _repo(),
-            width: width,
-            scale: scale,
-            brightness: brightness,
-          );
-          await tester.enterText(_field(0), 'build-server-eu-west-2-production-primary-gpu-cluster-0042');
-          await _tapButton(tester, 'Generate key');
-          await tester.ensureVisible(find.text('Copy authorized_keys command'));
-          await _flush(tester);
+    for (final (width, scale) in [(360.0, 1.0), (320.0, 2.0)]) {
+      testWidgets('the panel fits at ${width.toInt()}dp ${scale}x,, with a very long name', (tester) async {
+        await _pump(tester, const MachineFormScreen(), await _repo(), width: width, scale: scale);
+        await tester.enterText(_field(0), 'build-server-eu-west-2-production-primary-gpu-cluster-0042');
+        await _tapButton(tester, 'Generate key');
+        await tester.ensureVisible(find.text('Copy authorized_keys command'));
+        await _flush(tester);
 
-          expect(tester.takeException(), isNull, reason: 'no overflow');
-          final line = tester.getRect(_publicLine);
-          expect(line.left, greaterThanOrEqualTo(0));
-          expect(line.right, lessThanOrEqualTo(width), reason: 'the long public key wraps inside the screen');
-          for (final label in ['Copy public key', 'Copy authorized_keys command']) {
-            final row = find.ancestor(of: find.text(label), matching: find.byType(PressBuilder));
-            expect(tester.getSize(row).height, greaterThanOrEqualTo(44), reason: label);
-          }
-          expect(tester.getSize(find.widgetWithText(AppButton, 'Generate key')).height, greaterThanOrEqualTo(44));
-          await _tearDown(tester);
-        });
-      }
+        expect(tester.takeException(), isNull, reason: 'no overflow');
+        final line = tester.getRect(_publicLine);
+        expect(line.left, greaterThanOrEqualTo(0));
+        expect(line.right, lessThanOrEqualTo(width), reason: 'the long public key wraps inside the screen');
+        for (final label in ['Copy public key', 'Copy authorized_keys command']) {
+          final row = find.ancestor(of: find.text(label), matching: find.byType(PressBuilder));
+          expect(tester.getSize(row).height, greaterThanOrEqualTo(44), reason: label);
+        }
+        expect(tester.getSize(find.widgetWithText(AppButton, 'Generate key')).height, greaterThanOrEqualTo(44));
+        await _tearDown(tester);
+      });
     }
 
     testWidgets('both buttons wrap onto two lines under large text instead of overflowing', (tester) async {

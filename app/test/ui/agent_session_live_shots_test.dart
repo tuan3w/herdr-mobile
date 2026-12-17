@@ -5,7 +5,7 @@
 //
 //   CHAT_SHOTS=1 flutter test test/ui/agent_session_live_shots_test.dart
 //
-// Output: $CHAT_SHOTS_DIR (default /tmp/chat_shots)/<case>-<light|dark>-<w>x<h>.png
+// Output: $CHAT_SHOTS_DIR (default /tmp/chat_shots)/<case>-dark-<w>x<h>.png
 @TestOn('vm')
 library;
 
@@ -52,8 +52,7 @@ void main() {
     WidgetTester tester,
     String name,
     FakeAgentSession session,
-    Size size,
-    Brightness brightness, {
+    Size size, {
     Future<void> Function()? then,
   }) async {
     const dpr = 2.625;
@@ -66,9 +65,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        theme: AppTheme.dark(),
         builder: (context, child) => RepaintBoundary(key: key, child: child!),
         home: AgentSessionScreen(key: ObjectKey(session), session: session),
       ),
@@ -81,9 +78,9 @@ void main() {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final tag = '${size.width.toInt()}x${size.height.toInt()}';
-      await File('$out/$name-${brightness.name}-$tag.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name-$tag.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${brightness.name} $size');
+    expect(tester.takeException(), isNull, reason: '$name $size');
   }
 
   FakeAgentSession streamingSession(String text, {int history = 0}) {
@@ -105,39 +102,36 @@ void main() {
     )..turnStart = start;
   }
 
-  for (final brightness in Brightness.values) {
-    for (final size in const [Size(412, 892), Size(320, 640)]) {
-      final tag = '${brightness.name} ${size.width.toInt()}';
-      for (final entry in _cases.entries) {
-        testWidgets('${entry.key} $tag', (tester) async {
-          await shoot(tester, entry.key, streamingSession(entry.value), size, brightness);
-        });
-      }
-
-      testWidgets('pill $tag', (tester) async {
-        final session = streamingSession('${_intro}Next I look at the callers.', history: 30);
-        await shoot(
-          tester,
-          'pill',
-          session,
-          size,
-          brightness,
-          then: () async {
-            await tester.drag(find.byType(TranscriptView), const Offset(0, 420));
-            await tester.pump(const Duration(milliseconds: 100));
-            session.apply(
-              const MessageChunk(
-                MessageRole.agent,
-                'a1',
-                TextBlock('\n\nThere are three of them.\n\n- `a.dart`\n- `b.dart`\n\nI start with the first'),
-              ),
-            );
-            for (var i = 0; i < 40; i++) {
-              await tester.pump(const Duration(milliseconds: 40));
-            }
-          },
-        );
+  for (final size in const [Size(412, 892), Size(320, 640)]) {
+    final tag = '${size.width.toInt()}';
+    for (final entry in _cases.entries) {
+      testWidgets('${entry.key} $tag', (tester) async {
+        await shoot(tester, entry.key, streamingSession(entry.value), size);
       });
     }
+
+    testWidgets('pill $tag', (tester) async {
+      final session = streamingSession('${_intro}Next I look at the callers.', history: 30);
+      await shoot(
+        tester,
+        'pill',
+        session,
+        size,
+        then: () async {
+          await tester.drag(find.byType(TranscriptView), const Offset(0, 420));
+          await tester.pump(const Duration(milliseconds: 100));
+          session.apply(
+            const MessageChunk(
+              MessageRole.agent,
+              'a1',
+              TextBlock('\n\nThere are three of them.\n\n- `a.dart`\n- `b.dart`\n\nI start with the first'),
+            ),
+          );
+          for (var i = 0; i < 40; i++) {
+            await tester.pump(const Duration(milliseconds: 40));
+          }
+        },
+      );
+    });
   }
 }

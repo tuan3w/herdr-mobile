@@ -38,12 +38,11 @@ Future<BoardHarness> _board(
   PromptInfo prompt, {
   double width = 360,
   double textScale = 1,
-  Brightness brightness = Brightness.dark,
   List<String> lines = const ['…context…'],
 }) async {
   final h = await BoardHarness.create([_machine()]);
   h.previews.set('a/w1:p1', lines, prompt: prompt);
-  await pumpBoard(tester, h, width: width, height: _tall, textScale: textScale, brightness: brightness);
+  await pumpBoard(tester, h, width: width, height: _tall, textScale: textScale);
   return h;
 }
 
@@ -57,41 +56,35 @@ void main() {
   setUpAll(loadAppFonts);
 
   group('card', () {
-    for (final brightness in Brightness.values) {
-      testWidgets('shows the question, then the command under it, in ${brightness.name}', (tester) async {
-        final h = await _board(tester, _push, brightness: brightness);
+    testWidgets('shows the question, then the command under it, in', (tester) async {
+      final h = await _board(tester, _push);
 
-        final question = find.text(_question);
-        final subject = find.text(_command);
-        expect(question, findsOneWidget);
-        expect(subject, findsOneWidget);
-        expect(
-          tester.getTopLeft(question).dy,
-          lessThan(tester.getTopLeft(subject).dy),
-          reason: 'the question reads first, the command under it',
-        );
+      final question = find.text(_question);
+      final subject = find.text(_command);
+      expect(question, findsOneWidget);
+      expect(subject, findsOneWidget);
+      expect(
+        tester.getTopLeft(question).dy,
+        lessThan(tester.getTopLeft(subject).dy),
+        reason: 'the question reads first, the command under it',
+      );
 
-        final text = tester.widget<Text>(subject);
-        expect(text.style!.fontFamily, monoFamily);
-        expect(text.style!.fontSize, Mono.input.fontSize);
-        expect(text.style!.color, isNotNull);
-        expect(text.maxLines, 3);
-        final asked = tester.widget<Text>(question).style!;
-        expect(asked.fontSize, lessThanOrEqualTo(text.style!.fontSize!));
-        expect(
-          asked.color,
-          isNot(text.style!.color),
-          reason: 'the command is what is approved; the question steps back',
-        );
-        expect(text.overflow, TextOverflow.ellipsis);
+      final text = tester.widget<Text>(subject);
+      expect(text.style!.fontFamily, monoFamily);
+      expect(text.style!.fontSize, Mono.input.fontSize);
+      expect(text.style!.color, isNotNull);
+      expect(text.maxLines, 3);
+      final asked = tester.widget<Text>(question).style!;
+      expect(asked.fontSize, lessThanOrEqualTo(text.style!.fontSize!));
+      expect(asked.color, isNot(text.style!.color), reason: 'the command is what is approved; the question steps back');
+      expect(text.overflow, TextOverflow.ellipsis);
 
-        // Right padding 44 keeps the reply button clear of both texts.
-        final block = tester.getRect(find.ancestor(of: subject, matching: find.byType(Container)).first);
-        expect(tester.getRect(subject).right, lessThanOrEqualTo(block.right - 44 + 0.5));
-        expect(block.height, greaterThanOrEqualTo(kMinTap));
-        await teardownBoard(tester, h);
-      });
-    }
+      // Right padding 44 keeps the reply button clear of both texts.
+      final block = tester.getRect(find.ancestor(of: subject, matching: find.byType(Container)).first);
+      expect(tester.getRect(subject).right, lessThanOrEqualTo(block.right - 44 + 0.5));
+      expect(block.height, greaterThanOrEqualTo(kMinTap));
+      await teardownBoard(tester, h);
+    });
 
     testWidgets('the semantic label reads the question and the command', (tester) async {
       final semantics = tester.ensureSemantics();

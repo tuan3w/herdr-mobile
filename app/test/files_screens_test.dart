@@ -27,7 +27,7 @@ Future<void> _pump(WidgetTester tester, Widget home) async {
   addTearDown(tester.view.reset);
   // A fresh key per call: a second screen in one test must not inherit the
   // first one's providers.
-  await tester.pumpWidget(MaterialApp(key: UniqueKey(), theme: AppTheme.light(), home: home));
+  await tester.pumpWidget(MaterialApp(key: UniqueKey(), theme: AppTheme.dark(), home: home));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
 }
@@ -727,7 +727,7 @@ void main() {
         tester.view
           ..physicalSize = const Size(320, 640) * 2
           ..devicePixelRatio = 2;
-        await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: _viewer(fs, path)));
+        await tester.pumpWidget(MaterialApp(theme: AppTheme.dark(), home: _viewer(fs, path)));
         await _settle(tester);
         expect(tester.takeException(), isNull, reason: path);
       }
@@ -735,7 +735,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: FileBrowserScreen(machine: machineWithFiles(fs), path: '/home/dev/herdr-mobile'),
         ),
       );
