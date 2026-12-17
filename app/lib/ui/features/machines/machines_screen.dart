@@ -36,9 +36,9 @@ class MachinesScreen extends StatelessWidget {
   }
 }
 
-/// The page, with the machines in two sections, Online and Not connected, as
-/// the board's band names them. Rebuilt only when a machine changes section,
-/// so a busy machine still rebuilds just its own row.
+/// The page, with the machines grouped by computer. Rebuilt only when a
+/// machine goes on or offline (the band's count), so a busy machine still
+/// rebuilds just its own row.
 class _Sections extends StatefulWidget {
   const _Sections({required this.connections});
 
@@ -52,7 +52,6 @@ class _SectionsState extends State<_Sections> {
   late Listenable _links;
   late List<bool> _online;
 
-  /// Reconnecting is still Online: it was there a moment ago and comes back on its own.
   // Only a live link: connecting and reconnecting are not online yet, and
   // counting them said `7 of 7 online` while three were retrying.
   static bool _up(MachineConnection c) => c.state == LinkState.online;
@@ -107,6 +106,12 @@ class _SectionsState extends State<_Sections> {
       (byComputer[c.profile.computer ?? c.profile.label] ??= []).add(c);
     }
     final grouped = byComputer.values.any((g) => g.length > 1);
+    // A machine alone on its computer goes first, unheaded: a header of one
+    // repeated its own name.
+    final alone = [
+      for (final g in byComputer.values)
+        if (g.length == 1) g.single,
+    ];
     Widget rows(List<MachineConnection> list) => SliverList.builder(
       itemCount: list.length,
       itemBuilder: (_, i) => _MachineRow(key: ValueKey(list[i].profile.id), machine: list[i]),
@@ -176,13 +181,16 @@ class _SectionsState extends State<_Sections> {
                 ),
               if (!grouped)
                 rows(connections)
-              else
-                for (final MapEntry(key: computer, value: group) in byComputer.entries) ...[
-                  SliverToBoxAdapter(
-                    child: SectionLabel(label: computer, count: group.length),
-                  ),
-                  rows(group),
-                ],
+              else ...[
+                if (alone.isNotEmpty) rows(alone),
+                for (final MapEntry(key: computer, value: group) in byComputer.entries)
+                  if (group.length > 1) ...[
+                    SliverToBoxAdapter(
+                      child: SectionLabel(label: computer, count: group.length),
+                    ),
+                    rows(group),
+                  ],
+              ],
               const SliverToBoxAdapter(child: MachineOfferRows()),
               SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + Gap.xl)),
             ],

@@ -173,12 +173,11 @@ void main() {
           findsOneWidget,
           reason: 'a disabled machine says why it is quiet',
         );
-        expect(find.text('Not connected'), findsOneWidget, reason: 'machines that are down have their own section');
         expect(find.text('Retry'), findsNWidgets(2), reason: 'attention and reconnecting offer a retry');
         expect(
-          find.text('3 machines not connected'),
+          find.text('4 machines not connected'),
           findsOneWidget,
-          reason: 'one band for the enabled machines that are down; the switched-off one is not counted',
+          reason: 'one band for the enabled machines without a live link (reconnecting too); the switched-off one is not counted',
         );
         expect(find.text('Retry all'), findsOneWidget);
         await _tearDown(tester, h);
@@ -259,12 +258,10 @@ void main() {
       expect(word('staging', 'attention').style!.color, ds.blockedText);
       expect(word('tailnet', 'approve').style!.color, ds.blockedText);
 
-      // Reconnecting stays with Online: it comes back on its own.
-      for (final up in ['workstation', 'flaky']) {
-        expect(top(up), lessThan(top('Not connected')), reason: '$up is online');
-      }
-      for (final down in ['laptop', 'sleepy', 'staging', 'tailnet']) {
-        expect(top(down), greaterThan(top('Not connected')), reason: '$down is not connected');
+      // Five share computer `h` under one header; workstation (an address) stands alone above it.
+      expect(top('workstation'), lessThan(top('h')));
+      for (final m in ['laptop', 'sleepy', 'staging', 'tailnet', 'flaky']) {
+        expect(top(m), greaterThan(top('h')), reason: '$m runs on h');
       }
       await _tearDown(tester, h);
     });
@@ -805,7 +802,7 @@ void main() {
       await _flush(tester);
       expect(find.byType(MachineFormScreen), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await _flush(tester);
       await tester.pump(const Duration(seconds: 1)); // the page slide takes longer than _flush
       expect(find.byType(MachineFormScreen), findsNothing);
@@ -830,7 +827,7 @@ void main() {
       await tester.enterText(field(1), 'box.local');
       await _flush(tester);
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await _flush(tester);
       await tapButton(tester, 'Cancel');
       expect(find.byType(MachineFormScreen), findsOneWidget);
