@@ -135,6 +135,7 @@ void main() {
     expect(sharedLead(['Unit: a', 'Unit b']), 1);
     expect(sharedLead(['Add export: csv', 'Add export: pdf']), 2);
     expect(sharedLead(['Same', 'Same']), 0);
+    expect(sharedLead(['Claude Code', 'Claude Code']), 0);
     expect(sharedLead(['Only one']), 0);
     expect(withoutLead('Unit: a', 1), 'a');
     expect(phaseTitleOf('3. Ui'), 'Ui');

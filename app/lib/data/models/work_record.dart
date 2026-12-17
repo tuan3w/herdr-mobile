@@ -391,9 +391,10 @@ List<WorkLane> workLanesOf(Iterable<WorkRecord> all, WorkRecord base) {
 }
 
 /// How many whole leading words every name shares (`Unit: a`, `Unit b` -> 1),
-/// so rows show only what differs. A name is never cut to nothing.
+/// so rows show only what differs. A name is never cut to nothing, and
+/// identical names are not cut at all (two `Claude Code` rows read `Code`).
 int sharedLead(List<String> names) {
-  if (names.length < 2) return 0;
+  if (names.toSet().length < 2) return 0;
   final words = [for (final n in names) _words(n)];
   String key(String w) => w.trim().replaceFirst(RegExp(r'[:\-\u00b7,]+$'), '').toLowerCase();
   var n = 0;
