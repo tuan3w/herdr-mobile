@@ -350,7 +350,11 @@ void main() {
       expect(find.byType(StatusStrip), findsOneWidget);
       expect(find.text('3 machines not connected'), findsOneWidget);
       expect(find.text('Retry'), findsNothing, reason: 'Machines has the detail');
-      expect(find.textContaining('3 not connected'), findsOneWidget);
+      expect(
+        find.textContaining('3 not connected'),
+        findsNothing,
+        reason: 'the strip says it, not the status line too',
+      );
 
       // The agents the person came for are still on the first screen.
       expect(tester.getTopLeft(find.byType(AgentCompactRow).first).dy, lessThan(300));

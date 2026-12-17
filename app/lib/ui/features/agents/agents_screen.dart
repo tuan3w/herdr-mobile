@@ -391,7 +391,6 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
       working: working,
       agents: overview.agents.length + sessionList.length,
       machines: overview.machineCount,
-      troubled: troubled.length,
     );
     final list = AppRefresh(
       onRefresh: () async {
@@ -900,7 +899,8 @@ String? heardLabel(List<MachineConnection> connections) {
 }
 
 /// The board's one status line: `2 need you · 3 to review · 3 working ·
-/// heard just now · 1 not connected`. The needs-you count is the only loud
+/// heard just now`. Machines not connected are said by the strip under it,
+/// not here too. The needs-you count is the only loud
 /// words on it (the blocked text colour), and the only place the board says
 /// it. `3 to review` is a quiet button: a tap picks those agents for the
 /// batch bar's Reviewed. A board with nothing waiting or working says
@@ -916,7 +916,6 @@ class _StatusLine {
     required this.working,
     required this.agents,
     required this.machines,
-    required this.troubled,
   });
 
   final int waiting;
@@ -929,16 +928,11 @@ class _StatusLine {
   final int working;
   final int agents;
   final int machines;
-  final int troubled;
 
   /// The facts in order; the needs-you count is the loud one, the review
   /// count the button.
   List<_Fact> _facts(String? heard) {
-    final quiet = [
-      if (working > 0) '$working working' else if (waiting == 0 && agents > 0) 'nothing running',
-      ?heard,
-      if (troubled > 0) '$troubled not connected',
-    ];
+    final quiet = [if (working > 0) '$working working' else if (waiting == 0 && agents > 0) 'nothing running', ?heard];
     if (waiting == 0 && review + reviewOffline == 0 && quiet.isEmpty) quiet.add(countOf(machines, 'machine'));
     return [
       if (waiting > 0) (text: needYou(waiting), kind: _FactKind.loud, tail: ''),
