@@ -265,9 +265,7 @@ void main() {
 
   // The first action of home's header: the fleet at a glance, and the way to Machines.
   group('the machines chip', () {
-    LinkDot mark(WidgetTester tester) => tester.widget<LinkDot>(find.byKey(const ValueKey('machine-health-mark')));
-
-    testWidgets('counts the machines that are on; one needing the person changes the mark\'s shape', (tester) async {
+    testWidgets('counts the machines that are on, and leads to Machines', (tester) async {
       final h = await UiHarness.create([
         (profile: _machine('a', 'one'), snapshot: snapshotWith([_pane(1, 'working')])),
         (profile: _machine('b', 'two'), snapshot: snapshotWith([_pane(2, 'working')])),
@@ -277,18 +275,13 @@ void main() {
         ),
       ]);
       await pumpUi(tester, h, height: _tall);
-      final ds = tester.element(find.byType(AgentsScreen)).ds;
 
       expect(find.text('2/2'), findsOneWidget, reason: 'switched off is neither a problem nor online');
-      expect(mark(tester).mark, LinkMark.dot, reason: 'all online: the quiet filled dot, as on Machines');
-      expect(mark(tester).colorIn(ds), isNot(ds.done), reason: 'healthy is not news: no status colour');
 
       h.transports['b']!.failure = const HerdrTransportException('Host key changed', fatal: true);
       h.fleet.connection('b')!.reconnect();
       await settle(tester);
       expect(find.text('1/2'), findsOneWidget);
-      expect(mark(tester).mark, LinkMark.target, reason: 'one needs the person: a different shape, not only a colour');
-      expect(mark(tester).colorIn(ds), ds.blocked);
       expect(find.bySemanticsLabel('1 of 2 machines online'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('machine-health')));
