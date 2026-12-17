@@ -1117,16 +1117,12 @@ class _FoldAway extends StatelessWidget {
   );
 }
 
-/// The fleet at a glance, on the left of home's header: `2 of 3 machines`
-/// with a mark, and a tap opens Machines. It reads as status, not as a
-/// button: no fill at rest (the round buttons on the right have one),
-/// secondary words, and its mark and words start on the large title's edge.
-/// The mark is the [LinkDot] of the machine that most needs the person, the
-/// same shape as its row on Machines: the quiet filled dot when every machine
-/// that is on is online, the working ring while one connects, the blocked
-/// ring with a dot for one to fix or approve, a quiet ring when every machine
-/// is off. A switched-off machine is neither a problem nor online: it is not
-/// counted.
+/// The fleet at a glance in home's header: a server icon and `4/7`, the
+/// machines that are on and online, and a tap opens Machines. It reads as
+/// status, not as a button: no fill at rest (the round buttons have one) and
+/// secondary words. What is wrong is the strip's words under the header, not
+/// a mark here. A switched-off machine is neither a problem nor online: it
+/// is not counted.
 class _MachineHealth extends StatelessWidget {
   const _MachineHealth({required this.online, required this.enabled, required this.onTap});
 

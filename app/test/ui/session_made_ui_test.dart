@@ -796,7 +796,7 @@ void main() {
       await openSheet(tester, s);
       expect(find.text('Apps'), findsOneWidget);
       expect(find.text('App on port 5173'), findsNothing, reason: 'opens on the pictures, the newest kind');
-      expect(find.byType(LinkDot), findsNothing, reason: 'nothing runs');
+      expect(find.byType(LiveDot), findsNothing, reason: 'nothing runs');
 
       await tapChip(tester, 'Apps');
       await _settle(tester);
@@ -815,8 +815,8 @@ void main() {
         'closed': <Object?>[],
       });
       await _settle(tester);
-      expect(find.byType(LinkDot), findsNWidgets(2), reason: 'the row’s dot and the chip’s');
-      expect(find.descendant(of: find.byType(Segmented<MadeKind>), matching: find.byType(LinkDot)), findsOneWidget);
+      expect(find.byType(LiveDot), findsNWidgets(2), reason: 'the row’s dot and the chip’s');
+      expect(find.descendant(of: find.byType(Segmented<MadeKind>), matching: find.byType(LiveDot)), findsOneWidget);
     },
   );
 

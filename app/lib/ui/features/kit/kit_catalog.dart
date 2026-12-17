@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../data/models/herdr_models.dart';
-import '../../../data/repositories/machine_connection.dart';
 import '../../../data/words/plural.dart';
 
 import 'package:herdr_mobile/ui/core/kit.dart';
@@ -403,26 +402,7 @@ final List<KitEntry> kitCatalog = [
     ),
     KitState('stale (dim)', (c) => const StatusGlyph(status: AgentStatus.working, size: IconSize.lead, dim: true)),
   ]),
-  KitEntry('LinkDot', KitStatus.beta, [
-    KitState(
-      'every link state',
-      (c) => Wrap(
-        spacing: Gap.lg,
-        runSpacing: Gap.sm,
-        children: [
-          for (final s in LinkState.values)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                LinkDot(state: s),
-                const SizedBox(width: Gap.sm),
-                Text(s.label, style: Type.label.copyWith(color: s.textColor(c.ds))),
-              ],
-            ),
-        ],
-      ),
-    ),
-  ]),
+  KitEntry('LiveDot', KitStatus.beta, [KitState('running now', (c) => const LiveDot())]),
   KitEntry('IconTile', KitStatus.beta, [
     KitState(
       'neutral and tinted',
@@ -629,7 +609,6 @@ final List<KitEntry> kitCatalog = [
       'blocked',
       (c) => StatusStrip(
         color: c.ds.blocked,
-        leading: const LinkDot(state: LinkState.attention),
         title: 'Needs attention',
         detail: 'host key changed',
         action: const AppButton(label: 'Open', compact: true, kind: AppButtonKind.secondary, onPressed: _noop),
@@ -639,15 +618,7 @@ final List<KitEntry> kitCatalog = [
       'danger',
       (c) => StatusStrip(color: c.ds.danger, title: 'Offline', detail: 'Mất kết nối với máy chủ, đang thử lại'),
     ),
-    KitState(
-      'done',
-      (c) => StatusStrip(
-        color: c.ds.done,
-        leading: const LinkDot(state: LinkState.online),
-        title: 'Online',
-        onTap: _noop,
-      ),
-    ),
+    KitState('done', (c) => StatusStrip(color: c.ds.done, title: 'Online', onTap: _noop)),
   ]),
   KitEntry('StatusPanel', KitStatus.beta, [
     KitState(
@@ -1476,12 +1447,7 @@ class _LargeTitleDemo extends StatelessWidget {
           else
             SliverLargeTitle(title: 'Machines', actions: actions),
           SliverToBoxAdapter(
-            child: ListRow(
-              leading: const LinkDot(state: LinkState.online),
-              title: 'build-box',
-              subtitle: '3 agents · dev@build.example.com',
-              onTap: _noop,
-            ),
+            child: ListRow(title: 'build-box', subtitle: '3 agents · dev@build.example.com', onTap: _noop),
           ),
         ],
       ),

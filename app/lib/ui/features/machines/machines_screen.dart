@@ -165,7 +165,6 @@ class _SectionsState extends State<_Sections> {
                   child: StatusStrip(
                     band: true,
                     color: worstLinkState(stuck.map((c) => c.state)).color(ds),
-                    leading: LinkDot(state: worstLinkState(stuck.map((c) => c.state))),
                     title: '${countOf(stuck.length, 'machine')} not connected',
                     action: AppButton(
                       label: 'Retry all',

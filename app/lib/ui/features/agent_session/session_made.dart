@@ -371,7 +371,7 @@ class _SessionMadeSheetState extends State<SessionMadeSheet> with WidgetsBinding
             width,
             scaler,
             // The live dot, which a row may or may not have by the time it is answered.
-            trailing: Gap.md + const LinkDot.live().size,
+            trailing: Gap.md + const LiveDot().size,
           );
           // A line of chips more when it has pages (one wrapped line assumed).
           if (t.hasPages) sum += AppChip.height + Gap.sm;
@@ -670,7 +670,7 @@ class _KindTabs extends StatelessWidget {
             kind,
             label,
             count: count,
-            leading: running ? const LinkDot.live() : null,
+            leading: running ? const LiveDot() : null,
             // The dot is all a sighted person gets of "running"; say it.
             semanticLabel: running ? '$label, $count, running' : null,
           ),
@@ -881,7 +881,7 @@ class _AppRow extends StatelessWidget {
       subtitle: t.subtitle,
       dim: t.dim,
       onTap: () => onOpen(app.entry),
-      trailing: t.running ? const LinkDot.live() : null,
+      trailing: t.running ? const LiveDot() : null,
     );
     final pages = t.hasPages;
     return Column(

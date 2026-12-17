@@ -37,12 +37,10 @@ without one gets deleted by the next person who does not understand it.
    page a machine's link is a word in `Mono.fact` on the right (`live`,
    `reconnecting`, `offline`, `off`, `attention`, `approve`; Unslop, a word
    reads where a dot had to be learned), quiet unless it needs the person,
-   and the page splits into Online and Not connected. Elsewhere the link
-   (`LinkDot`) follows the shape rule: online is a quiet filled dot in
-   `textTertiary` (health is not news; a green dot on every machine was
-   decoration), connecting a ring in the working colour, offline or off a
-   quiet ring, and a link that needs the person a blocked ring with a dot.
-   `LinkDot.live` (filled, done colour) marks something running now.
+   and the page splits into Online and Not connected. A link has no mark
+   anywhere: its words say it (the owner asked for the blue squares gone;
+   a mark beside "not connected" said it twice). `LiveDot` (filled, done
+   colour) marks something running now, where it is the only sign.
 5. **Hairlines, not elevation.** One physical pixel. The one shadow is
    `Ds.floatShadow`, for the floating bars and pills: a faint light ring, because a black shadow vanishes on near-black. Transient messages are on
    the inverse surface instead. No backdrop blur: a full-screen blur pass per
@@ -326,7 +324,7 @@ change. Status: **stable** = a catalog entry, a semantics test and this row.
 | `KeyCap` | `key_cap.dart` | a terminal key (no scale, repeat) | two key buttons |
 | `SelectMark` | `select_mark.dart` | selected / its number | three marks |
 | `CountBadge`, `RollText` | `count_badge.dart`, `roll_text.dart` | a count; a number that rolls when it changes | `PopOnRise`, hand-drawn badges |
-| `StatusGlyph`, `LinkDot`, `IconTile` | `glyphs.dart` | status as shape | |
+| `StatusGlyph`, `LiveDot`, `IconTile` | `glyphs.dart` | status as shape | |
 | `ListRow`, `PressRow`, `SectionLabel`, `Caret`, `Collapse`, `Hairline`, `EmptyState` | `rows.dart` | rows, the one pressable row, headers, the one disclosure mark | 45 hand-built rows, six carets, `FormSectionHeader` |
 | `RowList` / `RowColumn` + `RowSpec` | `row_kit.dart` | settings-style lists declared as data; dividers from neighbours | per-screen padding and `divider:` flags |
 | `Panel`, `FoldPanel` | `panel.dart` | a group in content; a group that folds | eleven hand-made containers |

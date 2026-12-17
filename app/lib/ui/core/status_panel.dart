@@ -116,7 +116,7 @@ class StatusPanel extends StatelessWidget {
   }
 }
 
-/// A one-line status: [leading] (a `LinkDot` or glyph), [title] with an optional
+/// A one-line status: [leading] (a glyph), [title] with an optional
 /// quieter [detail] after it, and an optional compact [action] (an
 /// [AppButton] with `compact: true`). Same tint as [StatusPanel], ~48 high, so
 /// several of them can stack above a list without pushing it off screen.
