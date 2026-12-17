@@ -225,7 +225,7 @@ void main() {
           (h) => const MachinesScreen(),
           harness: offer,
           after: (tester, h) async {
-            await tester.tap(find.textContaining('Add 7 machines'));
+            await tester.tap(find.textContaining('Add 6 machines'));
             await flush(tester);
             // One unticked: the button counts what is ticked.
             await tester.tap(find.text('gpu'));
@@ -244,7 +244,7 @@ void main() {
           harness: offer,
           after: (tester, h) async {
             // Turned down: the row stays, quiet, so they can be added later.
-            await tester.tap(find.textContaining('Add 7 machines'));
+            await tester.tap(find.textContaining('Add 6 machines'));
             await flush(tester);
             await tester.tap(find.text('Skip these'));
             await flush(tester);

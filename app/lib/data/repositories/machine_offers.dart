@@ -134,7 +134,7 @@ class MachineOffers extends ChangeNotifier {
         final o = OfferedMachine(name: m.name, host: _reachable(m.host!, source), port: m.port!, user: m.user!);
         // A name the phone already has is likely the same computer at another
         // address (a tailnet name, an IP): offered, but not ticked.
-        final held = _declined.contains(o.key) || names.contains(m.name.toLowerCase());
+        final held = _declined.contains(o.key) || names.contains(m.name.toLowerCase()) || _homeOnly(o.host);
         if (taken.add(o.key)) (held ? skipped : add).add(o);
       }
       if (add.isNotEmpty || skipped.isNotEmpty) {
@@ -142,6 +142,15 @@ class MachineOffers extends ChangeNotifier {
       }
     }
     return out;
+  }
+
+  /// A private LAN address (192.168.x, 10.x, 172.16-31.x) only works on
+  /// that network, and the phone is mostly away from it: offered, not ticked.
+  static bool _homeOnly(String host) {
+    final ip = InternetAddress.tryParse(host);
+    if (ip == null || ip.type != InternetAddressType.IPv4) return false;
+    final [a, b, ..._] = ip.rawAddress;
+    return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
   }
 
   /// A loopback host is the source machine's own computer (a WSL distro

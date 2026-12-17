@@ -72,6 +72,18 @@ void main() {
     expect(offer.declined.map((m) => m.name), ['rei']);
   });
 
+  test('a home network address is offered unticked: away from home it cannot connect', () async {
+    final (offers, _, _) = await _setUp();
+    offers.heard('u', const [
+      HostMachine(name: 'niri', target: 'niri', host: '192.168.1.100', port: 22, user: 'pawan'),
+      HostMachine(name: 'nas', target: 'nas', host: '10.0.0.5', port: 22, user: 'pawan'),
+      HostMachine(name: 'ts', target: 'ts', host: '100.93.190.16', port: 22, user: 'pawan'),
+    ]);
+    final offer = offers.offers.single;
+    expect(offer.machines.map((m) => m.name), ['ts']);
+    expect(offer.declined.map((m) => m.name), ['niri', 'nas']);
+  });
+
   test('a bracketed IPv6 loopback is the source; a name that starts with 127. is not', () async {
     final (offers, _, _) = await _setUp();
     offers.heard('u', const [

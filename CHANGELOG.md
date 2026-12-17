@@ -6,7 +6,7 @@ release.
 
 ## [Unreleased]
 
-- Machines offers to add the machines your desktop herdr-core already knows: `Add 5 machines from ubuntu`. A sheet lists each one with its address, all ticked, and they sign in with that machine's key. The ones you untick, or `Skip these`, stay at the end of the list, unticked, under `N more machines on <machine>`; a machine with a name you already have is offered unticked. On Windows, add a WSL distro first: the app reads the Windows list from there.
+- Machines offers to add the machines your desktop herdr-core already knows: `Add 5 machines from ubuntu`. A sheet lists each one with its address, all ticked, and they sign in with that machine's key. The ones you untick, or `Skip these`, stay at the end of the list, unticked, under `N more machines on <machine>`; a machine with a name you already have, or at a home network address (192.168.x, 10.x), is offered unticked. On Windows, add a WSL distro first: the app reads the Windows list from there.
 
 ## [0.1.82] - 2026-12-14
 
