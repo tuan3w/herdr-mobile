@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,12 +58,13 @@ class MachineOffer {
 class MachineOffers extends ChangeNotifier {
   MachineOffers(this._machines) {
     _machines.addListener(notifyListeners);
-    unawaited(_loadDeclined());
+    _loaded = _loadDeclined();
   }
 
   final MachineRepository _machines;
   final Map<String, List<HostMachine>> _lists = {};
   Set<String> _declined = {};
+  late final Future<void> _loaded;
   final _watched = Expando<VoidCallback>();
   var _disposed = false;
   FleetRepository? _fleet;
@@ -96,6 +98,7 @@ class MachineOffers extends ChangeNotifier {
     if (c.profile.auth != SshAuth.key) return; // the new machines borrow its key
     try {
       final list = await c.hostMachines.list();
+      await _loaded; // else a declined machine shows ticked until the saved list loads
       if (!_disposed) heard(c.profile.id, list);
     } on Object {
       // Best effort: an old helper or a dropped link offers nothing; asked
@@ -115,6 +118,7 @@ class MachineOffers extends ChangeNotifier {
   List<MachineOffer> get offers {
     final have = {for (final m in _machines.machines) addressKey(m.username, m.host, m.port)};
     final taken = {...have};
+    final names = {for (final m in _machines.machines) m.label.toLowerCase()};
     final out = <MachineOffer>[];
     for (final source in _machines.machines) {
       final list = _lists[source.id];
@@ -128,7 +132,10 @@ class MachineOffers extends ChangeNotifier {
           continue;
         }
         final o = OfferedMachine(name: m.name, host: _reachable(m.host!, source), port: m.port!, user: m.user!);
-        if (taken.add(o.key)) (_declined.contains(o.key) ? skipped : add).add(o);
+        // A name the phone already has is likely the same computer at another
+        // address (a tailnet name, an IP): offered, but not ticked.
+        final held = _declined.contains(o.key) || names.contains(m.name.toLowerCase());
+        if (taken.add(o.key)) (held ? skipped : add).add(o);
       }
       if (add.isNotEmpty || skipped.isNotEmpty) {
         out.add(MachineOffer(source: source, machines: add, declined: skipped, unavailable: unavailable));
@@ -139,8 +146,11 @@ class MachineOffers extends ChangeNotifier {
 
   /// A loopback host is the source machine's own computer (a WSL distro
   /// behind its forwarded port): the phone reaches it where it reached the source.
-  static String _reachable(String host, MachineProfile source) =>
-      host == 'localhost' || host == '::1' || host.startsWith('127.') ? source.host : host;
+  static String _reachable(String host, MachineProfile source) {
+    // ssh -G prints an IPv6 literal in brackets ([::1]).
+    final ip = InternetAddress.tryParse(host.replaceAll(RegExp(r'^\[|\]$'), ''));
+    return host == 'localhost' || (ip?.isLoopback ?? false) ? source.host : host;
+  }
 
   /// Adds [picked] from [offer] with the source's key, as herdr-core machines,
   /// and stops ticking the rest of [offer]. Returns how many were added.

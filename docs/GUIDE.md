@@ -191,8 +191,10 @@ missing from the phone, Machines ends with `Add N machines from <machine>`. The
 sheet lists each one with the address the phone will use, all ticked. Machines
 reached through another machine (a ProxyJump) are listed but can't be added
 yet. The added machines are herdr-core machines and sign in with the key of the
-machine the list came from; no secret leaves the phone. Untick a machine to stop
-it being offered, or use `Don't offer these` to decline them all. A Windows
+machine the list came from; no secret leaves the phone. A machine you untick, or
+all of them with `Skip these`, is no longer ticked: Machines ends with `N more
+machines on <machine>` to add it later. A machine with a name the phone already
+has (likely the same computer at another address) is offered unticked. A Windows
 desktop can't run the agent helper, so add one of its WSL distros: the helper
 there reads the Windows user's list and resolves each name with Windows' own
 `ssh`, and a machine at `127.0.0.1` (a distro behind a forwarded port) gets the

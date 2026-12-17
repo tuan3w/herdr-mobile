@@ -48,7 +48,7 @@ class MachineOfferRows extends StatelessWidget {
                     Expanded(
                       child: Text(
                         offer.machines.isEmpty
-                            ? '${countOf(offer.declined.length, 'machine')} you skipped on ${offer.source.label}'
+                            ? '${countOf(offer.declined.length, 'more machine')} on ${offer.source.label}'
                             : 'Add ${countOf(offer.machines.length, 'machine')} from ${offer.source.label}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -126,7 +126,7 @@ class _OfferSheetState extends State<_OfferSheet> {
           onPressed: n == 0 || _adding ? null : _add,
         ),
         if (offer.machines.isNotEmpty)
-          AppButton(label: 'Don’t offer these', kind: AppButtonKind.ghost, onPressed: _adding ? null : _decline),
+          AppButton(label: 'Skip these', kind: AppButtonKind.ghost, onPressed: _adding ? null : _decline),
       ],
       child: Column(
         mainAxisSize: MainAxisSize.min,

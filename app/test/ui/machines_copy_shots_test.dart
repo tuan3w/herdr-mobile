@@ -246,7 +246,7 @@ void main() {
             // Turned down: the row stays, quiet, so they can be added later.
             await tester.tap(find.textContaining('Add 7 machines'));
             await flush(tester);
-            await tester.tap(find.text('Don’t offer these'));
+            await tester.tap(find.text('Skip these'));
             await flush(tester);
           },
         );

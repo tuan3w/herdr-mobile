@@ -63,6 +63,24 @@ void main() {
     expect(again.offers, isEmpty);
   });
 
+  test('a machine named like one the phone has is offered unticked: likely the same computer elsewhere', () async {
+    final (offers, _, _) = await _setUp(
+      more: [const MachineProfile(id: 'r', label: 'rei', host: 'rei.tail.ts.net', port: 22, username: 'pawan')],
+    );
+    final offer = offers.offers.single;
+    expect(offer.machines.map((m) => m.name), ['m1']);
+    expect(offer.declined.map((m) => m.name), ['rei']);
+  });
+
+  test('a bracketed IPv6 loopback is the source; a name that starts with 127. is not', () async {
+    final (offers, _, _) = await _setUp();
+    offers.heard('u', const [
+      HostMachine(name: 'v6', target: 'v6', host: '[::1]', port: 2230, user: 'pawan'),
+      HostMachine(name: 'odd', target: 'odd', host: '127.example.com', port: 22, user: 'pawan'),
+    ]);
+    expect(offers.offers.single.machines.map((m) => m.address), ['pawan@iki:2230', 'pawan@127.example.com']);
+  });
+
   test('a source that signs in with a password offers nothing (there is no key to borrow)', () async {
     SharedPreferences.setMockInitialValues({});
     final repo = MachineRepository(
