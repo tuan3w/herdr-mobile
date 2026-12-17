@@ -5,7 +5,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../data/acp/acp_models.dart';
 import '../../../data/acp/session_state.dart';
-import '../../../data/models/herdr_models.dart' show AgentStatus;
 import '../../../data/acp/turns/turns.dart';
 import '../../../data/acp/turns/plain_text.dart' show safeEnd;
 import '../../../data/words/plural.dart';
@@ -74,32 +73,32 @@ String toolTitle(ToolCall call) {
   return toolKindLabel(call.kind);
 }
 
-/// The status of a tool call as a shape: empty ring (waiting), half ring
-/// (running), check (done), cross (failed), slashed circle (cancelled).
-class ToolStatusGlyph extends StatelessWidget {
-  const ToolStatusGlyph({super.key, required this.status, this.size = 16});
+/// The status of a tool call as a word, for a call that did not succeed:
+/// `waiting`, `running`, `failed`, `cancelled`.
+class _ToolStatusWord extends StatelessWidget {
+  const _ToolStatusWord(this.status);
 
   final ToolStatus status;
-  final double size;
 
   @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: switch (status) {
-        ToolStatus.pending => StatusGlyph(status: AgentStatus.idle, size: size),
-        ToolStatus.inProgress => StatusGlyph(status: AgentStatus.working, size: size),
-        ToolStatus.completed => StatusGlyph(status: AgentStatus.done, size: size),
-        ToolStatus.failed => StatusGlyph.failed(size: size),
-        ToolStatus.cancelled => StatusGlyph.cancelled(size: size),
-      },
-    );
-  }
+  Widget build(BuildContext context) => switch (status) {
+    ToolStatus.failed => const StatusWord.failed(),
+    ToolStatus.cancelled => const StatusWord.cancelled(),
+    _ => Text(
+      status == ToolStatus.inProgress ? 'running' : 'waiting',
+      maxLines: 1,
+      softWrap: false,
+      style: Mono.fact.copyWith(
+        color: status == ToolStatus.inProgress ? context.ds.textSecondary : context.ds.textTertiary,
+      ),
+    ),
+  };
 }
 
 /// One tool call as a quiet line: the icon of its kind, ONE line that says
 /// what it did (`toolSummary`: a file, `name +3 −1`, the command, a pattern
 /// and its hits, a host) and, only when the call did not succeed, its state as
-/// a shape. No chevron: the row opens on a tap with a pressed fill, and its
+/// a word. No chevron: the row opens on a tap with a pressed fill, and its
 /// input, output and changes are behind that tap. A failed command also says
 /// why, in a second line: its exit code and the last line it printed.
 class ToolRow extends StatelessWidget {
@@ -160,8 +159,8 @@ class ToolRow extends StatelessWidget {
                     DiffStats(added: summary.added ?? 0, removed: summary.removed ?? 0),
                   ],
                   // Success is the default and says nothing; a call that is
-                  // waiting, running, failed or cancelled shows its shape.
-                  if (state != ToolStatus.completed) ...[const SizedBox(width: Gap.sm), ToolStatusGlyph(status: state)],
+                  // waiting, running, failed or cancelled says so.
+                  if (state != ToolStatus.completed) ...[const SizedBox(width: Gap.sm), _ToolStatusWord(state)],
                 ],
               ),
             ),

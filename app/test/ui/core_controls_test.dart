@@ -184,18 +184,17 @@ void main() {
         ListView(
           children: [
             ListRow(
-              leading: const StatusGlyph(status: AgentStatus.blocked),
               title: 'Fix flaky retry test',
               subtitle: 'claude · solo',
               subtitle2: 'main · w1',
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const StatusWord(status: AgentStatus.blocked),
               onTap: () {},
             ),
           ],
         ),
       );
       final node = tester.getSemantics(find.text('Fix flaky retry test'));
-      for (final s in ['Fix flaky retry test', 'claude · solo', 'main · w1', AgentStatus.blocked.label]) {
+      for (final s in ['Fix flaky retry test', 'claude · solo', 'main · w1', AgentStatus.blocked.word]) {
         expect(RegExp(RegExp.escape(s)).allMatches(node.label).length, 1, reason: '"$s" in "${node.label}"');
       }
       expect(node.flagsCollection.isButton, isTrue);
@@ -217,13 +216,7 @@ void main() {
           children: [
             CircleButton(icon: Icons.add, tooltip: 'Add machine', onPressed: () {}),
             AppButton(label: 'Retry', onPressed: () {}, compact: true),
-            AppChip(
-              label: 'Needs you',
-              count: 3,
-              selected: true,
-              leading: const StatusGlyph(status: AgentStatus.blocked, size: 14),
-              onTap: () {},
-            ),
+            AppChip(label: 'Needs you', count: 3, selected: true, onTap: () {}),
           ],
         ),
       );
@@ -541,7 +534,7 @@ void main() {
         ListView(
           children: const [
             ListRow(
-              leading: StatusGlyph(status: AgentStatus.working, size: 18),
+              leading: Icon(Icons.circle, size: 18),
               title: 'Title',
               subtitle: 'a second line',
               subtitle2: 'and a third',
@@ -549,7 +542,7 @@ void main() {
           ],
         ),
       );
-      final glyph = tester.getCenter(find.byType(StatusGlyph)).dy;
+      final glyph = tester.getCenter(find.byIcon(Icons.circle)).dy;
       final title = tester.getCenter(find.text('Title')).dy;
       expect(glyph, closeTo(title, 1.5));
       // Text starts on the 64 grid line.

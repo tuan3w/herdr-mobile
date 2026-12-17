@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../data/models/herdr_models.dart';
 import '../../../data/models/machine_layout.dart';
@@ -41,7 +40,7 @@ List<RowSpec> machinePaneRows({
     rows.add(
       CustomRow(
         id: entry.pane.id,
-        dividerIndent: ListRow.textIndent(leadingExtent: MachinePaneRow.leadingExtent),
+        dividerIndent: ListRow.textIndent(hasLeading: false),
         child: RepaintBoundary(
           child: MachinePaneRow(
             machine: machine,
@@ -78,7 +77,7 @@ class _ShowAllRow extends StatelessWidget {
     minHeight: _minHeight,
     // Aligned with the pane titles above.
     padding: EdgeInsetsDirectional.only(
-      start: ListRow.textIndent(leadingExtent: MachinePaneRow.leadingExtent) - PressRow.inset,
+      start: ListRow.textIndent(hasLeading: false) - PressRow.inset,
       end: Gap.gutter - PressRow.inset,
     ),
     child: Text('Show all $total panes', style: Type.labelStrong.copyWith(color: context.ds.accentText)),
@@ -106,9 +105,6 @@ class MachinePaneRow extends StatelessWidget {
   final String folder;
   final bool dim;
 
-  /// Leading column: the terminal tile is 28, so the glyphs share that width.
-  static const leadingExtent = 28.0;
-
   @override
   Widget build(BuildContext context) {
     final agent = pane.agent;
@@ -129,13 +125,11 @@ class MachinePaneRow extends StatelessWidget {
           ].where((s) => s.isNotEmpty).join(' · ');
 
     return ListRow(
-      leading: agent != null
-          ? StatusGlyph(status: pane.status, size: IconSize.lead)
-          : const IconTile(icon: LucideIcons.squareTerminal, size: leadingExtent),
-      leadingExtent: leadingExtent,
       title: title,
       titleMaxLines: 2,
       subtitle: subtitle,
+      // The word is the only sign of the status; a resting agent says nothing.
+      trailing: agent != null && pane.status != AgentStatus.idle ? StatusWord(status: pane.status, dim: dim) : null,
       dim: dim,
       onLongPress: dim
           ? null

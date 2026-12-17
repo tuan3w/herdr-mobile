@@ -205,11 +205,12 @@ class WorkLine extends StatelessWidget {
   }
 }
 
-/// The agent screen's status block, between hairlines under the bar
-/// (Unslop's Agent): what it is on now, the big task count and the PR's
-/// word, the ruler, and the phase. One line (`Work · active`, the PR) when the
-/// record has no plan. A tap opens the work sheet. Nothing when the folder
-/// has no record.
+/// The agent screen's work line under the bar: `8/28`, the task it is on
+/// now, the PR's word and a chevron (`Work · active` and the PR when the
+/// record has no plan). One line, not the four-line block with the ruler and
+/// the phase it was: the chat is what the screen is for, and the sheet a tap
+/// away has the rest (owner, 2026-12-17). Nothing when the folder has no
+/// record.
 class WorkStatus extends StatelessWidget {
   const WorkStatus({super.key, required this.machine, required this.cwd});
 
@@ -235,7 +236,6 @@ class WorkStatus extends StatelessWidget {
     final pr = r.pr;
     final p = r.progress;
     final planned = p != null && p.total > 0;
-    final caption = Type.caption.copyWith(color: ds.textSecondary);
     final now = p?.firstOpen ?? (r.next.isEmpty ? null : r.next);
     final head = planned && now != null ? now : (r.status.isEmpty ? 'Work' : 'Work · ${r.status}');
     // On the count row when there is one, so the task gets the whole width at 320 dp and large text.
@@ -256,65 +256,29 @@ class WorkStatus extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => unawaited(showWorkSheet(context, machine, r.slug)),
         child: Container(
-          margin: const EdgeInsets.only(left: Gap.gutter, top: Gap.sm, right: Gap.gutter),
-          padding: const EdgeInsets.symmetric(vertical: Gap.md),
+          constraints: const BoxConstraints(minHeight: kMinTap),
+          padding: const EdgeInsets.symmetric(horizontal: Gap.gutter),
           decoration: BoxDecoration(
-            border: Border.symmetric(horizontal: BorderSide(color: ds.hairline)),
+            border: Border(bottom: BorderSide(color: ds.hairline)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
+          child: Row(
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Expanded(
-                    child: Text(
-                      head,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Type.row.copyWith(color: ds.text),
-                    ),
-                  ),
-                  if (!planned) ...[const SizedBox(width: Gap.sm), prWord],
-                ],
-              ),
               if (planned) ...[
-                const SizedBox(height: Gap.xs),
-                // The PR word moves under the count when both do not fit (320 dp, large text), never cut.
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.end,
-                  spacing: Gap.sm,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        text: '${p.done}',
-                        style: Mono.count.copyWith(color: ds.text),
-                        children: [
-                          TextSpan(
-                            text: ' of ${p.total} tasks',
-                            style: Mono.fact.copyWith(color: ds.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: Gap.hair),
-                      child: prWord,
-                    ),
-                  ],
-                ),
-                if (p.grid.isNotEmpty) ...[const SizedBox(height: Gap.sm), WorkBar(progress: p)],
-                const SizedBox(height: Gap.sm),
-                Text(
-                  'Phase ${p.phase} of ${p.phases}${p.phaseTitle.isEmpty ? '' : ', ${p.phaseTitle}'}',
+                Text('${p.done}/${p.total}', style: Mono.fact.copyWith(color: ds.text)),
+                const SizedBox(width: Gap.md),
+              ],
+              Expanded(
+                child: Text(
+                  head,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: caption,
+                  style: Type.secondary.copyWith(color: ds.textSecondary),
                 ),
-              ],
+              ),
+              const SizedBox(width: Gap.sm),
+              prWord,
+              const SizedBox(width: Gap.xs),
+              Icon(LucideIcons.chevronRight, size: IconSize.row, color: ds.textTertiary),
             ],
           ),
         ),

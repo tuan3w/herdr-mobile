@@ -179,13 +179,17 @@ void main() {
       expect(const SessionChips([plain, quiet, other]).standing, isEmpty, reason: 'only the mode, not any chip');
     });
 
-    test('a session has a user message from the first one on, not before', () {
+    test('a chat has begun once anyone has said anything', () {
       const empty = AgentSessionState('s');
       final said = TranscriptMessage(key: 'm1', role: MessageRole.user, blocks: const [TextBlock('hi')]);
       final answered = TranscriptMessage(key: 'm2', role: MessageRole.agent, blocks: const [TextBlock('hello')]);
-      expect(hasUserMessage(empty), isFalse);
-      expect(hasUserMessage(AgentSessionState('s', items: [answered])), isFalse);
-      expect(hasUserMessage(AgentSessionState('s', items: [answered, said])), isTrue);
+      expect(hasStarted(empty), isFalse);
+      expect(
+        hasStarted(AgentSessionState('s', items: [answered])),
+        isTrue,
+        reason: 'a followed log has no typed message',
+      );
+      expect(hasStarted(AgentSessionState('s', items: [said])), isTrue);
     });
 
     test('modes with no mode option: a mode chip through modes', () {

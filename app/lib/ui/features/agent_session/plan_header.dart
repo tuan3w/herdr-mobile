@@ -171,12 +171,6 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ds = context.ds;
-    final glyph = switch (entry.status) {
-      PlanStatus.pending => const StatusGlyph(status: AgentStatus.idle, size: IconSize.inline),
-      PlanStatus.inProgress => const StatusGlyph(status: AgentStatus.working, size: IconSize.inline),
-      PlanStatus.completed => const StatusGlyph(status: AgentStatus.done, size: IconSize.inline),
-      PlanStatus.cancelled => const StatusGlyph.cancelled(size: IconSize.inline),
-    };
     final word = switch (entry.status) {
       PlanStatus.pending => 'pending',
       PlanStatus.inProgress => 'in progress',
@@ -191,19 +185,25 @@ class _Step extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: Gap.hair),
-              child: glyph,
-            ),
-            const SizedBox(width: Gap.md),
             Expanded(
               child: Text(
                 entry.content,
                 style: entry.status == PlanStatus.inProgress
                     ? Type.secondaryStrong.copyWith(color: ds.text)
-                    : Type.secondary.copyWith(color: ds.textSecondary),
+                    : Type.secondary.copyWith(
+                        color: entry.status == PlanStatus.completed ? ds.textTertiary : ds.textSecondary,
+                      ),
               ),
             ),
+            // Pending says nothing and done is dimmed; only a step in flight or
+            // cancelled needs its word.
+            if (entry.status == PlanStatus.inProgress) ...[
+              const SizedBox(width: Gap.md),
+              const StatusWord(status: AgentStatus.working),
+            ] else if (entry.status == PlanStatus.cancelled) ...[
+              const SizedBox(width: Gap.md),
+              const StatusWord.cancelled(),
+            ],
           ],
         ),
       ),

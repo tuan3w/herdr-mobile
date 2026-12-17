@@ -146,7 +146,7 @@ void main() {
         expect(find.text(title), findsOneWidget);
       }
       expect(find.byIcon(LucideIcons.terminal), findsOneWidget);
-      expect(find.byWidgetPredicate((w) => w is StatusGlyph && w.isFailed), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is StatusWord && w.isFailed), findsOneWidget);
 
       await tester.tap(find.text('Thinking'));
       await tester.pump();
@@ -879,7 +879,7 @@ void main() {
   });
 
   group('bar and options', () {
-    testWidgets('shows title over agent · machine · folder and the phase glyph', (tester) async {
+    testWidgets('shows title over its state word and agent · machine · folder', (tester) async {
       await pumpScreen(tester, FakeAgentSession(title: 'Fix payments'));
       expect(find.text('Fix payments'), findsOneWidget);
       expect(find.text('Claude Code · devbox · payments-api'), findsOneWidget);

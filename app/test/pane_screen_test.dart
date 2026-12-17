@@ -253,11 +253,11 @@ void main() {
         reason: 'the id is for the actions sheet, not the header',
       );
     }
-    // The glyph, the title and the second line are one node: a header that
-    // reads status, task and place once.
+    // The title and the state line are one node: a header that reads task,
+    // status and place once.
     final node = tester.getSemantics(inBar('title $_pane'));
     expect(node.label, contains('title $_pane'));
-    expect(node.label, contains('Working'));
+    expect(node.label, contains('working'));
     expect(node.label, contains('Claude Code · box'));
     expect(node, isSemantics(isHeader: true));
     semantics.dispose();

@@ -315,11 +315,10 @@ class _MachineRow extends StatelessWidget {
                   ],
                 ),
               ),
-              // Status as a shape first: the needs-you glyph with its count,
-              // as on the board's filter chip (a bare number read as unread).
+              // The needs-you word with its count (a bare number read as unread).
               if (waiting > 0) ...[
                 const SizedBox(width: Gap.sm),
-                const StatusGlyph(status: AgentStatus.blocked, size: IconSize.inline),
+                const StatusWord(status: AgentStatus.blocked),
                 const SizedBox(width: Gap.xs),
                 Text(waiting > 99 ? '99+' : '$waiting', style: Type.count.copyWith(color: ds.blockedText)),
               ],

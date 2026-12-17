@@ -26,14 +26,15 @@ import '../agents/agent_navigation.dart' show agentViewAction;
 import '../agents/agent_switcher.dart' show AgentSwitchMark, othersNeedingYou, showAgentSwitcher, switchAgentLabel;
 import 'session_select.dart';
 import 'session_overview.dart' show showSessionOverview;
-import 'session_made.dart' show MadeChip, showSessionMade;
+import 'session_made.dart' show showSessionMade;
 import '../../../data/acp/session_made.dart' show madeAssetsOf;
 import '../../../data/repositories/attention_notifier.dart' show sessionLinkOf;
 import 'session_overview_model.dart' show contextWarning;
-import 'background_strip.dart' show BackgroundChip;
-import 'subagent_roster.dart' show SubagentsChip;
+import 'background_strip.dart' show BackgroundChip, BackgroundOption;
+import 'background_sheet.dart' show showBackgroundWork;
+import 'subagent_roster.dart' show SubagentsChip, SubagentsOption, showSubagents;
 
-/// The glyph status of an agent session: blocked on the person, working, done
+/// The status word of an agent session: blocked on the person, working, done
 /// and not yet looked at, or idle.
 AgentStatus sessionStatus(AgentPhase phase, {required bool unseenDone}) => switch (phase) {
   AgentPhase.blockedOnPermission || AgentPhase.blockedOnQuestion => AgentStatus.blocked,
@@ -52,7 +53,7 @@ String sessionWhere(AgentSessionView session, {String? title}) => whereLine(
   title: title ?? session.title,
 );
 
-/// The one slim bar ([AppTopBar]): back, the status glyph beside the title over where the
+/// The one slim bar ([AppTopBar]): back, the title over its state word and where the
 /// session lives, and the button for its modes and options (which hold the
 /// way to the terminal of an agent in a pane, and the session overview).
 ///
@@ -84,14 +85,14 @@ class SessionBar extends StatelessWidget {
     final (title, phase, unseen, link, contextPercent) = v;
     return AppTopBar(
       title: title,
-      subtitle: sessionWhere(session, title: title),
-      // The context window is nearly full: said in words, in the danger
-      // tone, and only then.
-      subtitleAlert: contextPercent == null ? null : 'Context $contextPercent%',
-      glyph: StatusGlyph(
+      // The state as a word before where the session lives (`working ·
+      // Claude Code · devbox`); the context window nearly full is said after
+      // it, in the danger tone, and only then.
+      subtitleLine: _StateLine(
         status: sessionStatus(phase, unseenDone: unseen),
-        size: IconSize.row,
-        dim: link != AgentLink.live,
+        stale: link != AgentLink.live,
+        where: sessionWhere(session, title: title),
+        alert: contextPercent == null ? null : 'Context $contextPercent%',
       ),
       // The whole title area switches agent; the overview is in the options.
       onTitleTap: agent == null ? null : () => unawaited(showAgentSwitcher(context, agent)),
@@ -104,16 +105,60 @@ class SessionBar extends StatelessWidget {
           onPressed: () => showSessionOptions(context, session),
         ),
       ],
-      // The chips wrap rather than shrink: the subagents chip carries "1
-      // waiting for you" and must not end in an ellipsis to make room for
-      // the Made chip (it did at 320 wide). The background chip only shows
-      // in the compact layout, which is wide.
+      // Under the title only what needs the person: a subagent that waits
+      // for them or failed. Running subagents, background work and what the
+      // session made are rows in the ⋯ sheet: three chips took a row of every
+      // busy chat (owner, 2026-12-17). The background chip only shows in the
+      // compact layout, where the strip above the composer is hidden.
       bottom: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          SubagentsChip(session: session),
+          SubagentsChip(session: session, attentionOnly: true),
           BackgroundChip(session: session),
-          MadeChip(session: session),
+        ],
+      ),
+    );
+  }
+}
+
+/// The bar's second line: the state word, where the session lives, and an
+/// alert kept whole while the place yields.
+class _StateLine extends StatelessWidget {
+  const _StateLine({required this.status, required this.stale, required this.where, this.alert});
+
+  final AgentStatus status;
+  final bool stale;
+  final String where;
+  final String? alert;
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = context.ds;
+    final quiet = Type.secondary.copyWith(color: ds.textSecondary);
+    final alert = this.alert;
+    // The alert is kept whole until the line is narrower than it; the place yields first.
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          StatusWord(status: status, dim: stale),
+          Text(' \u00b7 ', style: quiet),
+          Flexible(
+            child: Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
+          ),
+          if (alert != null) ...[
+            const SizedBox(width: Gap.sm),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+              child: Text(
+                alert,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Type.secondaryStrong.copyWith(color: ds.dangerText, fontFeatures: Type.tabular),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -329,6 +374,20 @@ class _OptionsSheetState extends State<_OptionsSheet> {
     unawaited(showSessionMade(navigator.context, session));
   }
 
+  /// The subagents' roster in place of this sheet.
+  void _subagents() {
+    final navigator = Navigator.of(context)..pop();
+    // ignore: use_build_context_synchronously
+    unawaited(showSubagents(navigator.context, widget.session));
+  }
+
+  /// The background work sheet in place of this one.
+  void _background() {
+    final navigator = Navigator.of(context)..pop();
+    // ignore: use_build_context_synchronously
+    unawaited(showBackgroundWork(navigator.context, widget.session));
+  }
+
   /// The link that opens this session on this phone (`herdr://session/...`).
   void _copyLink() {
     // copyText finds the toaster in the app's overlay, so it outlives the sheet.
@@ -364,8 +423,8 @@ class _OptionsSheetState extends State<_OptionsSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The settings are one row here, with what they are set to: they are
-        // changed from the chips above the composer, within the thumb's reach.
+        // The settings are one row here, with what they are set to; the chips
+        // above the composer offer them only until the chat begins.
         SessionSelect<(List<ConfigOption>, ModeState?)>(
           session: widget.session,
           select: (s) => (s.state.configOptions, s.state.modes),
@@ -392,8 +451,9 @@ class _OptionsSheetState extends State<_OptionsSheet> {
             action: SheetAction(label: 'Files', icon: HerdrIcons.folder, onTap: _files),
             onTap: _files,
           ),
-        // Always here: the chip under the title only shows once something
-        // exists, so this is where "where are the files and pictures?" is
+        SubagentsOption(session: widget.session, onTap: _subagents),
+        BackgroundOption(session: widget.session, onTap: _background),
+        // Always here: this is where "where are the files and pictures?" is
         // answered, with its reason while there is nothing.
         SessionSelect<(int, MadeReach)>(
           session: widget.session,

@@ -115,12 +115,12 @@ class SessionChips {
   ];
 }
 
-/// Whether the person has written in this session yet. Mode and model are
+/// Whether the chat has begun: anyone has said anything. Mode and model are
 /// chosen when a chat opens and rarely after (the owner: once or twice a chat
-/// at most), so the chips are there until the first message; the short scan
-/// ends at the first user message of any chat that has one.
-bool hasUserMessage(AgentSessionState state) =>
-    state.items.any((i) => i is TranscriptMessage && i.role == MessageRole.user);
+/// at most), so the chips are there until then. Not "the person wrote": a
+/// session followed through its log holds no message typed here, and kept
+/// the model chip above the composer for good (owner, 2026-12-17).
+bool hasStarted(AgentSessionState state) => state.items.any((i) => i is TranscriptMessage);
 
 /// The chips for [state]. Order is the same whatever order the agent lists
 /// its options in: mode, model, effort, switches (in the agent's order), then

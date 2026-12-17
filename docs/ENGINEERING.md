@@ -175,8 +175,7 @@ desktop and modelled unless said otherwise; none is measured on a phone.
   flight; it must stop when the work does).
 - `KeyboardFrames`' ticker is not a loop: it lives only while the keyboard
   moves (test in `keyboard_frames_test.dart`).
-- A `StatusGlyph` is still at rest and settles once (`Motion.settle`, then its
-  ticker stops) when its status changes on screen; `ui/support/step_clock.dart` only
+- Status is a still word (`StatusWord`); `ui/support/step_clock.dart` only
   drives the minute labels.
 - Haptics go through `Haptics` (`tick/hold/sent/armed/failed` in
   `ui/core/motion.dart`), never `HapticFeedback` directly.

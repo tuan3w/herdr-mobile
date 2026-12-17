@@ -6,7 +6,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../data/acp/acp_models.dart';
 import '../../../data/acp/session_state.dart';
 import '../../../data/acp/subagents/subagent_run.dart';
-import '../../../data/models/herdr_models.dart' show AgentStatus;
 import '../../../data/acp/turns/turns.dart';
 import '../../../data/decision/mode_danger.dart';
 import '../../../data/decision/session_chips.dart';
@@ -337,11 +336,6 @@ class _SessionOverviewState extends State<SessionOverview> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: Gap.hair),
-                child: StatusGlyph(status: AgentStatus.blocked, size: IconSize.row),
-              ),
-              const SizedBox(width: Gap.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -498,7 +492,7 @@ class _Fact extends StatelessWidget {
   }
 }
 
-/// `Working · 4 min`: the status the glyph shows, in words, and how long.
+/// `Working · 4 min`: the status in words, and how long.
 class _StatusRow extends StatelessWidget {
   const _StatusRow({required this.snap});
 
@@ -513,8 +507,6 @@ class _StatusRow extends StatelessWidget {
       padding: const EdgeInsets.only(top: Gap.sm),
       child: Row(
         children: [
-          StatusGlyph(status: status, size: IconSize.row),
-          const SizedBox(width: Gap.md),
           Expanded(
             child: MinuteBuilder(
               builder: (context, _) {
@@ -532,9 +524,9 @@ class _StatusRow extends StatelessWidget {
   }
 }
 
-/// One command: the command in mono on a line, `exit 1` at the end, muted
-/// even when it failed (the failed disc in front already says so, in the
-/// one red the row has); a tap shows all of it.
+/// One command: the command in mono on a line, `exit 0` at the end, muted; a
+/// failed one says `failed · exit 1` under it (the word is the row's one
+/// red); a tap shows all of it.
 class _CommandRow extends StatelessWidget {
   const _CommandRow({required this.command, required this.open, required this.onTap});
 
@@ -549,6 +541,7 @@ class _CommandRow extends StatelessWidget {
         ? 'signal ${visibleText(command.signal!)}'
         : (command.exitCode == null ? null : 'exit ${command.exitCode}');
     final mono = Mono.base.copyWith(color: ds.text);
+    final codeStyle = Type.caption.copyWith(color: ds.textMuted, fontFeatures: Type.tabular);
     final text = visibleText(command.command);
     return Semantics(
       expanded: open,
@@ -562,21 +555,28 @@ class _CommandRow extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: Gap.hair),
-              child: command.failed
-                  ? const StatusGlyph.failed(size: IconSize.row)
-                  : Icon(LucideIcons.terminal, size: IconSize.row, color: ds.textSecondary),
+              child: Icon(LucideIcons.terminal, size: IconSize.row, color: ds.textSecondary),
             ),
             const SizedBox(width: Gap.sm),
             Expanded(
-              child: Text(text, maxLines: open ? 8 : 1, overflow: TextOverflow.ellipsis, style: mono),
-            ),
-            if (code != null) ...[
-              const SizedBox(width: Gap.sm),
-              Text(
-                code,
-                style: Type.caption.copyWith(color: ds.textMuted, fontFeatures: Type.tabular),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(text, maxLines: open ? 8 : 1, overflow: TextOverflow.ellipsis, style: mono),
+                  // A failure goes under the command: beside it, the word and the
+                  // code left the command no width at large text.
+                  if (command.failed)
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const StatusWord.failed(),
+                        if (code != null) Text(' \u00b7 $code', style: codeStyle),
+                      ],
+                    ),
+                ],
               ),
-            ],
+            ),
+            if (code != null && !command.failed) ...[const SizedBox(width: Gap.sm), Text(code, style: codeStyle)],
           ],
         ),
       ),

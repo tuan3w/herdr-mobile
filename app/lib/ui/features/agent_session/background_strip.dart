@@ -25,8 +25,8 @@ _Snap _snap(AgentSessionView s) =>
 bool _same(_Snap a, _Snap b) => identical(a.$1, b.$1) && a.$2 == b.$2 && a.$3 == b.$3 && a.$4 == b.$4;
 
 /// What keeps running after the turn, above the composer: one soft row, the
-/// whole row opens the background sheet. One line while the turn runs; two in
-/// the waiting state, where the second line names the consequence (`omp
+/// whole row opens the background sheet. Shown when the turn has ended with
+/// work still running (one line) and in the waiting state (two lines), where the second line names the consequence (`omp
 /// continues by itself when it finishes`). Takes no room when nothing runs,
 /// appears and goes without a height animation, and is hidden in the compact
 /// layout (the bar's [BackgroundChip] carries the count there).
@@ -43,7 +43,11 @@ class BackgroundStrip extends StatelessWidget {
     builder: (context, snap) {
       final (work, waiting, turnRunning, live) = snap;
       final text = stripText(work, waiting: waiting, turnRunning: turnRunning);
-      if (text == null) return const SizedBox(width: double.infinity);
+      // While the turn runs and nothing waits on it, the count is in the ⋯
+      // sheet ([BackgroundOption]): above the composer it was a third row of
+      // furniture on a busy chat (owner, 2026-12-17). It comes back when the
+      // turn ends with jobs still running, or the agent waits on one.
+      if (text == null || (turnRunning && !waiting)) return const SizedBox(width: double.infinity);
       return HideWhenCompact(
         child: Padding(
           padding: const EdgeInsets.only(bottom: Gap.sm),
@@ -151,3 +155,28 @@ class BackgroundChip extends StatelessWidget {
 
 /// The strip's height, its panel padding included.
 const _stripHeight = 48.0;
+
+/// Background work's row in the session's ⋯ sheet: `Background · 2 running`.
+/// Takes no room when nothing runs. [onTap] closes the sheet first.
+class BackgroundOption extends StatelessWidget {
+  const BackgroundOption({super.key, required this.session, required this.onTap});
+
+  final AgentSessionView session;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SessionSelect<_Snap>(
+    session: session,
+    select: _snap,
+    same: _same,
+    builder: (context, snap) {
+      final (work, waiting, turnRunning, _) = snap;
+      if (stripText(work, waiting: waiting, turnRunning: turnRunning) == null) return const SizedBox.shrink();
+      final count = work.runningCount == 0 ? 'running' : '${work.runningCount} running';
+      return SheetActionRow(
+        action: SheetAction(label: 'Background \u00b7 $count', icon: LucideIcons.layers, onTap: onTap),
+        onTap: onTap,
+      );
+    },
+  );
+}

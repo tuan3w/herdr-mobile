@@ -27,20 +27,15 @@ without one gets deleted by the next person who does not understand it.
    `Type.labelStrong`). Sentence case, never letterspaced caps.
 3. **One accent** (`Ds.accent`). It marks the selected chip or segment, the one
    primary action, links and the focused field. Colour otherwise means status.
-4. **Status is a shape first**, colour second (`StatusGlyph`): needs you =
-   filled with a bar, working = half full, done = check, idle = empty ring
-   (in a list of agents idle draws nothing in its kept slot, `blankIdle`: a
-   ring on every resting row was noise; owner decision), unknown = dashed ring; a call, run or plan step that ended without being
-   done adds failed = danger disc with a cross and cancelled = quiet ring with
-   a slash (`StatusGlyph.failed`, `.cancelled`: not agent statuses, so
-   `AgentStatus` is unchanged). Readable without colour. On the Machines
-   page a machine's link is a word in `Mono.fact` on the right (`live`,
-   `reconnecting`, `offline`, `off`, `attention`, `approve`; Unslop, a word
-   reads where a dot had to be learned), quiet unless it needs the person,
-   and the page splits into Online and Not connected. A link has no mark
-   anywhere: its words say it (the owner asked for the blue squares gone;
-   a mark beside "not connected" said it twice). `LiveDot` (filled, done
-   colour) marks something running now, where it is the only sign.
+4. **Status is a word** (`StatusWord`, `Mono.fact`): `needs you`, `working`,
+   `done`, `idle`, and for a call, run or plan step that ended without being
+   done `failed` and `cancelled`. Only needs you is loud (blocked text, `Mono.factStrong`);
+   failed is in the danger tone; the rest stay quiet. There are no status
+   shapes: a square per status was one more thing to learn and read as a
+   checkbox (owner, 2026-12-17). In a list of agents idle says nothing. On the
+   Machines page a machine's link is a word on the right (`live`,
+   `reconnecting`, `offline`, `off`, `attention`, `approve`), quiet unless it
+   needs the person, and the page splits into Online and Not connected.
 5. **Hairlines, not elevation.** One physical pixel. The one shadow is
    `Ds.floatShadow`, for the floating bars and pills: a faint light ring, because a black shadow vanishes on near-black. Transient messages are on
    the inverse surface instead. No backdrop blur: a full-screen blur pass per
@@ -278,22 +273,13 @@ motion (`Motion.reduced`, `Motion.of`) drops movement and keeps fades. Overshoot
 on release (Telegram's `ButtonBounce`) is not used: bounce only where a gesture
 carried momentum.
 
-### The working glyph is still; the settle
+### Status is still
 
-A working agent's `StatusGlyph` is a half-filled ring: it says "working" by
-shape, like every other status. It used to turn in 8 steps at 4 a second; with a
-board of agents that was constant noise to look at and a timer plus a repaint
-per glyph to pay for in battery, so nothing animates at rest. The one motion is
-the **settle**: when the status of a glyph already on screen changes, the old
-shape fades and the new one is drawn in once (`Motion.settle`: a ring sweeps
-round, the check and the bar are stroked, the dot lands) and a needs-you or done
-glyph sends one faint ring outward; then the ticker stops. A glyph built with
-its status never animates, and reduced motion skips it. (A card that changed
-status used to get an accent wash, `Motion.arrival`; it went with the Cards
-density: the one card on the board is the waiting agent in front, which never
-changes status in place.) A card resizes with `AnimatedSize` when its
-question appears or is answered instead of snapping: a height change the person
-did not cause must not jump the rows under their thumb.
+Nothing marks status by moving. A turning "working" mark at 4 a second was
+constant noise on a board of agents and a timer per row in battery; a status
+word changes in place, with no settle. A card resizes with `AnimatedSize` when
+its question appears or is answered instead of snapping: a height change the
+person did not cause must not jump the rows under their thumb.
 
 ## Haptics (`Haptics`)
 
@@ -324,7 +310,7 @@ change. Status: **stable** = a catalog entry, a semantics test and this row.
 | `KeyCap` | `key_cap.dart` | a terminal key (no scale, repeat) | two key buttons |
 | `SelectMark` | `select_mark.dart` | selected / its number | three marks |
 | `CountBadge`, `RollText` | `count_badge.dart`, `roll_text.dart` | a count; a number that rolls when it changes | `PopOnRise`, hand-drawn badges |
-| `StatusGlyph`, `LiveDot`, `IconTile` | `glyphs.dart` | status as shape | |
+| `StatusWord`, `IconTile` | `glyphs.dart` | status as a word; an icon on a tinted tile | status squares, dots |
 | `ListRow`, `PressRow`, `SectionLabel`, `Caret`, `Collapse`, `Hairline`, `EmptyState` | `rows.dart` | rows, the one pressable row, headers, the one disclosure mark | 45 hand-built rows, six carets, `FormSectionHeader` |
 | `RowList` / `RowColumn` + `RowSpec` | `row_kit.dart` | settings-style lists declared as data; dividers from neighbours | per-screen padding and `divider:` flags |
 | `Panel`, `FoldPanel` | `panel.dart` | a group in content; a group that folds | eleven hand-made containers |

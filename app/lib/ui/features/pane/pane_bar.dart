@@ -50,8 +50,8 @@ PaneTitle paneTitle(MachineConnection? machine, String machineId, String paneId,
   );
 }
 
-/// The one bar above the pane ([AppTopBar]): back, the status glyph beside
-/// the task title over where it lives, a button for the machine's files and
+/// The one bar above the pane ([AppTopBar]): back, the task title over
+/// its state and where it lives, a button for the machine's files and
 /// the options (the other view, Duplicate, wrap lines, copy the title or the
 /// pane id). The title is the agent switcher, as in the chat's bar: a
 /// chevron, the count of other agents that need the person, and a tap that
@@ -81,7 +81,6 @@ class PaneTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ds = context.ds;
     final machine = this.machine;
     final files = machine != null && machineSupportsFiles(machine) && onOpenFiles != null;
     final actions = [
@@ -99,13 +98,11 @@ class PaneTopBar extends StatelessWidget {
           onTitleTap: () => unawaited(showAgentSwitcher(context, agent)),
           titleTapLabel: switchAgentLabel,
           titleTrailing: AgentSwitchMark(othersNeedYou: others),
-          subtitle: info?.where,
-          // The glyph names the status for screen readers; no text repeats it.
-          glyph: info == null
+          // The state as a word before where the pane lives (`working ·
+          // Claude Code · devbox`); a pane that is gone says `closed`.
+          subtitleLine: info == null
               ? null
-              : status == null
-              ? Icon(LucideIcons.squareX, size: IconSize.row, color: ds.textTertiary)
-              : _TitleGlyph(status: status, live: info.live, viewModel: viewModel),
+              : _StateLine(status: status, where: info.where, live: info.live, viewModel: viewModel),
           actions: actions,
         );
       },
@@ -113,22 +110,40 @@ class PaneTopBar extends StatelessWidget {
   }
 }
 
-/// The status glyph beside the title: dimmed while the machine is down or the
-/// last read failed.
-class _TitleGlyph extends StatelessWidget {
-  const _TitleGlyph({required this.status, required this.live, required this.viewModel});
+/// The bar's second line: the state word, then where the pane lives. The word
+/// is dimmed while the machine is down or the last read failed.
+class _StateLine extends StatelessWidget {
+  const _StateLine({required this.status, required this.where, required this.live, required this.viewModel});
 
-  final AgentStatus status;
+  final AgentStatus? status;
+  final String where;
   final bool live;
   final PaneViewModel? viewModel;
 
   @override
   Widget build(BuildContext context) {
     final vm = viewModel;
-    if (vm == null) return StatusGlyph(status: status, size: IconSize.row, dim: !live);
-    return ListenableBuilder(
-      listenable: vm,
-      builder: (context, _) => StatusGlyph(status: status, size: IconSize.row, dim: !live || vm.isStale),
+    if (vm == null) return _line(context, !live);
+    return ListenableBuilder(listenable: vm, builder: (context, _) => _line(context, !live || vm.isStale));
+  }
+
+  Widget _line(BuildContext context, bool dim) {
+    final ds = context.ds;
+    final quiet = Type.secondary.copyWith(color: ds.textSecondary);
+    final status = this.status;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        if (status != null)
+          StatusWord(status: status, dim: dim)
+        else
+          Text('closed', style: Mono.fact.copyWith(color: ds.textTertiary)),
+        Text(' \u00b7 ', style: quiet),
+        Flexible(
+          child: Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
+        ),
+      ],
     );
   }
 }

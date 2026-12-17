@@ -18,7 +18,6 @@ import '../../../data/repositories/web_preview.dart' show WebPreview;
 import 'package:herdr_mobile/ui/core/kit.dart';
 
 import '../../../data/words/elapsed.dart';
-import '../../../data/words/plural.dart';
 import '../files/files_navigation.dart' show machineSupportsFiles, openRemoteFile;
 import '../files/photo_files.dart' show remotePhotoItem;
 import '../files/photo_grid.dart' show PhotoThumbFace;
@@ -365,14 +364,7 @@ class _SessionMadeSheetState extends State<SessionMadeSheet> with WidgetsBinding
       if (apps != null) {
         for (final app in apps.take(_listStep)) {
           final t = _AppRow.textOf(app, tasks, listening);
-          sum += _rowHeight(
-            t.title,
-            t.subtitle,
-            width,
-            scaler,
-            // The live dot, which a row may or may not have by the time it is answered.
-            trailing: Gap.md + const LiveDot().size,
-          );
+          sum += _rowHeight(t.title, t.subtitle, width, scaler);
           // A line of chips more when it has pages (one wrapped line assumed).
           if (t.hasPages) sum += AppChip.height + Gap.sm;
           if (sum >= cap) break;
@@ -648,7 +640,7 @@ String _tabLabel(MadeKind kind) => switch (kind) {
 };
 
 /// The switch between what was made: the app's one `Segmented`, a cell per kind
-/// with its count, a live dot on Apps while one runs. The sheet only says
+/// with its count. The sheet only says
 /// which kinds there are and which one is open; this is the one place that
 /// decides how it looks.
 class _KindTabs extends StatelessWidget {
@@ -666,14 +658,7 @@ class _KindTabs extends StatelessWidget {
     child: Segmented<MadeKind>(
       options: [
         for (final (kind, label, count, running) in tabs)
-          SegmentOption(
-            kind,
-            label,
-            count: count,
-            leading: running ? const LiveDot() : null,
-            // The dot is all a sighted person gets of "running"; say it.
-            semanticLabel: running ? '$label, $count, running' : null,
-          ),
+          SegmentOption(kind, label, count: count, semanticLabel: running ? '$label, $count, running' : null),
       ],
       value: selected,
       onChanged: onChanged,
@@ -881,7 +866,6 @@ class _AppRow extends StatelessWidget {
       subtitle: t.subtitle,
       dim: t.dim,
       onTap: () => onOpen(app.entry),
-      trailing: t.running ? const LiveDot() : null,
     );
     final pages = t.hasPages;
     return Column(
@@ -1428,51 +1412,5 @@ class _MoreTile extends StatelessWidget {
         child: _QuietTile(icon: LucideIcons.chevronDown, pressed: pressed, text: '$count more'),
       ),
     ),
-  );
-}
-
-/// `Made 3` beside the subagents chip under the session's title: the number of
-/// servers, pages, pictures and documents the session has made. Takes no room
-/// while there are none.
-class MadeChip extends StatelessWidget {
-  const MadeChip({super.key, required this.session});
-
-  final AgentSessionView session;
-
-  @override
-  Widget build(BuildContext context) => SessionSelect<(List<MadeAsset>, bool, MadeReach)>(
-    session: session,
-    select: (s) => (
-      madeAssetsOf(s.state.items, cwd: s.cwd, history: s.madeHistory),
-      s.subagents.isNotEmpty || s.subagentSummary.total > 0,
-      s.madeReach,
-    ),
-    same: (a, b) => sameMadeAssets(a.$1, b.$1) && a.$2 == b.$2 && a.$3 == b.$3,
-    builder: (context, v) {
-      final (assets, besideSubagents, reach) = v;
-      final partial = reach != MadeReach.whole;
-      if (assets.isEmpty && !partial) return const SizedBox.shrink();
-      final made = madeCountOf(assets);
-      // `9+`: the rows are the newest ones, the earlier part is not read yet.
-      return Padding(
-        // The bar's row places the chips; this one follows the subagents chip.
-        padding: besideSubagents
-            ? const EdgeInsets.only(left: Gap.sm, bottom: Gap.hair)
-            : const EdgeInsets.only(bottom: Gap.hair),
-        child: AppChip(
-          label: partial ? (assets.isEmpty ? 'Made' : 'Made $made+') : 'Made',
-          // Links are said, not made: a list of only links has no count to show.
-          count: partial || made == 0 ? null : made,
-          semanticLabel: partial
-              ? '${countOf(made, 'item')} made so far, earlier history not read'
-              // The sheet still holds the links, so a reader is told how many, not "0 items made".
-              : made == 0
-              ? countOf(assets.length, 'link')
-              : '${countOf(made, 'item')} made',
-          leading: Icon(HerdrIcons.made, size: IconSize.inline, color: context.ds.textSecondary),
-          onTap: () => unawaited(showSessionMade(context, session)),
-        ),
-      );
-    },
   );
 }

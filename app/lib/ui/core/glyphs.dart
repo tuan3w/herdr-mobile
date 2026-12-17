@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../data/models/herdr_models.dart';
 import '../../data/repositories/machine_connection.dart';
-import 'motion.dart';
 import 'tokens.dart';
 
 /// Colour per agent status. [color] is for shapes (>= 3:1); [textColor] is for
@@ -58,309 +57,55 @@ extension LinkStateColor on LinkState {
   };
 }
 
-/// An agent's status as a small shape: the shape says what it is even without
-/// colour (needs you = filled square with a bar, working = small solid square,
-/// done = check, idle = empty square, unknown = faint square).
-///
-/// At rest nothing moves. A turning arc on every working agent kept a timer
-/// and a repaint per glyph alive for as long as the board was open, which is
-/// noise to look at and battery to pay for; the half ring says "working" by
-/// shape. The one motion is the SETTLE: when the status of a glyph that is on
-/// screen changes, the old shape fades and the new one is drawn in once
-/// (a ring sweeps round, a check and a bar are stroked), and a needs-you or
-/// done glyph sends a single faint ring outward. [Motion.settle], then the
-/// ticker stops; a glyph first built with its status never animates.
-class StatusGlyph extends StatefulWidget {
-  const StatusGlyph({
-    super.key,
-    required AgentStatus this.status,
-    this.size = 18,
-    this.dim = false,
-    this.blankIdle = false,
-  }) : _ended = null;
+/// A status said in a word, the one status mark: `needs you`, `working`,
+/// `done`, `idle`, `failed`, `cancelled`. Squares for each status were one
+/// more thing to learn and read as checkboxes (owner, 2026-12-17), so the
+/// word says it. Only needs you is loud (blocked text, `Mono.factStrong`) and failed is in
+/// the danger tone; the rest stay quiet.
+class StatusWord extends StatelessWidget {
+  const StatusWord({super.key, required AgentStatus this.status, this.dim = false}) : _ended = null;
 
-  /// A call, run or plan step that failed: a disc in the danger colour with a
-  /// cross, the same grammar as done (disc and check) and needs-you (disc and
-  /// bar). Not an agent status: no agent is "failed", so [AgentStatus] and
-  /// everything that switches over it stay as they are.
-  const StatusGlyph.failed({super.key, this.size = 18, this.dim = false})
-    : status = null,
-      _ended = _Ended.failed,
-      blankIdle = false;
+  /// A call, run or plan step that ended without being done.
+  const StatusWord.failed({super.key, this.dim = false}) : status = null, _ended = 'failed';
+  const StatusWord.cancelled({super.key, this.dim = false}) : status = null, _ended = 'cancelled';
 
-  /// A call, run or plan step that was cancelled: the quiet ring of idle with
-  /// a slash through it.
-  const StatusGlyph.cancelled({super.key, this.size = 18, this.dim = false})
-    : status = null,
-      _ended = _Ended.cancelled,
-      blankIdle = false;
-
-  /// The agent status drawn; null for [StatusGlyph.failed] and [StatusGlyph.cancelled].
   final AgentStatus? status;
-  final _Ended? _ended;
-  final double size;
+  final String? _ended;
 
-  /// Stale data: draw at reduced opacity.
+  /// Stale: one tone quieter, never louder.
   final bool dim;
 
-  /// An idle agent in a list of agents draws nothing in its (kept) slot: a
-  /// ring on every resting row was noise (owner decision). Plan steps and
-  /// tool calls keep the ring, where it means "not started".
-  final bool blankIdle;
+  bool get isFailed => _ended == 'failed';
 
-  /// What is drawn, for the shape and the words.
-  _Shape get _shape => switch (_ended) {
-    _Ended.failed => _Shape.failed,
-    _Ended.cancelled => _Shape.cancelled,
-    null => _Shape.of(status!),
-  };
-
-  /// Whether this is [StatusGlyph.failed].
-  bool get isFailed => _ended == _Ended.failed;
-
-  /// Whether this is [StatusGlyph.cancelled].
-  bool get isCancelled => _ended == _Ended.cancelled;
-
-  @override
-  State<StatusGlyph> createState() => _StatusGlyphState();
-}
-
-enum _Ended { failed, cancelled }
-
-/// Every shape the glyph draws: the agent statuses and the two ways a call, a
-/// run or a plan step can end without being done.
-enum _Shape {
-  idle(AgentStatus.idle),
-  unknown(AgentStatus.unknown),
-  working(AgentStatus.working),
-  done(AgentStatus.done),
-  blocked(AgentStatus.blocked),
-  failed(null),
-  cancelled(null);
-
-  const _Shape(this.status);
-
-  final AgentStatus? status;
-
-  static _Shape of(AgentStatus s) => switch (s) {
-    AgentStatus.idle => idle,
-    AgentStatus.unknown => unknown,
-    AgentStatus.working => working,
-    AgentStatus.done => done,
-    AgentStatus.blocked => blocked,
-  };
-
-  Color color(Ds ds) => status?.color(ds) ?? (this == failed ? ds.danger : ds.textTertiary);
-
-  String get label => status?.label ?? (this == failed ? 'Failed' : 'Cancelled');
-
-  /// News: the glyph sends one faint ring outward when it arrives.
-  bool get isNews => this == blocked || this == done || this == failed;
-}
-
-class _StatusGlyphState extends State<StatusGlyph> with SingleTickerProviderStateMixin {
-  // Created on the first change, so the many glyphs that never change cost
-  // one null field.
-  AnimationController? _controller;
-  CurvedAnimation? _progress;
-  _Shape? _from;
-
-  @override
-  void didUpdateWidget(StatusGlyph old) {
-    super.didUpdateWidget(old);
-    if (old._shape == widget._shape || Motion.reduced(context)) return;
-    final controller = _controller ??= AnimationController(vsync: this, duration: Motion.settle);
-    _progress ??= CurvedAnimation(parent: controller, curve: Motion.easeOut);
-    // A settle still moving keeps going from where it is: the shape it was
-    // leaving keeps fading out and the new target takes the place of the one
-    // that was drawing in. Restarting at 0 would snap the glyph back to the
-    // old shape and replay the whole settle.
-    if (controller.isAnimating) return;
-    _from = old._shape;
-    controller
-      ..value = 0
-      ..forward().whenComplete(() {
-        if (mounted) setState(() => _from = null);
-      });
-  }
-
-  @override
-  void dispose() {
-    _progress?.dispose();
-    _controller?.dispose();
-    super.dispose();
-  }
+  /// The word, also for a screen reader.
+  String get word => _ended ?? status!.word;
 
   @override
   Widget build(BuildContext context) {
     final ds = context.ds;
-    final shape = widget._shape;
-    if (widget.blankIdle && shape == _Shape.idle) {
-      return Semantics(
-        label: shape.label,
-        child: SizedBox.square(dimension: widget.size),
-      );
-    }
-    final from = widget.blankIdle && _from == _Shape.idle ? null : _from;
-    Widget glyph = CustomPaint(
-      size: Size.square(widget.size),
-      painter: _GlyphPainter(
-        shape,
-        shape.color(ds),
-        ds.onStatus,
-        from: from,
-        fromColor: from?.color(ds),
-        progress: from == null ? null : _progress,
-      ),
-    );
-    // No Opacity layer for the (usual) undimmed glyph.
-    if (widget.dim) glyph = Opacity(opacity: 0.45, child: glyph);
-    return Semantics(label: shape.label, excludeSemantics: true, child: glyph);
+    final loud = !dim && status == AgentStatus.blocked;
+    final color = dim
+        ? ds.textTertiary
+        : isFailed
+        ? ds.dangerText
+        : loud
+        ? ds.blockedText
+        : status == AgentStatus.working
+        ? ds.textSecondary
+        : ds.textTertiary;
+    return Text(word, maxLines: 1, softWrap: false, style: (loud ? Mono.factStrong : Mono.fact).copyWith(color: color));
   }
 }
 
-class _GlyphPainter extends CustomPainter {
-  _GlyphPainter(this.shape, this.color, this.markColor, {this.from, this.fromColor, this.progress})
-    : super(repaint: progress);
-
-  final _Shape shape;
-  final Color color;
-
-  /// Check / "!" / cross drawn on the filled shapes.
-  final Color markColor;
-
-  /// The shape being left and how far the settle has got (0..1); both null
-  /// at rest.
-  final _Shape? from;
-  final Color? fromColor;
-  final Animation<double>? progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = progress?.value ?? 1.0;
-    if (from != null && p < 1) {
-      _draw(canvas, size, from!, fromColor!, markColor, 1, 1 - p);
-    }
-    _draw(canvas, size, shape, color, markColor, p, p);
-    // One faint ring leaving the glyph, for the states that are news.
-    if (from != null && p < 1 && shape.isNews) {
-      final c = size.center(Offset.zero);
-      canvas.drawRect(
-        Rect.fromCircle(center: c, radius: size.width / 2 * (1 + 0.6 * p)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = size.width / 14
-          ..color = Ds.fade(color, 0.5 * (1 - p)),
-      );
-    }
-  }
-
-  /// One shape. [draw] is how much of it has been drawn in (1 = all of it),
-  /// [alpha] its opacity.
-  static void _draw(Canvas canvas, Size size, _Shape shape, Color color, Color markColor, double draw, double alpha) {
-    Color a(Color c) => Ds.fade(c, alpha);
-    double part(double from, double to) => ((draw - from) / (to - from)).clamp(0.0, 1.0);
-    final c = size.center(Offset.zero);
-    final stroke = size.width / 11;
-    final r = size.width / 2 - stroke / 2;
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..color = a(color)
-      ..isAntiAlias = true;
-    final fill = Paint()
-      ..style = PaintingStyle.fill
-      ..color = a(color)
-      ..isAntiAlias = true;
-    final mark = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke * 1.1
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = a(markColor);
-
-    // Square, like the rest of Unslop: no ring reads as a progress spinner.
-    final box = Rect.fromCircle(center: c, radius: r);
-    Rect grown(double t) => Rect.fromCircle(center: c, radius: (r + stroke / 2) * (0.7 + 0.3 * t));
-    switch (shape) {
-      case _Shape.idle:
-        canvas.drawRect(box, ring..color = a(Ds.fade(color, draw)));
-      case _Shape.unknown:
-        canvas.drawRect(box, ring..color = a(Ds.fade(color, 0.5)));
-      case _Shape.working:
-        // A solid square, smaller than the others: steady, not a progress arc.
-        canvas.drawRect(Rect.fromCircle(center: c, radius: r * 0.62 * (0.7 + 0.3 * draw)), fill);
-      case _Shape.done:
-        // The square settles to size, then the check is stroked.
-        canvas.drawRect(grown(part(0, 0.5)), fill);
-        final path = Path()
-          ..moveTo(c.dx - r * 0.42, c.dy + r * 0.02)
-          ..lineTo(c.dx - r * 0.1, c.dy + r * 0.34)
-          ..lineTo(c.dx + r * 0.46, c.dy - r * 0.3);
-        final drawn = part(0.3, 1);
-        if (drawn >= 1) {
-          canvas.drawPath(path, mark);
-        } else if (drawn > 0) {
-          for (final metric in path.computeMetrics()) {
-            canvas.drawPath(metric.extractPath(0, metric.length * drawn), mark);
-          }
-        }
-      case _Shape.blocked:
-        // The square settles to size, the bar is stroked down, the dot lands.
-        canvas.drawRect(grown(part(0, 0.5)), fill);
-        final top = Offset(c.dx, c.dy - r * 0.46);
-        final bottom = Offset(c.dx, c.dy + r * 0.1);
-        final bar = part(0.3, 0.8);
-        if (bar > 0) canvas.drawLine(top, Offset.lerp(top, bottom, bar)!, mark);
-        final dot = part(0.7, 1);
-        if (dot > 0) {
-          canvas.drawRect(
-            Rect.fromCircle(center: Offset(c.dx, c.dy + r * 0.46), radius: stroke * 0.62 * dot),
-            Paint()..color = a(markColor),
-          );
-        }
-      case _Shape.failed:
-        // The square settles to size, then the two strokes of the cross.
-        canvas.drawRect(grown(part(0, 0.5)), fill);
-        final k = r * 0.34;
-        final first = part(0.3, 0.7);
-        final second = part(0.55, 1);
-        final a1 = Offset(c.dx - k, c.dy - k), b1 = Offset(c.dx + k, c.dy + k);
-        final a2 = Offset(c.dx + k, c.dy - k), b2 = Offset(c.dx - k, c.dy + k);
-        if (first > 0) canvas.drawLine(a1, Offset.lerp(a1, b1, first)!, mark);
-        if (second > 0) canvas.drawLine(a2, Offset.lerp(a2, b2, second)!, mark);
-      case _Shape.cancelled:
-        // The idle square, then the slash corner to corner.
-        canvas.drawRect(box, ring);
-        final from = box.topLeft;
-        canvas.drawLine(from, Offset.lerp(from, box.bottomRight, part(0.5, 1))!, ring..strokeCap = StrokeCap.butt);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_GlyphPainter old) =>
-      old.shape != shape ||
-      old.color != color ||
-      old.markColor != markColor ||
-      old.from != from ||
-      old.fromColor != fromColor ||
-      old.progress != progress;
-}
-
-/// Something running right now (a server an agent started): a small filled
-/// square in the done colour, the only sign of it. A machine's link has no
-/// mark: its words say it (`reconnecting`, `offline`), and a blue square was
-/// one more thing to learn.
-class LiveDot extends StatelessWidget {
-  const LiveDot({super.key, this.size = 8});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: size,
-    child: ColoredBox(color: context.ds.done),
-  );
+/// [AgentStatus] as the word [StatusWord] draws: lower case, a fact.
+extension AgentStatusWord on AgentStatus {
+  String get word => switch (this) {
+    AgentStatus.blocked => 'needs you',
+    AgentStatus.working => 'working',
+    AgentStatus.done => 'done',
+    AgentStatus.idle => 'idle',
+    AgentStatus.unknown => 'unknown',
+  };
 }
 
 /// Notion-style icon tile: a glyph on a softly tinted rounded square.

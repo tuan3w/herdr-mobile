@@ -31,7 +31,6 @@ const _data = <_Row>[
 ];
 
 Widget _row(BuildContext c, _Row r, {required String title}) => ListRow(
-      leading: StatusGlyph(status: r.status, size: IconSize.lead),
       title: title,
       subtitle: r.where,
       trailing: Text(

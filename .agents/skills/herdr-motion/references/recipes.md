@@ -41,11 +41,9 @@ motion the gap is skipped. Taps on items that moved are guarded (`SettleGate`,
 
 ## A status changes on screen
 
-Fade the old shape and draw the new one once over `Motion.settle`, then stop
-the ticker. A glyph built with its status never animates (`StatusGlyph`,
-`ui/core/glyphs.dart`). The glyph is the one mark of a status change: the
-board's card is only ever the waiting agent in front, so it never changes
-status in place (the arrival wash it had went with the Cards density).
+Don't animate it. Status is a word (`StatusWord`, `ui/core/glyphs.dart`) that
+changes in place; the board's card is only ever the waiting agent in front, so
+it never changes status in place either.
 
 ## A count that changes
 

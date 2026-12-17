@@ -16,9 +16,9 @@ import 'session_select.dart';
 
 /// Mode and model of the session as one quiet row above the composer
 /// ([maxSessionChips]), and `+N` for the rest (effort, switches), until the
-/// person writes the first message: they are chosen when a chat opens and
+/// chat begins ([hasStarted]): they are chosen when a chat opens and
 /// rarely changed after. A tap on a setting opens the settings sheet on that
-/// setting's choices; `+N` opens the sheet. Once the person has written, the
+/// setting's choices; `+N` opens the sheet. Once it has begun, the
 /// row keeps only a dangerous mode ([SessionChips.standing]) and
 /// takes no room otherwise.
 ///
@@ -41,7 +41,7 @@ class SessionChipsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SessionSelect<(List<ConfigOption>, ModeState?, AgentLink, bool)>(
     session: session,
-    select: (s) => (s.state.configOptions, s.state.modes, s.link, hasUserMessage(s.state)),
+    select: (s) => (s.state.configOptions, s.state.modes, s.link, hasStarted(s.state)),
     builder: (context, selected) {
       final chips = sessionChipsOf(session.state);
       if (chips.all.isEmpty) return const SizedBox.shrink();

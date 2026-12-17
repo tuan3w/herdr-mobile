@@ -738,11 +738,15 @@ void main() {
           return true;
         });
       }
-      expect(red, unorderedEquals(['1 failed', 'Bypass Permissions']), reason: 'the count; the mode keeps its warning');
       expect(
-        find.descendant(of: sheet, matching: find.byWidgetPredicate((w) => w is StatusGlyph && w.isFailed)),
+        red,
+        unorderedEquals(['1 failed', 'failed', 'Bypass Permissions']),
+        reason: 'the count, the failed command\'s word; the mode keeps its warning',
+      );
+      expect(
+        find.descendant(of: sheet, matching: find.byWidgetPredicate((w) => w is StatusWord && w.isFailed)),
         findsOneWidget,
-        reason: 'the failed command\'s disc',
+        reason: 'the failed command\'s word',
       );
       expect(
         find.descendant(

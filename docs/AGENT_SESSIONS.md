@@ -1715,8 +1715,10 @@ path. Data side only; the attach sheet is another piece (`docs/screens/attach.md
 ## The session screen
 
 `app/lib/ui/features/agent_session/`, reading `AgentSessionView` only (never a
-transport). One slim bar (status glyph by phase, title over
-`agent · machine · folder`, a button for the mode/model/config options), a
+transport). One slim bar (title over `working · agent · machine ·
+folder`, the state a word; a button for the mode/model/config options and the
+ways to subagents, background work and what was made), the work line (`8/28`,
+the task, the PR), a
 plan header (`1 of 3` and the current step), a virtualized transcript stuck to
 the bottom with Jump to latest, the permission dock or question form, and the
 composer. Items: user message as a quiet block (folds after 8 lines), agent
@@ -1967,7 +1969,7 @@ Every mode id in the recorded traces is asserted against this table. Changing a
 row is a one-line edit of `_known`.
 
 **Session chips** (`session_chips.dart`). `sessionChipsOf(state)` gives
-`SessionChips`: `all`, `shown` (`maxSessionChips`, 2: mode and model), `overflow`, `hidden`, `standing` (what stays after the first message, `hasUserMessage`: only a dangerous mode). Order is fixed
+`SessionChips`: `all`, `shown` (`maxSessionChips`, 2: mode and model), `overflow`, `hidden`, `standing` (what stays once the chat has begun, `hasStarted`: any message, so a session followed through its log counts; only a dangerous mode). Order is fixed
 whatever order the agent lists options in: mode, model, effort (category
 `thought_level`), boolean switches in the agent's order (`on` carries the
 state), then any other select, labelled `Title: choice` (a bare `Default` would

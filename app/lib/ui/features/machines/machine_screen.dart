@@ -302,7 +302,6 @@ class _WorkspaceSection extends StatelessWidget {
           count: panes.length,
           expanded: open,
           onTap: onToggle,
-          leading: StatusGlyph(status: workspace.status, size: IconSize.inline, dim: !live, blankIdle: true),
           // Nudged right so the dots line up with the chevrons of the rows below;
           // the hit box moves with them.
           trailing: Transform.translate(

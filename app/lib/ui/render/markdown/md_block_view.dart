@@ -1,8 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../data/models/herdr_models.dart' show AgentStatus;
-
 import 'package:herdr_mobile/ui/core/kit.dart';
 
 import 'md_code_block.dart';
@@ -351,7 +349,7 @@ class _MdList extends StatelessWidget {
     double markerWidth = list.ordered
         ? (numberOf(list.items.length - 1).length * em * 0.58 + em * 0.5).clamp(em * 1.5, em * 4).toDouble()
         : em * 1.25;
-    if (list.items.any((i) => i.isTask) && markerWidth < em * 1.5) markerWidth = em * 1.5;
+    if (list.items.any((i) => i.isTask) && markerWidth < em * 2.4) markerWidth = em * 2.4;
     // Past a few levels the indent stops growing.
     if (depth >= _maxIndentDepth) markerWidth = markerWidth > em * 0.9 ? em * 0.9 : markerWidth;
 
@@ -361,17 +359,24 @@ class _MdList extends StatelessWidget {
       final last = i == list.items.length - 1;
       Widget marker;
       if (item.isTask) {
-        // A read-only status shape from the glyph language: an empty ring
-        // (open) or a check (done). It is not a checkbox; it does nothing.
-        final glyph = 14.0 * (scaler.scale(15) / 15).clamp(1.0, 1.4);
+        // Read-only text, not a checkbox: it does nothing. Mono so `[x]` and
+        // `[ ]` are the same width and the items line up.
         marker = Align(
           alignment: AlignmentDirectional.topEnd,
           child: Padding(
-            padding: EdgeInsetsDirectional.only(top: (line - glyph) / 2, end: em * 0.4),
+            padding: EdgeInsetsDirectional.only(end: em * 0.4),
             child: Semantics(
               label: item.checked! ? 'Done' : 'Not done',
               excludeSemantics: true,
-              child: StatusGlyph(status: item.checked! ? AgentStatus.done : AgentStatus.idle, size: glyph),
+              child: Text(
+                item.checked! ? '[x]' : '[ ]',
+                style: styles.body.copyWith(
+                  fontFamily: Mono.base.fontFamily,
+                  fontFamilyFallback: Mono.base.fontFamilyFallback,
+                  fontFeatures: Mono.noLigatures,
+                  color: item.checked! ? styles.ds.textTertiary : styles.ds.textSecondary,
+                ),
+              ),
             ),
           ),
         );

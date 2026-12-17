@@ -6,7 +6,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../data/acp/session_state.dart';
 import '../../../data/acp/subagents/subagent_run.dart';
-import '../../../data/models/herdr_models.dart' show AgentStatus;
 import '../../../data/repositories/agent_session.dart';
 import '../../../data/words/plural.dart';
 
@@ -81,28 +80,6 @@ class _RunClockState extends State<RunClock> with StepClockLease<RunClock> {
           builder: (context, _, _) => widget.builder(context, statusNow()),
         )
       : widget.builder(context, statusNow());
-}
-
-/// The glyph of a run's tone: the shape says what the colour would.
-class RunGlyph extends StatelessWidget {
-  const RunGlyph({super.key, required this.tone, this.size = 16});
-
-  final RunTone tone;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: switch (tone) {
-        RunTone.waitingForYou => StatusGlyph(status: AgentStatus.blocked, size: size),
-        RunTone.starting || RunTone.stale => StatusGlyph(status: AgentStatus.idle, size: size),
-        RunTone.running => StatusGlyph(status: AgentStatus.working, size: size),
-        RunTone.done => StatusGlyph(status: AgentStatus.done, size: size),
-        RunTone.failed => StatusGlyph.failed(size: size),
-        RunTone.cancelled => StatusGlyph.cancelled(size: size),
-      },
-    );
-  }
 }
 
 /// The colour of a run's live line (words, so a text tone).
@@ -343,9 +320,6 @@ class _SubagentCardState extends State<SubagentCard> {
     );
   }
 
-  /// Where the card's text starts, past its glyph.
-  static const _textIndent = IconSize.row + Gap.sm;
-
   Widget _header(DateTime now) {
     final ds = context.ds;
     final run = widget.run;
@@ -359,11 +333,6 @@ class _SubagentCardState extends State<SubagentCard> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: Gap.hair),
-            child: RunGlyph(tone: tone),
-          ),
-          const SizedBox(width: Gap.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -412,7 +381,7 @@ class _SubagentCardState extends State<SubagentCard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsetsDirectional.only(start: _textIndent),
+          padding: EdgeInsetsDirectional.zero,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -458,7 +427,7 @@ class _SubagentCardState extends State<SubagentCard> {
           ),
           if (_details)
             Padding(
-              padding: const EdgeInsetsDirectional.only(start: _textIndent),
+              padding: EdgeInsetsDirectional.zero,
               child: ToolRow(
                 rowKey: '${widget.run.id}:call',
                 item: call,
@@ -510,7 +479,7 @@ class _ActionRow extends StatelessWidget {
       child: PressRow(
         onTap: onTap,
         minHeight: kMinTap,
-        padding: const EdgeInsetsDirectional.only(start: _SubagentCardState._textIndent - PressRow.inset),
+        padding: EdgeInsetsDirectional.zero,
         child: Row(
           children: [
             Icon(icon, size: IconSize.row, color: ds.textSecondary),

@@ -35,8 +35,7 @@ Then name the purpose in one word. If you can't, don't build it:
 - **Feedback**: the touch landed (press scale, hold fill, haptic).
 - **Continuity**: where something came from or went (sheet from the bottom, the gap a
   departing card leaves closing under the thumb: `AgentFolding`).
-- **State change**: a change the person would otherwise miss (`StatusGlyph` settle,
-  `RollText` rolling a changed count, `CountBadge` arriving).
+- **State change**: a change the person would otherwise miss (`RollText` rolling a changed count, `CountBadge` arriving).
 - **Preventing a jump**: content would teleport (`AnimatedSize` when a card's question
   appears).
 
@@ -56,7 +55,7 @@ Two rules about what the person is reading or touching:
 3. **Implicit widgets** (`AnimatedScale`, `AnimatedSize`, `AnimatedSwitcher`,
    `AnimatedOpacity` only while dimmed) with `Motion` durations and `Motion.easeOut`.
 4. **One-shot `AnimationController`** for a sequenced or drawn effect. Run it
-   forward once, then let the ticker stop (`StatusGlyph`, `DrawCheck`, `RollText`).
+   forward once, then let the ticker stop (`DrawCheck`, `RollText`).
 5. **Physics** (`SpringSimulation` via `controller.animateWith`) for anything a
    finger drives or can interrupt.
 

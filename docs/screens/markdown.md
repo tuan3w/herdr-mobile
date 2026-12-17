@@ -35,8 +35,8 @@ and colour, a quote in the supporting colour.
   number (ordered lists keep their start, numbers right-aligned in tabular
   figures); bullets are drawn shapes, a dot, a ring, a square by level; the
   indent stops growing past six levels and past 125% text scale. A task item
-  is a read-only status shape from the glyph language (`StatusGlyph`: an empty
-  ring open, a check done), never a checkbox, announced as "Done" / "Not done".
+  is read-only mono text, `[ ]` open and `[x]` done (quieter), never a
+  tappable checkbox, announced as "Done" / "Not done".
   Continuation paragraphs, code and nested quotes live inside the item.
 - **Quotes and alerts.** A quote has a 3 dp bar at its start edge and the
   supporting text colour, nested to any depth. A GitHub alert is a quiet fill

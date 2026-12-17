@@ -217,7 +217,7 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
     // question changed, or the card grew. Docked, nothing above can move it.
     final guarded = !settled;
 
-    // The glyph, the section and the orange question wash already say it
+    // The time, the section and the orange question wash already say it
     // waits (a tinted card with an orange outline was the fourth statement
     // of it).
     final tint = sel.selected ? Color.alphaBlend(ds.accentWash, ds.surface) : ds.surface;
@@ -246,25 +246,10 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _Header(agent: a, showTime: !stackTime),
-                  Padding(
-                    padding: const EdgeInsets.only(left: _glyphColumn),
-                    child: _Subtitle(text: a.subtitle),
-                  ),
-                  if (a.meta.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(left: _glyphColumn),
-                      child: _Subtitle(text: a.meta, quiet: true),
-                    ),
-                  if (stackTime)
-                    Padding(
-                      padding: const EdgeInsets.only(left: _glyphColumn),
-                      child: StateTime(agent: a),
-                    ),
-                  if (a.work case final work?)
-                    Padding(
-                      padding: const EdgeInsets.only(left: _glyphColumn),
-                      child: WorkLine(record: work, machine: a.machine),
-                    ),
+                  _Subtitle(text: a.subtitle),
+                  if (a.meta.isNotEmpty) _Subtitle(text: a.meta, quiet: true),
+                  if (stackTime) StateTime(agent: a),
+                  if (a.work case final work?) WorkLine(record: work, machine: a.machine),
                   const SizedBox(height: Gap.md),
                   if (prompt != null) ...[
                     QuestionWash(
@@ -385,9 +370,6 @@ class _AgentCardState extends State<AgentCard> with TapGuardState<AgentCard>, An
   /// The slab's inner edge: the page gutter, so the dock lines up with the
   /// rows above it.
   static const _pad = Gap.gutter;
-
-  /// Glyph + gap: text starts here.
-  static const _glyphColumn = IconSize.lead + Gap.md;
 }
 
 class _Header extends StatelessWidget {
@@ -401,19 +383,9 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ds = context.ds;
-    final titleLine = MediaQuery.textScalerOf(context).scale(_titleStyle.fontSize!) * _titleStyle.height!;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Centred on the first title line.
-        SizedBox(
-          width: IconSize.lead,
-          height: math.max(titleLine, IconSize.lead),
-          child: Center(
-            child: StatusGlyph(status: agent.status, size: IconSize.lead, dim: agent.stale, blankIdle: true),
-          ),
-        ),
-        const SizedBox(width: Gap.md),
         Expanded(
           child: Text(
             agent.title,
@@ -431,11 +403,11 @@ class _Header extends StatelessWidget {
 }
 
 /// "12m": the time only, tabular, by the minute, from one shared slow clock;
-/// the glyph already says the state (DESIGN.md Hierarchy 5). Blocked reads in
+/// the section already says the state (DESIGN.md Hierarchy 5). Blocked reads in
 /// the blocked colour and weight, every other state muted. After a gap the
 /// start of a state is only a bound, and says so: "≤ 25m". A working agent
 /// quiet for the connection's `quietAfter` shows `quiet 14m` instead: the
-/// glyph says working, not quiet, so the word stays visible; the number is the one the row was sorted
+/// section says working, not quiet, so the word stays visible; the number is the one the row was sorted
 /// by (worked out at the machine's last refresh, never per event), so label
 /// and order agree. Offline agents say so; an agent whose start is not known
 /// at all claims nothing. Screen readers hear the words ("needs you, 4
@@ -705,7 +677,7 @@ class AgentCompactRow extends StatelessWidget {
                 ],
               ),
               dim: agent.stale,
-              // Merged from the glyph and the texts, plus what dimming only implies.
+              // Merged from the texts, plus what dimming only implies.
               semanticLabel: agent.stale || name != null
                   ? [
                       agent.status.label,

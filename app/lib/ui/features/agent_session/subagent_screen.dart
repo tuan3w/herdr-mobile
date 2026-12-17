@@ -196,8 +196,6 @@ class RunStateStrip extends StatelessWidget {
               final line = runLine(run, tone, now: now, withType: false);
               return Row(
                 children: [
-                  RunGlyph(tone: tone),
-                  const SizedBox(width: Gap.md),
                   Expanded(
                     child: Semantics(
                       liveRegion: false,

@@ -273,7 +273,7 @@ void main() {
       expect(find.byIcon(LucideIcons.chevronRight), findsNothing);
       expect(find.byIcon(LucideIcons.chevronDown), findsNothing);
       expect(
-        find.byWidgetPredicate((w) => w is StatusGlyph && w.isFailed),
+        find.byWidgetPredicate((w) => w is StatusWord && w.isFailed),
         findsOneWidget,
         reason: 'only the failure has a shape of its own',
       );

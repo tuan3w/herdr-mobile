@@ -42,57 +42,94 @@ class _ChipSnap {
   int get hashCode => Object.hash(summary, blocked, live, observedTotal, observedRunning, partial);
 }
 
-/// The chip under the bar that opens the roster: `3 subagents`, `1 of 3
-/// running`, `1 needs you` (tinted), `1 of 3 failed`; for a session followed
-/// through its log `6 running` (the total is in the sheet) or `66+ subagents`
-/// (the `+`: only the end of the log is read). The index of
-/// every subagent of the session, for an agent that talks ACP (their
-/// [SubagentRun]s) and for one followed through its log (the observed
-/// roster). Takes no room without subagents; the bar places it.
+_ChipSnap _chipSnap(AgentSessionView s) => _ChipSnap(
+  s.subagentSummary,
+  blockedRunIds(s.state).length,
+  // A log-followed session has no runs: its words are as live as its link.
+  s.subagents.isNotEmpty ? s.link == AgentLink.live : runsAreLive(s.state, linkLive: s.link == AgentLink.live),
+  s.subagents.length,
+  s.subagents.where((e) => e.state == SubagentState.running).length,
+  s.earlier != EarlierHistory.none,
+);
+
+/// What the roster's way in says: `3 subagents`, `1 of 3 running`, `1 needs
+/// you`, `1 of 3 failed`; for a session followed through its log `6 running`
+/// (the total is in the sheet) or `66+ subagents` (the `+`: only the end of
+/// the log is read). [loud] when it needs the person or something failed.
+/// Null without subagents.
+({String label, bool loud, bool failed})? _chipWords(_ChipSnap v) {
+  final observed = v.observedTotal > 0;
+  final total = observed ? v.observedTotal : v.summary.total;
+  if (total == 0) return null;
+  final running = observed ? v.observedRunning : v.summary.active;
+  if (!observed && v.live && v.blocked > 0) return (label: needYou(v.blocked), loud: true, failed: false);
+  if (running > 0 && v.live) {
+    return (label: observed ? '$running running' : '$running of $total running', loud: false, failed: false);
+  }
+  if (!observed && v.summary.failed > 0) {
+    return (label: '${v.summary.failed} of $total failed', loud: true, failed: true);
+  }
+  final label = observed ? '$total${v.partial ? '+' : ''} ${plural(total, 'subagent')}' : countOf(total, 'subagent');
+  return (label: label, loud: false, failed: false);
+}
+
+/// The chip under the bar that opens the roster, the index of every subagent
+/// of the session, for an agent that talks ACP (their [SubagentRun]s) and for
+/// one followed through its log (the observed roster). Under the bar it shows
+/// only when a subagent needs the person or failed ([attentionOnly]): a
+/// count of running subagents took a row of every busy chat, and the ⋯ sheet
+/// holds it ([SubagentsOption]; owner, 2026-12-17). Takes no room otherwise.
 class SubagentsChip extends StatelessWidget {
-  const SubagentsChip({super.key, required this.session});
+  const SubagentsChip({super.key, required this.session, this.attentionOnly = false});
 
   final AgentSessionView session;
+  final bool attentionOnly;
 
   @override
   Widget build(BuildContext context) => SessionSelect<_ChipSnap>(
     session: session,
-    select: (s) => _ChipSnap(
-      s.subagentSummary,
-      blockedRunIds(s.state).length,
-      // A log-followed session has no runs: its words are as live as its link.
-      s.subagents.isNotEmpty ? s.link == AgentLink.live : runsAreLive(s.state, linkLive: s.link == AgentLink.live),
-      s.subagents.length,
-      s.subagents.where((e) => e.state == SubagentState.running).length,
-      s.earlier != EarlierHistory.none,
-    ),
+    select: _chipSnap,
     builder: (context, v) {
       final ds = context.ds;
-      final observed = v.observedTotal > 0;
-      final total = observed ? v.observedTotal : v.summary.total;
-      if (total == 0) return const SizedBox.shrink();
-      final running = observed ? v.observedRunning : v.summary.active;
-      Color? tint;
-      String label;
-      if (!observed && v.live && v.blocked > 0) {
-        label = needYou(v.blocked);
-        tint = ds.blockedText;
-      } else if (running > 0 && v.live) {
-        label = observed ? '$running running' : '$running of $total running';
-      } else if (!observed && v.summary.failed > 0) {
-        label = '${v.summary.failed} of $total failed';
-        tint = ds.dangerText;
-      } else {
-        label = observed ? '$total${v.partial ? '+' : ''} ${plural(total, 'subagent')}' : countOf(total, 'subagent');
-      }
+      final words = _chipWords(v);
+      if (words == null || (attentionOnly && !words.loud)) return const SizedBox.shrink();
+      final tint = !words.loud
+          ? null
+          : words.failed
+          ? ds.dangerText
+          : ds.blockedText;
       return Padding(
         padding: const EdgeInsets.only(bottom: Gap.hair),
         child: AppChip(
-          label: label,
+          label: words.label,
           tint: tint,
           leading: Icon(HerdrIcons.agents, size: IconSize.inline, color: tint ?? ds.textSecondary),
           onTap: () => showSubagents(context, session),
         ),
+      );
+    },
+  );
+}
+
+/// The roster's row in the session's ⋯ sheet: `Subagents`, with what the
+/// chip would say. Takes no room without subagents. [onTap] closes the sheet
+/// first.
+class SubagentsOption extends StatelessWidget {
+  const SubagentsOption({super.key, required this.session, required this.onTap});
+
+  final AgentSessionView session;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SessionSelect<_ChipSnap>(
+    session: session,
+    select: _chipSnap,
+    builder: (context, v) {
+      final words = _chipWords(v);
+      if (words == null) return const SizedBox.shrink();
+      return SheetActionRow(
+        action: SheetAction(label: 'Subagents \u00b7 ${words.label}', icon: HerdrIcons.agents, onTap: onTap),
+        onTap: onTap,
       );
     },
   );

@@ -63,8 +63,16 @@ Future<void> settle(WidgetTester tester, [int ms = 400]) async {
   await tester.pump(Duration(milliseconds: ms));
 }
 
+/// The background sheet: from the strip when it shows, else from the ⋯
+/// sheet's row (while a turn runs and nothing waits, the strip is hidden).
 Future<void> openSheet(WidgetTester tester) async {
-  await tester.tap(find.byType(BackgroundStrip));
+  if (stripIcon.evaluate().isEmpty) {
+    await tester.tap(find.byTooltip('Session options'));
+    await settle(tester);
+    await tester.tap(find.byType(BackgroundOption));
+  } else {
+    await tester.tap(find.byType(BackgroundStrip));
+  }
   await settle(tester);
 }
 
@@ -97,13 +105,16 @@ void main() {
       expect(stripIcon, findsNothing);
     });
 
-    testWidgets('turn runs, 2 running: one line', (tester) async {
+    testWidgets('turn runs, 2 running: no strip, the count is in the ⋯ sheet', (tester) async {
       final session = working();
       session.backgroundWork = work([task('bg_1'), task('bg_2')], wakes: true, label: 'omp');
       await pump(tester, session);
-      expect(find.text('2 running in background'), findsOneWidget);
-      expect(find.textContaining('continues by itself'), findsNothing, reason: 'the turn runs: nothing to promise yet');
+      expect(stripIcon, findsNothing, reason: 'a busy chat keeps its room');
       expect(find.text('Send', skipOffstage: false), findsNothing);
+
+      await tester.tap(find.byTooltip('Session options'));
+      await settle(tester);
+      expect(find.text('Background \u00b7 2 running'), findsOneWidget);
     });
 
     testWidgets('waiting and it wakes: two lines, the second is the consequence; Send, not Stop', (tester) async {
@@ -147,17 +158,17 @@ void main() {
     });
 
     testWidgets('it rebuilds for the work, the waiting flag and the link, not for every notification', (tester) async {
-      final session = working();
+      final session = idle();
       session.backgroundWork = work([task('bg_1')]);
       await pump(tester, session);
       final before = tester.element(find.byType(BackgroundStrip)).widget;
       session.update((s) => s); // a notification that changes nothing the strip reads
       await tester.pump();
       expect(tester.element(find.byType(BackgroundStrip)).widget, same(before));
-      expect(find.text('1 running in background'), findsOneWidget);
+      expect(find.text('1 job running'), findsOneWidget);
       session.setBackground(work([task('bg_1'), task('bg_2')]));
       await tester.pump();
-      expect(find.text('2 running in background'), findsOneWidget);
+      expect(find.text('2 jobs running'), findsOneWidget);
     });
 
     testWidgets('one semantics node: what it is, how many, how to open it', (tester) async {

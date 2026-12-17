@@ -5,7 +5,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/repositories/agent_session.dart';
-import 'package:herdr_mobile/data/models/herdr_models.dart' show AgentStatus;
 import 'package:herdr_mobile/ui/core/kit.dart';
 import 'package:herdr_mobile/ui/features/agent_session/agent_session_screen.dart';
 import 'package:herdr_mobile/ui/features/agent_session/permission_dock.dart';
@@ -113,9 +112,11 @@ void main() {
       session.setLink(AgentLink.reconnecting, error: 'The link dropped.');
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(PermissionPanel), findsNothing);
-      final waiting = find.descendant(of: find.byType(StatusStrip), matching: find.byType(StatusGlyph));
+      final waiting = find.descendant(
+        of: find.byType(StatusStrip),
+        matching: find.textContaining('Needs you', findRichText: true),
+      );
       expect(waiting, findsOneWidget, reason: 'the dock is not silently empty');
-      expect(tester.widget<StatusGlyph>(waiting).status, AgentStatus.blocked);
 
       session
         ..setLink(AgentLink.live)

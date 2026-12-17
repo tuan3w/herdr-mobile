@@ -256,7 +256,7 @@ class _BatchSheetState extends State<BatchSheet> {
   static String _sentence(String reason) => '${reason[0].toUpperCase()}${reason.substring(1)}';
 }
 
-/// One target in a batch or close sheet: status shape, title, `agent · machine`, the
+/// One target in a batch or close sheet: title, `agent · machine`, the
 /// status in words, and (skipped) why. Read as one line of speech.
 class BatchTargetRow extends StatelessWidget {
   const BatchTargetRow({super.key, required this.target, required this.noteColor, this.note});
@@ -275,13 +275,6 @@ class BatchTargetRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: Gap.hair),
-              child: ExcludeSemantics(
-                child: StatusGlyph(status: status, size: IconSize.bar, blankIdle: true),
-              ),
-            ),
-            const SizedBox(width: Gap.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

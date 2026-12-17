@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/models/herdr_models.dart' show AgentStatus;
 import '../../../data/repositories/agent_screens.dart';
 import '../../../data/repositories/attention_set.dart';
 import '../../../data/repositories/fleet_repository.dart';
@@ -143,13 +144,17 @@ class _SwitcherSheet extends StatelessWidget {
       PaneItem(:final row) => row.stale,
       SessionItem(:final session) => !AttentionSet.sessionReachable(session),
     };
+    final status = statusOfItem(item);
     return ListRow(
       key: ValueKey(item.agent),
       title: _titleOf(item),
       subtitle: subtitle,
-      leading: StatusGlyph(status: statusOfItem(item), size: IconSize.lead, blankIdle: true),
       dim: stale,
-      trailing: here ? Text('Here', style: Type.label.copyWith(color: ds.textMuted)) : null,
+      trailing: here
+          ? Text('Here', style: Type.label.copyWith(color: ds.textMuted))
+          : status == AgentStatus.idle
+          ? null
+          : StatusWord(status: status, dim: stale),
       onTap: here ? null : () => _go(context, item.agent),
     );
   }

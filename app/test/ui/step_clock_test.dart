@@ -1,9 +1,8 @@
-// Nothing in the app animates on a timer except the elapsed-time labels: a
-// working agent's glyph is a still half ring, and the shared clock runs only
-// for labels that are mounted, visible and in the foreground.
+// Nothing in the app animates on a timer except the elapsed-time labels: the
+// shared clock runs only for labels that are mounted, visible and in the
+// foreground.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:herdr_mobile/data/models/herdr_models.dart';
 import 'package:herdr_mobile/ui/core/kit.dart';
 import 'package:herdr_mobile/ui/support/step_clock.dart';
 
@@ -18,47 +17,6 @@ void main() {
   tearDown(() {
     // A leaked lease would keep a timer alive for every later test.
     expect(StepClock.minute.leases, 0, reason: 'minute clock lease leaked');
-  });
-
-  group('status glyphs', () {
-    testWidgets('no status animates when built: no clock, no running animation', (tester) async {
-      for (final status in AgentStatus.values) {
-        await _pump(tester, StatusGlyph(key: ValueKey(status), status: status, size: 22));
-        expect(StepClock.minute.leases, 0, reason: '$status');
-        expect(tester.binding.transientCallbackCount, 0, reason: '$status must be still');
-      }
-    });
-
-    testWidgets('a working glyph is still across time', (tester) async {
-      await _pump(tester, const StatusGlyph(status: AgentStatus.working, size: 22));
-      expect(tester.binding.transientCallbackCount, 0);
-      await tester.pump(const Duration(seconds: 2));
-      expect(tester.binding.transientCallbackCount, 0);
-    });
-
-    testWidgets('a changed status settles once and the ticker stops', (tester) async {
-      await _pump(tester, const StatusGlyph(status: AgentStatus.working, size: 22));
-      await _pump(tester, const StatusGlyph(status: AgentStatus.blocked, size: 22));
-      expect(tester.binding.transientCallbackCount, greaterThan(0), reason: 'the draw-in is running');
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(tester.binding.transientCallbackCount, 0, reason: 'and it ends');
-    });
-
-    testWidgets('reduced motion changes the status without a draw-in', (tester) async {
-      Future<void> pump(AgentStatus s) => tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark(),
-          builder: (context, child) =>
-              MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: child!),
-          home: Scaffold(
-            body: Center(child: StatusGlyph(status: s, size: 22)),
-          ),
-        ),
-      );
-      await pump(AgentStatus.working);
-      await pump(AgentStatus.done);
-      expect(tester.binding.transientCallbackCount, 0);
-    });
   });
 
   group('StepClock', () {

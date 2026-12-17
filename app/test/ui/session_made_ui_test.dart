@@ -7,18 +7,15 @@ import 'dart:typed_data';
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/data/acp/acp_models.dart';
-import 'package:herdr_mobile/data/acp/session_made.dart' show MadeKind;
 import 'package:herdr_mobile/data/acp/background/background_work.dart';
 import 'package:herdr_mobile/data/acp/session_state.dart';
 import 'package:herdr_mobile/data/models/machine_profile.dart';
 import 'package:herdr_mobile/data/models/remote_file.dart';
 import 'package:herdr_mobile/data/models/web_bridge.dart';
-import 'package:herdr_mobile/data/observed/observed_contracts.dart' show SubagentInfo;
-import 'package:herdr_mobile/data/repositories/agent_session.dart' show MadeReach, SubagentEntry, SubagentState;
+import 'package:herdr_mobile/data/repositories/agent_session.dart' show MadeReach;
 import 'package:herdr_mobile/data/repositories/fleet_repository.dart';
 import 'package:herdr_mobile/data/repositories/machine_connection.dart';
 import 'package:herdr_mobile/data/services/herdr_api.dart';
@@ -146,6 +143,14 @@ void main() {
     await _settle(tester);
   }
 
+  /// The Made sheet, through the session's ⋯ options: the bar has no Made chip.
+  Future<void> openMade(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Session options'));
+    await _settle(tester);
+    await tester.tap(find.text('Made in this session'));
+    await _settle(tester);
+  }
+
   setUp(() {
     transport = FakeTransport();
     fs = FakeFs()..addFile('/home/dev/payments-api/reports/q3.html', '<h1>q3</h1>');
@@ -191,18 +196,13 @@ void main() {
       if (c == 'made.verify') c,
   ];
 
-  testWidgets('a session that has put nothing on the web has no chip', (tester) async {
-    await pumpBar(tester, session([_say('Refactored the ledger, no pages.')]));
-    expect(find.text('Made'), findsNothing);
-  });
-
   group('session options', () {
     Future<void> openOptions(WidgetTester tester) async {
       await tester.tap(find.byTooltip('Session options'));
       await _settle(tester);
     }
 
-    testWidgets('with nothing made the chip is absent but the way in stays, dimmed with its reason', (tester) async {
+    testWidgets('with nothing made the way in stays, dimmed with its reason', (tester) async {
       await pumpBar(tester, session([_say('Refactored the ledger, no pages.')]));
       await openOptions(tester);
       expect(find.text('Made in this session'), findsOneWidget);
@@ -213,7 +213,7 @@ void main() {
       expect(find.text('Nothing made yet'), findsOneWidget, reason: 'an inert row opens nothing');
     });
 
-    testWidgets('once something is made the row opens the same sheet as the chip', (tester) async {
+    testWidgets('once something is made the row opens the Made sheet', (tester) async {
       await pumpBar(
         tester,
         session([_say('Serving http://localhost:5173/'), _wrote('/home/dev/payments-api/reports/q3.html')]),
@@ -245,39 +245,6 @@ void main() {
     });
   });
 
-  testWidgets('the chip counts what the transcript holds, and a new link appears in it', (tester) async {
-    final s = session([_say('Serving http://localhost:5173/'), _wrote('/home/dev/payments-api/reports/q3.html')]);
-    await pumpBar(tester, s);
-    expect(find.text('Made'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
-
-    s.update((st) => AgentSessionState('s', items: [...st.items, _say('and http://localhost:8000/docs')]));
-    await _settle(tester);
-    expect(find.text('3'), findsOneWidget);
-  });
-
-  testWidgets('a session of only links says Made with no count, and reads as its links, not 0 items made', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await pumpBar(tester, session([_say('see https://wandb.ai/me/p')], key: 'm/only-links'));
-
-    expect(find.text('Made'), findsOneWidget);
-    expect(find.text('0'), findsNothing, reason: 'a link is said, not made: no count to show');
-    expect(tester.getSemantics(find.text('Made')).label, '1 link');
-    expect(find.bySemanticsLabel('0 items made'), findsNothing);
-    handle.dispose();
-  });
-
-  testWidgets('a session with one made page still reads 1 item made', (tester) async {
-    final handle = tester.ensureSemantics();
-    await pumpBar(tester, session([_wrote('/home/dev/payments-api/reports/q3.html')], key: 'm/one-page'));
-
-    expect(find.text('1'), findsOneWidget);
-    expect(tester.getSemantics(find.text('Made')).label, '1 item made');
-    handle.dispose();
-  });
-
   testWidgets('the sheet lists them newest first; a server says what the machine says about its port', (tester) async {
     final s = session([
       _say('Serving http://localhost:5173/'),
@@ -304,7 +271,7 @@ void main() {
       ),
     );
     await pumpBar(tester, s);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
 
     expect(find.text('Made in this session'), findsOneWidget);
@@ -325,7 +292,7 @@ void main() {
     final s = session([_say('Serving http://localhost:5173/app'), _wrote('/home/dev/payments-api/reports/q3.html')]);
     await pumpBar(tester, s);
 
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     await tapChip(tester, 'Apps');
     await _settle(tester);
@@ -358,7 +325,7 @@ void main() {
   testWidgets('a page the agent named that isn’t on the machine says so', (tester) async {
     final s = session([_say('I wrote reports/gone.html for you.')]);
     await pumpBar(tester, s);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
 
     await tester.tap(find.text('gone.html'));
@@ -386,7 +353,7 @@ void main() {
     final s = session([_say('Serving http://localhost:5173/')]);
     s.setBackground(runningVite());
     await pumpBar(tester, s);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
 
     expect(find.text('vite --port 5173'), findsOneWidget, reason: 'the task still names the app');
@@ -412,7 +379,7 @@ void main() {
     );
     machineSays(up: {5173});
     await pumpBar(tester, s);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
 
     expect(find.text('App on port 5173'), findsOneWidget);
@@ -430,7 +397,7 @@ void main() {
     ]);
     machineSays(up: {5173}, gone: {'old.html'});
     await pumpBar(tester, s);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
 
     expect(find.text('old.html'), findsOneWidget, reason: 'never silently dropped');
@@ -451,7 +418,7 @@ void main() {
     ]);
     machineSays(gone: {'plan.md'});
     await pumpBar(tester, s);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     expect(verifies(), hasLength(1));
     expect(find.textContaining('File is gone'), findsNothing);
@@ -468,7 +435,7 @@ void main() {
     final s = session([_say('Serving http://localhost:5173/')]);
     machineSays(up: {5173});
     await pumpBar(tester, s);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     expect(watching, 1);
     expect(cancelled, 0);
@@ -484,7 +451,7 @@ void main() {
     final s = session([_say('Serving http://localhost:5173/')]);
     machineSays(up: {5173});
     await pumpBar(tester, s);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     expect(find.text('Running'), findsOneWidget);
 
@@ -505,7 +472,7 @@ void main() {
   testWidgets('rows do not move while the sheet is open; a link that arrives is there the next time', (tester) async {
     final s = session([_say('Serving http://localhost:5173/'), _say('API http://localhost:8000/docs')]);
     await pumpBar(tester, s);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     final before = tester.getTopLeft(find.text('App on port 5173')).dy;
 
@@ -527,7 +494,7 @@ void main() {
 
     await tester.tapAt(const Offset(200, 20));
     await _settle(tester);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     expect(find.text('App on port 6006'), findsOneWidget);
     expect(find.text('/x'), findsOneWidget, reason: 'a page of an app is a chip under it, not a row of its own');
@@ -541,7 +508,7 @@ void main() {
   testWidgets('a port that isn’t a web server isn’t opened from the list, and says why', (tester) async {
     final s = session([_say('The database is on http://localhost:5432/ and Docker on localhost:2375')]);
     await pumpBar(tester, s);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     expect(find.text('Port 5432 · not a web page'), findsOneWidget);
     expect(find.text('Port 2375 · not a web page'), findsOneWidget);
@@ -562,7 +529,7 @@ void main() {
     final s = session([_wrote('/home/dev/payments-api/reports/q3.html')]);
     transport.fs = null;
     await pumpBar(tester, s);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     expect(find.text('Files are not available on this machine'), findsOneWidget);
   });
@@ -570,7 +537,7 @@ void main() {
   testWidgets('a tap shows the page’s screen at once, while the connection is made', (tester) async {
     final s = session([_say('Serving http://localhost:5173/')]);
     await pumpBar(tester, s);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     final gate = Completer<void>();
     transport.webGate = gate;
@@ -589,60 +556,10 @@ void main() {
   testWidgets('a name that hides itself is shown with its characters made visible', (tester) async {
     final s = session([_wrote('/home/dev/payments-api/safe\u202Egpj.html')]);
     await pumpBar(tester, s);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     expect(find.textContaining('\u202E'), findsNothing);
     expect(find.textContaining('U+202E'), findsOneWidget);
-  });
-
-  testWidgets('beside the subagents chip on a small phone, the Made chip wraps under it instead of shrinking it', (
-    tester,
-  ) async {
-    final s = session([_say('Serving http://localhost:5173/')])
-      ..observed = true
-      ..roster = const [
-        SubagentEntry(
-          info: SubagentInfo(name: 'PongReply'),
-          state: SubagentState.running,
-        ),
-        SubagentEntry(
-          info: SubagentInfo(name: 'Other'),
-          state: SubagentState.finished,
-        ),
-      ];
-    tester.view.physicalSize = const Size(320, 640) * 2;
-    tester.view.devicePixelRatio = 2;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.dark(),
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.6)),
-          child: child!,
-        ),
-        home: Scaffold(body: SessionBar(session: s)),
-      ),
-    );
-    await _settle(tester);
-
-    expect(tester.takeException(), isNull);
-    final subagents = tester.getRect(find.text('1 running'));
-    final web = tester.getRect(find.text('Made'));
-    expect(web.right, lessThanOrEqualTo(320));
-    // Whole words, not an ellipsis: never a pixel width, which depends on the
-    // fonts. Fonts are per engine, and files that load Inter change them for
-    // the files sharing the engine (--experimental-faster-testing).
-    expect(
-      tester.renderObject<RenderParagraph>(find.text('1 running')).didExceedMaxLines,
-      isFalse,
-      reason: 'its words are whole',
-    );
-    expect(find.text('1 running'), findsOneWidget);
-    expect(
-      web.top >= subagents.bottom - 1 || web.left >= subagents.right,
-      isTrue,
-      reason: 'beside it or under it, never over it',
-    );
   });
 
   // ---- kinds, tabs, the picture grid ----
@@ -691,7 +608,7 @@ void main() {
 
   Future<void> openSheet(WidgetTester tester, FakeAgentSession s, {Size size = const Size(412, 892)}) async {
     await pumpBar(tester, s, size: size);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     // Thumbnails decode on the engine's real clock.
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
@@ -732,7 +649,7 @@ void main() {
     onMachine(['$base/reports/one.html']);
     await openSheet(tester, session([page('one.html'), page('two.html')]));
 
-    expect(find.byType(AppChip), findsNWidgets(1), reason: 'only the Made chip behind the sheet');
+    expect(find.byType(AppChip), findsNothing, reason: 'no tabs');
     expect(find.text('Pages'), findsNothing);
     expect(find.text('one.html'), findsOneWidget);
     expect(find.text('two.html'), findsOneWidget);
@@ -789,18 +706,18 @@ void main() {
   });
 
   testWidgets(
-    'Apps is a chip that lists them; its dot shows only while one runs; the sheet never opens on it when something else exists',
+    'Apps is a chip that lists them; its row says Running only while one runs; the sheet never opens on it when something else exists',
     (tester) async {
       machineSays();
       final s = session(mixed(), key: 'm/servers');
       await openSheet(tester, s);
       expect(find.text('Apps'), findsOneWidget);
       expect(find.text('App on port 5173'), findsNothing, reason: 'opens on the pictures, the newest kind');
-      expect(find.byType(LiveDot), findsNothing, reason: 'nothing runs');
 
       await tapChip(tester, 'Apps');
       await _settle(tester);
       expect(find.text('App on port 5173'), findsOneWidget);
+      expect(find.textContaining('Running'), findsNothing, reason: 'nothing runs');
       expect(find.text('d.png'), findsNothing);
       expect(
         tester.getTopLeft(find.text('Apps')).dy,
@@ -815,8 +732,7 @@ void main() {
         'closed': <Object?>[],
       });
       await _settle(tester);
-      expect(find.byType(LiveDot), findsNWidgets(2), reason: 'the row’s dot and the chip’s');
-      expect(find.descendant(of: find.byType(Segmented<MadeKind>), matching: find.byType(LiveDot)), findsOneWidget);
+      expect(find.textContaining('Running'), findsOneWidget);
     },
   );
 
@@ -863,7 +779,7 @@ void main() {
     await _settle(tester);
     await closeSheet(tester);
 
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     expect(find.text('plan.md'), findsOneWidget, reason: 'Docs again, though pictures are newest');
     await closeSheet(tester);
@@ -879,7 +795,7 @@ void main() {
       ),
     );
     await _settle(tester);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     expect(find.text('Docs'), findsNothing);
     expect(find.text('d.png'), findsOneWidget);
@@ -1083,7 +999,7 @@ void main() {
     final gate = Completer<void>();
     fs.gate = gate;
     await pumpBar(tester, session([for (var i = 0; i < 30; i++) picture('s$i.png')]), size: const Size(360, 600));
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     await popSheet(tester);
 
@@ -1195,11 +1111,7 @@ void main() {
       expect(find.text('python label_server.py --port 8765'), findsOneWidget);
       expect(find.text('Port 8765 · Status unknown'), findsOneWidget);
       expect(find.text('App on port 8790'), findsOneWidget);
-      expect(
-        find.byType(AppChip),
-        findsNWidgets(1 + 3),
-        reason: 'the Made chip behind the sheet, and a chip for each of the three pages',
-      );
+      expect(find.byType(AppChip), findsNWidgets(3), reason: 'a chip for each of the three pages');
       expect(find.text('/failures'), findsOneWidget);
 
       await tester.tap(find.text('/review'));
@@ -1272,42 +1184,39 @@ void main() {
     },
   );
 
-  testWidgets(
-    'a long chat read in part: the chip says `+`, opening the sheet reads the rest, and the sheet says what it is doing',
-    (tester) async {
-      final s = session([_say('Serving http://localhost:5173/')], key: 'm/partial')..madeReachValue = MadeReach.partial;
-      await pumpBar(tester, s);
-      expect(find.text('Made 1+'), findsOneWidget);
-      expect(s.readEarlierMadeCalls, 0, reason: 'nothing is read until the person looks');
+  testWidgets('a long chat read in part: opening the sheet reads the rest, and the sheet says what it is doing', (
+    tester,
+  ) async {
+    final s = session([_say('Serving http://localhost:5173/')], key: 'm/partial')..madeReachValue = MadeReach.partial;
+    await pumpBar(tester, s);
+    expect(s.readEarlierMadeCalls, 0, reason: 'nothing is read until the person looks');
 
-      await tester.tap(find.text('Made 1+'));
-      await _settle(tester);
-      expect(s.readEarlierMadeCalls, 1);
-      expect(find.text('Only the end of this chat has been read.'), findsOneWidget);
+    await openMade(tester);
+    expect(s.readEarlierMadeCalls, 1);
+    expect(find.text('Only the end of this chat has been read.'), findsOneWidget);
 
-      s.setMadeReach(MadeReach.reading);
-      await tester.pump();
-      expect(find.text('Reading earlier history…'), findsOneWidget);
+    s.setMadeReach(MadeReach.reading);
+    await tester.pump();
+    expect(find.text('Reading earlier history…'), findsOneWidget);
 
-      s.setMadeReach(MadeReach.failed);
-      await tester.pump();
-      expect(find.textContaining('Couldn’t read the earlier part'), findsOneWidget);
-      await tester.tap(find.text('Retry'));
-      expect(s.readEarlierMadeCalls, 2);
+    s.setMadeReach(MadeReach.failed);
+    await tester.pump();
+    expect(find.textContaining('Couldn’t read the earlier part'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    expect(s.readEarlierMadeCalls, 2);
 
-      s.setMadeReach(MadeReach.whole);
-      await tester.pump();
-      expect(find.text('Reading earlier history…'), findsNothing);
-      expect(find.text('Retry'), findsNothing);
-    },
-  );
+    s.setMadeReach(MadeReach.whole);
+    await tester.pump();
+    expect(find.text('Reading earlier history…'), findsNothing);
+    expect(find.text('Retry'), findsNothing);
+  });
 
   testWidgets(
-    'nothing found yet but the chat is only read in part: the chip is there, and the sheet doesn’t say nothing came up',
+    'nothing found yet but the chat is only read in part: the sheet opens, and the sheet doesn’t say nothing came up',
     (tester) async {
       final s = session([_say('No links here.')], key: 'm/partial-empty')..madeReachValue = MadeReach.partial;
       await pumpBar(tester, s);
-      await tester.tap(find.text('Made'));
+      await openMade(tester);
       await _settle(tester);
       expect(find.text('Nothing has come up in this session yet.'), findsNothing);
       expect(find.text('Only the end of this chat has been read.'), findsOneWidget);
@@ -1335,7 +1244,7 @@ void main() {
     expect(find.text('late.md'), findsNothing);
 
     await closeSheet(tester);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     expect(find.text('late.md'), findsOneWidget, reason: 'Docs is where it was left, and now it holds the new one');
     await tapChip(tester, 'Media');
@@ -1361,7 +1270,7 @@ void main() {
       ),
     );
     await _settle(tester);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
 
     expect(tester.takeException(), isNull);
@@ -1375,7 +1284,7 @@ void main() {
     await tapChip(tester, 'Docs');
     await _settle(tester);
     await closeSheet(tester);
-    await tester.tap(find.text('Made'));
+    await openMade(tester);
     await _settle(tester);
     final docs = tester.getRect(find.text('Docs'));
     expect(docs.left, greaterThanOrEqualTo(0));

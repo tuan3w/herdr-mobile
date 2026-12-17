@@ -40,7 +40,7 @@ the app deliberately does not use.
 | --- | --- | --- |
 | Crossfade | Old fades out while new fades in, in the same spot | `AnimatedSwitcher`; the page under reduced motion |
 | Continuity transition | The before and after stay visibly connected | the folding gap (`AgentFolding`) |
-| Morph | One shape turns into another | `StatusGlyph` settle |
+| Morph | One shape turns into another | none in the app now |
 | Shared element / hero | An element travels into its new place | `Hero`; photo thumbnails into the viewer |
 | Layout animation | Size or position change animates instead of snapping | `AnimatedSize` |
 | Accordion / collapse | A section expands and collapses its height | `Collapse` |

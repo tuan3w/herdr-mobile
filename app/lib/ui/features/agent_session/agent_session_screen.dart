@@ -19,7 +19,6 @@ import '../../../data/repositories/command_source.dart';
 import '../../../data/repositories/sent_phrases.dart';
 import '../../../data/repositories/slash_usage.dart';
 import '../../../data/services/dictation.dart';
-import '../../../data/models/herdr_models.dart' show AgentStatus;
 
 import 'package:herdr_mobile/ui/core/kit.dart';
 
@@ -790,7 +789,6 @@ class _WaitsUntilLive extends StatelessWidget {
                 color: context.ds.blocked,
                 title: 'Needs you',
                 detail: 'Its request shows here once connected.',
-                leading: const StatusGlyph(status: AgentStatus.blocked, size: IconSize.row),
               ),
             ),
     ),

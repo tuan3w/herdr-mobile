@@ -147,18 +147,12 @@ final List<KitEntry> kitCatalog = [
       ),
     ),
     KitState(
-      'with icon, leading glyph, count',
+      'with icon, count',
       (c) => const Wrap(
         spacing: Gap.sm,
         children: [
           AppChip(label: 'Claude Code', icon: LucideIcons.bot, onTap: _noop),
-          AppChip(
-            label: 'Needs you',
-            leading: StatusGlyph(status: AgentStatus.blocked, size: IconSize.inline),
-            count: 3,
-            selected: true,
-            onTap: _noop,
-          ),
+          AppChip(label: 'Needs you', count: 3, selected: true, onTap: _noop),
           AppChip(label: 'Done', count: 12, onTap: _noop),
         ],
       ),
@@ -364,45 +358,22 @@ final List<KitEntry> kitCatalog = [
       ),
     ),
   ]),
-  KitEntry('StatusGlyph', KitStatus.beta, [
+  KitEntry('StatusWord', KitStatus.beta, [
     KitState(
       'every status, named',
       (c) => Wrap(
         spacing: Gap.lg,
         runSpacing: Gap.sm,
         children: [
-          for (final s in AgentStatus.values)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                StatusGlyph(status: s, size: IconSize.lead),
-                const SizedBox(width: Gap.xs),
-                Text(s.label, style: Type.label.copyWith(color: s.textColor(c.ds))),
-              ],
-            ),
+          for (final s in AgentStatus.values) StatusWord(status: s),
           // A call, run or plan step that ended without being done.
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const StatusGlyph.failed(size: IconSize.lead),
-              const SizedBox(width: Gap.xs),
-              Text('Failed', style: Type.label.copyWith(color: c.ds.dangerText)),
-            ],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const StatusGlyph.cancelled(size: IconSize.lead),
-              const SizedBox(width: Gap.xs),
-              Text('Cancelled', style: Type.label.copyWith(color: c.ds.textSecondary)),
-            ],
-          ),
+          const StatusWord.failed(),
+          const StatusWord.cancelled(),
         ],
       ),
     ),
-    KitState('stale (dim)', (c) => const StatusGlyph(status: AgentStatus.working, size: IconSize.lead, dim: true)),
+    KitState('stale (dim)', (c) => const StatusWord(status: AgentStatus.blocked, dim: true)),
   ]),
-  KitEntry('LiveDot', KitStatus.beta, [KitState('running now', (c) => const LiveDot())]),
   KitEntry('IconTile', KitStatus.beta, [
     KitState(
       'neutral and tinted',
@@ -422,7 +393,6 @@ final List<KitEntry> kitCatalog = [
     KitState(
       'agent row',
       (c) => ListRow(
-        leading: const StatusGlyph(status: AgentStatus.blocked, size: IconSize.lead),
         title: 'Fix flaky retry test',
         subtitle: 'Claude Code · build-box · herdr-mobile',
         trailing: Text('4m', style: Type.captionStrong.copyWith(color: c.ds.blockedText)),
@@ -433,7 +403,6 @@ final List<KitEntry> kitCatalog = [
     KitState(
       'long title wraps to two lines',
       (c) => ListRow(
-        leading: const StatusGlyph(status: AgentStatus.working, size: IconSize.lead),
         title: _long,
         subtitle: 'Codex · build-box',
         trailing: Text('12s', style: Type.caption.copyWith(color: c.ds.textMuted)),
@@ -441,15 +410,7 @@ final List<KitEntry> kitCatalog = [
       ),
       bleed: true,
     ),
-    KitState(
-      'Vietnamese, no tap',
-      (c) => const ListRow(
-        leading: StatusGlyph(status: AgentStatus.done, size: IconSize.lead),
-        title: _vi,
-        subtitle: 'omp · máy chủ · dự án',
-      ),
-      bleed: true,
-    ),
+    KitState('Vietnamese, no tap', (c) => const ListRow(title: _vi, subtitle: 'omp · máy chủ · dự án'), bleed: true),
   ]),
   KitEntry('PressRow', KitStatus.beta, [
     KitState(
@@ -723,12 +684,8 @@ final List<KitEntry> kitCatalog = [
   KitEntry('AppTopBar', KitStatus.beta, [
     KitState('title', (c) => AppTopBar(title: 'Session'), bleed: true),
     KitState(
-      'subtitle and glyph',
-      (c) => AppTopBar(
-        title: 'Fix flaky retry test',
-        subtitle: 'Claude Code · build-box · herdr-mobile',
-        glyph: StatusGlyph(status: AgentStatus.blocked, size: IconSize.row),
-      ),
+      'subtitle',
+      (c) => AppTopBar(title: 'Fix flaky retry test', subtitle: 'Claude Code · build-box · herdr-mobile'),
       bleed: true,
     ),
     KitState(
@@ -736,7 +693,6 @@ final List<KitEntry> kitCatalog = [
       (c) => AppTopBar(
         title: _vi,
         subtitle: 'omp · máy chủ',
-        glyph: StatusGlyph(status: AgentStatus.working, size: IconSize.row),
         actions: [
           CircleButton(icon: HerdrIcons.folder, tooltip: 'Files', onPressed: _noop),
           CircleButton(icon: LucideIcons.ellipsis, tooltip: 'More', onPressed: _noop),
@@ -810,12 +766,7 @@ final List<KitEntry> kitCatalog = [
           child: RowColumn(
             rows: [
               for (var i = 1; i <= 4; i++)
-                EntityRow(
-                  id: 'job$i',
-                  title: i == 4 ? _vi : 'cargo test --workspace #$i',
-                  subtitle: 'job · 4m',
-                  leading: const StatusGlyph(status: AgentStatus.working, size: IconSize.lead),
-                ),
+                EntityRow(id: 'job$i', title: i == 4 ? _vi : 'cargo test --workspace #$i', subtitle: 'job · 4m'),
             ],
           ),
         ),
@@ -857,12 +808,7 @@ final List<KitEntry> kitCatalog = [
     KitState(
       'regular',
       (c) => const Center(
-        child: FloatingPill(
-          leading: StatusGlyph(status: AgentStatus.blocked, size: IconSize.row),
-          label: '2 need you',
-          detail: '1 to review',
-          onTap: _noop,
-        ),
+        child: FloatingPill(label: '2 need you', detail: '1 to review', onTap: _noop),
       ),
     ),
     KitState(

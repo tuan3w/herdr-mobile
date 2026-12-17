@@ -224,7 +224,7 @@ The app speaks like the docs:
 
 The look is not Material. It is Notion-like paper in light and Linear-like ink in
 dark: flat rows, hairlines instead of elevation, type for hierarchy, one accent,
-status shown as a shape first (`StatusGlyph`), Lucide icons, press instead of ripple, and quiet motion.
+status said as a word (`StatusWord`), Lucide icons, press instead of ripple, and quiet motion.
 Everything is built from the kit in `app/lib/ui/core/`, imported through one
 barrel, `ui/core/kit.dart` (`tokens`, `motion`, `rows`, `buttons`, `sheets`,
 `bottom_stack`, `top_bar`, `toast`, …). `tool/design_lint.dart` enforces the
@@ -240,7 +240,7 @@ table below in `tool/check.sh` (`dart run ../tool/design_lint.dart` from `app/`)
 | A raw radius (`BorderRadius.circular(8)`) | `Radii.xs` / `sm` / `md` / `lg` / `pill` |
 | `Clipboard.setData` | `copyText` (`ui/core/clipboard.dart`): it stays quiet where Android confirms the copy itself |
 | A touch target under 44 dp | `PressBuilder(minTapSize: kMinTap)` |
-| Status shown only by colour | `StatusGlyph` shape plus colour |
+| Status shown only by colour | `StatusWord`: the word says it |
 | A second toast, sheet, viewer or guard system | The one in `ui/core` or `features/` |
 | `semanticLabel` that repeats visible text | Leave it null; set it only for icon-only controls |
 | A layout that jumps when an error appears | Reserved space (`LabeledField`) |

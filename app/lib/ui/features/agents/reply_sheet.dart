@@ -262,11 +262,6 @@ class _SessionAsk extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(top: Gap.hair),
-              child: StatusGlyph(status: AgentStatus.blocked, size: IconSize.lead, dim: false),
-            ),
-            const SizedBox(width: Gap.md),
             Expanded(
               child: Semantics(
                 header: true,
@@ -282,7 +277,7 @@ class _SessionAsk extends StatelessWidget {
         ),
         if (meta.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(left: IconSize.lead + Gap.md, top: Gap.hair),
+            padding: const EdgeInsets.only(top: Gap.hair),
             child: Text(
               meta,
               maxLines: 1,
@@ -483,11 +478,6 @@ class _AgentReplyState extends State<AgentReply> with TapGuardState<AgentReply>,
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: Gap.hair),
-              child: StatusGlyph(status: a.status, size: IconSize.lead, dim: false),
-            ),
-            const SizedBox(width: Gap.md),
             Expanded(
               child: Semantics(
                 header: true,
@@ -505,7 +495,7 @@ class _AgentReplyState extends State<AgentReply> with TapGuardState<AgentReply>,
         ),
         if (a.subtitle.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(left: IconSize.lead + Gap.md, top: Gap.hair),
+            padding: const EdgeInsets.only(top: Gap.hair),
             child: Text(
               a.subtitle,
               maxLines: 1,

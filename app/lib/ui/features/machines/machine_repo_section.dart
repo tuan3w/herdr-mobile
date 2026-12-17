@@ -50,7 +50,6 @@ class MachineRepoSection extends StatelessWidget {
           count: item.paneCount,
           expanded: open,
           onTap: onToggle,
-          leading: StatusGlyph(status: item.status, size: IconSize.inline, dim: !live),
           trailing: Transform.translate(
             offset: const Offset(machineDotsNudge, 0),
             child: CircleButton(

@@ -533,8 +533,8 @@ runs, a status line says what the agent is doing and for how long, and
 (`1 of 3`). `Session options` > `Session overview` shows the goal, plan,
 changed files, commands, mode and model, and context use.
 
-**Made, and the link.** The `Made` chip under the title lists what the agent
-made and shows up once there is something: `Apps` (a server and its pages, named
+**Made, and the link.** `Session options` > `Made in this session` lists what the agent
+made: `Apps` (a server and its pages, named
 by what started it, with `Running` or `Stopped` only when the machine itself says
 so (it is asked whether the port is listening, once when the sheet opens and
 live while it stays open), else `Status unknown`), `Pages`,
@@ -552,8 +552,9 @@ the agent gave of one server are chips under its row. `Copy session link`
 puts `herdr://session/<machine>/<session>` on the clipboard; opening it on this
 phone (from a note, a message, `adb`) brings that session up.
 
-**Subagents.** The `Subagents` chip says how many run (`6 running`) and opens
-the list: Running, Waiting, then Done (failed first, the newest 8, `Show N
+**Subagents.** `Session options` > `Subagents` says how many run (`6 running`)
+and opens the list; a chip under the title shows only when one needs you or
+failed. The list: Running, Waiting, then Done (failed first, the newest 8, `Show N
 more`). Each running subagent has `Ask to stop` (hold), and `Stop all` stops them
 all with one message to the agent; a tap on a row opens its conversation.
 
@@ -573,8 +574,9 @@ soon as the turn has stopped (you queued them to follow this turn; stopping it
 is going on with them). A turn that fails, or is stopped from somewhere else,
 holds them instead, with `Resume` (for an agent in a terminal the phone cannot
 tell a stop in the terminal from a finished turn, so it sends them). Work the agent started in the background
-keeps running: a strip above the message box shows it, and the `Background
-work` sheet lists each job with its own Stop (`Hold to stop`).
+keeps running: once the turn ends (or the agent waits on it) a strip above the
+message box shows it; while the turn runs it is `Session options` >
+`Background`. The `Background work` sheet lists each job with its own Stop (`Hold to stop`).
 
 **Attachments and photos.** The paperclip opens the attach sheet with three
 tabs:

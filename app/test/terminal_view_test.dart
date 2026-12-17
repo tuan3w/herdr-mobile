@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:herdr_mobile/data/models/herdr_models.dart';
 import 'package:herdr_mobile/ui/core/kit.dart';
 import 'package:herdr_mobile/ui/render/terminal/ansi.dart';
 import 'package:herdr_mobile/ui/render/terminal/terminal_cells.dart';
@@ -457,10 +456,6 @@ void main() {
       await _pump(tester, _lines(0, 203), blocked: true);
       expect(says('Needs you'), findsOneWidget);
       expect(says('3 new lines'), findsNothing);
-      final glyph = tester.widget<StatusGlyph>(
-        find.descendant(of: find.byType(TerminalView), matching: find.byType(StatusGlyph)),
-      );
-      expect(glyph.status, AgentStatus.blocked);
 
       await _pump(tester, _lines(0, 204), blocked: false);
       expect(says('Needs you'), findsNothing);
