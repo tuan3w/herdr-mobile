@@ -173,7 +173,8 @@ void main() {
       );
       expect(
         tester.getSize(find.text(prompt.question)).height,
-        lessThanOrEqualTo(2 * Type.secondaryStrong.fontSize! * Type.secondaryStrong.height! * 2 + 1),
+        // Each line's height is rounded up to a whole pixel (36.45 -> 37), so two lines may add up to 2 px.
+        lessThanOrEqualTo(2 * Type.secondaryStrong.fontSize! * Type.secondaryStrong.height! * 2 + 2),
         reason: 'with a subject the question is held to two lines',
       );
 

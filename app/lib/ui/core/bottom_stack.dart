@@ -87,7 +87,7 @@ class FloatingBarPill extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: ds.surface,
-        borderRadius: BorderRadius.circular(Radii.pill),
+        borderRadius: BorderRadius.circular(Radii.sm),
         border: Border.all(color: ds.hairline),
         boxShadow: ds.floatShadow,
       ),

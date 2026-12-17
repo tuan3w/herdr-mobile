@@ -23,14 +23,14 @@ class ProgressLine extends StatelessWidget {
     return SizedBox(
       height: height,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: ds.fill, borderRadius: BorderRadius.circular(Radii.pill)),
+        decoration: BoxDecoration(color: ds.fill, borderRadius: BorderRadius.circular(Radii.sm)),
         child: Align(
           alignment: Alignment.centerLeft,
           child: FractionallySizedBox(
             widthFactor: fraction.clamp(0.0, 1.0),
             heightFactor: 1,
             child: DecoratedBox(
-              decoration: BoxDecoration(color: ds.accent, borderRadius: BorderRadius.circular(Radii.pill)),
+              decoration: BoxDecoration(color: ds.accent, borderRadius: BorderRadius.circular(Radii.sm)),
             ),
           ),
         ),

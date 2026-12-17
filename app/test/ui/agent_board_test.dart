@@ -128,18 +128,19 @@ void main() {
   });
 
   group('watching', () {
-    testWidgets('only the card in front is watched, and scrolling past releases it', (tester) async {
+    testWidgets('only the card in front is watched, and it stays watched while the list scrolls', (tester) async {
       final h = await BoardHarness.create([
         _machine('a', [_pane(1, 'blocked'), for (var i = 2; i <= 40; i++) _pane(i, 'working')]),
       ]);
       await pumpBoard(tester, h);
 
-      expect(h.previews.openCount, 1, reason: 'the card, not 40 rows');
+      expect(h.previews.openCount, 1, reason: 'the docked card, not 40 rows');
       expect(h.previews.open['a/w1:p1'], 1);
 
       await tester.fling(find.byType(CustomScrollView).first, const Offset(0, -20000), 20000);
       await settle(tester);
-      expect(h.previews.open['a/w1:p1'], 0, reason: 'scrolled far away: no reads for it');
+      expect(h.previews.open['a/w1:p1'], 1, reason: 'the dock does not scroll away: still watched');
+      expect(h.previews.openCount, 1);
       await teardownBoard(tester, h);
       expect(h.previews.openCount, 0, reason: 'a leaked watcher reads forever');
     });
@@ -655,29 +656,31 @@ void main() {
       await teardownBoard(tester, h);
     });
 
-    testWidgets('a card that stops waiting folds away: the rows below glide up instead of jumping', (tester) async {
+    testWidgets('a card that stops waiting folds away: the list grows into its room instead of jumping', (
+      tester,
+    ) async {
       final h = await BoardHarness.create([
-        _machine('a', [_pane(1, 'blocked'), _pane(2, 'blocked')]),
+        _machine('a', [_pane(1, 'blocked'), _pane(2, 'working')]),
       ]);
       h.previews.set('a/w1:p1', ['x'], prompt: _menu);
-      h.previews.set('a/w1:p2', ['y'], prompt: _menu);
       await pumpBoard(tester, h, height: _tall);
-      double top(String title) => tester.getTopLeft(find.text(title)).dy;
+      double list() => tester.getSize(find.byType(CustomScrollView).first).height;
+      final was = list();
+      expect(find.byType(AgentCard), findsOneWidget, reason: 'docked');
 
-      final was = top('task 2');
-      h.transports['a']!.snapshot = snapshotWith([_pane(1, 'working'), _pane(2, 'blocked')], title: _title);
+      h.transports['a']!.snapshot = snapshotWith([_pane(1, 'working'), _pane(2, 'working')], title: _title);
       h.transports['a']!.emit(const {'event': 'pane.agent_status_changed'});
-      // The first frame in which task 1 has left its place.
-      for (var i = 0; i < 60 && top('task 1') < top('task 2'); i++) {
+      // The first frame in which the card has left the dock.
+      for (var i = 0; i < 60 && find.byType(AgentCard).evaluate().isNotEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
-      expect(top('task 1'), greaterThan(top('task 2')), reason: 'task 1 moved to Working');
-      final first = top('task 2');
+      expect(find.byType(AgentCard), findsNothing);
+      final first = list();
 
       await tester.pump(const Duration(milliseconds: 400));
-      final resting = top('task 2');
-      expect(resting, lessThan(was - 100), reason: 'task 2 took the place of task 1');
-      expect(first - resting, greaterThan(20), reason: 'it was still on its way: the gap closes, not snaps');
+      final resting = list();
+      expect(resting, greaterThan(was + 100), reason: 'the list took the dock\'s room');
+      expect(resting - first, greaterThan(20), reason: 'it was still on its way: the room closes, not snaps');
       await tester.pump(const Duration(seconds: 4));
       await teardownBoard(tester, h);
     });
@@ -749,7 +752,7 @@ void main() {
       ]);
       await pumpBoard(tester, h);
       final scroll = find.byType(CustomScrollView).first;
-      await tester.drag(scroll, const Offset(0, -900));
+      await tester.drag(scroll, const Offset(0, -150));
       await tester.pump(const Duration(milliseconds: 400));
       final offset = tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
       // A row clearly on screen (the first built one may be in the cache above).

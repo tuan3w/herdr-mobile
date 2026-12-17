@@ -96,9 +96,9 @@ class AppButton extends StatelessWidget {
   }
 }
 
-/// Round icon button, 40px painted (44px touch): the Notion header control. A
-/// soft tinted disc with no outline (a ring around every header icon is the
-/// loudest repeated line on a screen); [filled] false is a bare icon.
+/// Icon button, 40px painted (44px touch): a bare icon by default (the
+/// ledger's header control: no disc, the icon is the target); [filled] draws
+/// a soft tinted disc where the icon needs a ground.
 class CircleButton extends StatelessWidget {
   const CircleButton({
     super.key,
@@ -107,7 +107,7 @@ class CircleButton extends StatelessWidget {
     required this.tooltip,
     this.size = 40,
     this.active = false,
-    this.filled = true,
+    this.filled = false,
     this.onLongPress,
     this.mark = false,
     this.markLabel = '',
@@ -128,7 +128,7 @@ class CircleButton extends StatelessWidget {
   /// Toggled-on state (accent tint).
   final bool active;
 
-  /// Draw the soft disc; false for a bare icon.
+  /// Draw the soft disc; a bare icon otherwise.
   final bool filled;
 
   /// A small plain dot in the accent on the disc's corner: something behind

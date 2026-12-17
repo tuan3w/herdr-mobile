@@ -447,7 +447,7 @@ class _Bar extends StatelessWidget {
     final ds = context.ds;
     return ExcludeSemantics(
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(Radii.pill),
+        borderRadius: BorderRadius.circular(Radii.sm),
         child: SizedBox(
           height: _barHeight,
           child: Stack(

@@ -139,7 +139,8 @@ class ListRow extends StatelessWidget {
   /// A third, quieter line. Screens usually fold it into [subtitle].
   final String? subtitle2;
 
-  /// Under the texts, in their column (a board row's work line).
+  /// Under the texts, from their edge to the row's end, under [trailing] too
+  /// (a board row's work line: its ruler gets the whole width).
   final Widget? below;
   final Widget? trailing;
   final VoidCallback? onTap;
@@ -205,7 +206,6 @@ class ListRow extends StatelessWidget {
               style: Type.secondary.copyWith(color: ds.textMuted),
             ),
           ),
-        ?below,
       ],
     );
     Widget dimLeading(Widget w) => dim ? Opacity(opacity: _dimLeading, child: w) : w;
@@ -214,33 +214,49 @@ class ListRow extends StatelessWidget {
       onLongPress: onLongPress,
       semanticLabel: semanticLabel,
       padding: const EdgeInsets.symmetric(horizontal: Gap.gutter - PressRow.inset).add(padding),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Row(
-              crossAxisAlignment: leadingOnTitle ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-              children: [
-                if (leading != null) ...[
-                  if (leadingOnTitle)
-                    _TitleLineSlot(width: leadingExtent, lineHeight: titleLine, child: dimLeading(leading!))
-                  else
-                    SizedBox(
-                      width: leadingExtent,
-                      child: Center(child: dimLeading(leading!)),
-                    ),
-                  const SizedBox(width: _leadingGap),
+      child: _withBelow(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Row(
+                crossAxisAlignment: leadingOnTitle ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                children: [
+                  if (leading != null) ...[
+                    if (leadingOnTitle)
+                      _TitleLineSlot(width: leadingExtent, lineHeight: titleLine, child: dimLeading(leading!))
+                    else
+                      SizedBox(
+                        width: leadingExtent,
+                        child: Center(child: dimLeading(leading!)),
+                      ),
+                    const SizedBox(width: _leadingGap),
+                  ],
+                  Expanded(child: text),
                 ],
-                Expanded(child: text),
-              ],
+              ),
             ),
-          ),
-          if (trailing != null) ...[const SizedBox(width: Gap.md), trailing!],
-        ],
+            if (trailing != null) ...[const SizedBox(width: Gap.md), trailing!],
+          ],
+        ),
       ),
     );
     return row;
   }
+
+  Widget _withBelow(Widget main) => below == null
+      ? main
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            main,
+            Padding(
+              padding: EdgeInsets.only(left: leading == null ? 0 : leadingExtent + _leadingGap),
+              child: below,
+            ),
+          ],
+        );
 }
 
 /// Fixed-width slot whose child is centred on the first text line when it is

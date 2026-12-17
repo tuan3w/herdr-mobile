@@ -16,8 +16,12 @@ Future<void> main() async {
     ], await rootBundle.loadString('assets/fonts/HerdrSymbols-OFL.txt'));
   });
   LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(const ['Instrument Sans'], await rootBundle.loadString('assets/fonts/InstrumentSans-OFL.txt'));
-    yield LicenseEntryWithLineBreaks(const ['Martian Mono'], await rootBundle.loadString('assets/fonts/MartianMono-OFL.txt'));
+    yield LicenseEntryWithLineBreaks(const [
+      'Instrument Sans',
+    ], await rootBundle.loadString('assets/fonts/InstrumentSans-OFL.txt'));
+    yield LicenseEntryWithLineBreaks(const [
+      'Martian Mono',
+    ], await rootBundle.loadString('assets/fonts/MartianMono-OFL.txt'));
   });
   await configureSystemUi();
   await launchApp();

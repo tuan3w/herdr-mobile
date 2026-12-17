@@ -356,10 +356,17 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
       showMachine: overview.machineCount > 1,
       idleFold: idleFoldFor(layout, _seen),
     );
-    final listed = _withFolding(entries, overview);
-    // The one decision in front: docked at the bottom, under the thumb, while
-    // its row stays in Needs you. Picking hands the bottom to the batch bar.
+    // The one decision in front: docked at the bottom, under the thumb, and
+    // gone from the list so it never shows twice (a Needs you holding only it
+    // loses its header too). Picking hands the bottom to the batch bar.
     final ask = _selection.active ? null : entries.whereType<AgentLine>().where((l) => l.front).firstOrNull?.agent;
+    final listed = [
+      for (final e in _withFolding(entries, overview))
+        if (ask == null ||
+            !(e is AgentLine && e.front && e.agent.key == ask.key) &&
+                !(e is AgentHeader && e.status == AgentStatus.blocked && e.section.count == 1))
+          e,
+    ];
     final listEnd = _selection.active ? FloatingBar.listEnd(context) : (ask == null ? inset : 0) + Gap.xl;
     final indexes = entryIndexes(listed);
 
@@ -444,13 +451,10 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
           // its own height ([Collapse]): a machine dropping on a flaky radio
           // used to move every card down by the strip in one frame, and back
           // when it recovered, under the thumb.
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: Gap.gutter),
-            sliver: SliverToBoxAdapter(
-              child: Collapse(
-                open: troubled.isNotEmpty,
-                child: _ConnectionStrip(troubled: _stripFor, onShowMachines: _showMachines),
-              ),
+          SliverToBoxAdapter(
+            child: Collapse(
+              open: troubled.isNotEmpty,
+              child: _ConnectionStrip(troubled: _stripFor, onShowMachines: _showMachines),
             ),
           ),
           if (overview.agents.isEmpty && troubled.isEmpty && sessionList.isEmpty)
@@ -707,9 +711,6 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
   }
 }
 
-/// "2 offline" on a section header: rows listed as last known, whose machine
-/// or link is down. They are not in the status line's count,
-/// and nothing on the board can act on them until they are back.
 /// The ask docked under the board: the front agent's card on the amber slab,
 /// full width, over the system inset. It grows in when a question arrives and
 /// folds away when it is answered; the list above shrinks, nothing in it
@@ -722,27 +723,29 @@ class _AskDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = agent;
-    return AnimatedSize(
-      duration: Motion.of(context, Motion.expand),
-      curve: Motion.easeOut,
-      alignment: Alignment.topCenter,
-      child: a == null
-          ? const SizedBox(width: double.infinity)
-          : Theme(
-              data: Theme.of(context).copyWith(extensions: const [Ds.ask]),
-              child: ColoredBox(
-                color: Ds.ask.bg,
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-                  // A new agent in front is a new card: its guard arms again.
-                  child: AgentCard(key: ValueKey(a.key), agent: a),
-                ),
+    final dock = a == null
+        ? const SizedBox(width: double.infinity)
+        : Theme(
+            data: Theme.of(context).copyWith(extensions: const [Ds.ask]),
+            child: ColoredBox(
+              color: Ds.ask.bg,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                // A new agent in front is a new card: its guard arms again.
+                child: AgentCard(key: ValueKey(a.key), agent: a),
               ),
             ),
-    );
+          );
+    // Reduced motion: no zero-length animation (it re-dirties its own layout).
+    return Motion.reduced(context)
+        ? dock
+        : AnimatedSize(duration: Motion.expand, curve: Motion.easeOut, alignment: Alignment.topCenter, child: dock);
   }
 }
 
+/// "2 offline" on a section header: rows listed as last known, whose machine
+/// or link is down. They are not in the status line's count,
+/// and nothing on the board can act on them until they are back.
 class _OfflineNote extends StatelessWidget {
   const _OfflineNote({required this.count});
 
@@ -1106,6 +1109,7 @@ class _ConnectionStrip extends StatelessWidget {
         title: '${countOf(troubled.length, 'machine')} not connected',
         action: Icon(LucideIcons.chevronRight, size: IconSize.row, color: ds.textSecondary),
         onTap: onShowMachines,
+        band: true,
       );
     }
     final t = troubled.single;
@@ -1120,6 +1124,7 @@ class _ConnectionStrip extends StatelessWidget {
       leading: LinkDot(state: t.state),
       title: t.label,
       detail: muxDown ? '$mux isn’t running' : t.state.label,
+      band: true,
       action: switch ((t.approvalUrl, muxDown)) {
         // A sign-in link is the loudest thing on the strip: it waits for a
         // person now, so it wins over a Start that a stale muxDown may still
@@ -1201,7 +1206,7 @@ class _MachineHealth extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: _inset),
         decoration: BoxDecoration(
           color: pressed ? ds.fill : Colors.transparent,
-          borderRadius: BorderRadius.circular(Radii.pill),
+          borderRadius: BorderRadius.circular(Radii.sm),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

@@ -170,16 +170,25 @@ void main() {
         title: (id) => 'terminal ${id.split('p').last}',
       );
       final card = find.text('terminal 1');
+      expect(
+        _section('Needs you'),
+        findsNothing,
+        reason: 'one waiting agent: it is docked, the list has no section for it',
+      );
       final before = _top(tester, card);
-      final header = _top(tester, _section('Needs you'));
 
       keeper.askPermission(command: 'npm test -- --coverage\n  --watchAll=false');
       await _settle(tester);
 
-      expect(_top(tester, _section('Needs you')), header, reason: 'no section jumps above the terminal cards');
-      expect(_top(tester, card), before, reason: 'the card that waited longer keeps its place under the thumb');
-      expect(_top(tester, _row('Deploy')), greaterThan(before), reason: 'the newer wait comes after it');
+      expect(_top(tester, card), before, reason: 'the card that waited longer keeps the dock under the thumb');
+      expect(_section('Needs you'), findsOneWidget, reason: 'the newer wait is listed in a section of its own');
+      expect(
+        _top(tester, _row('Deploy')),
+        greaterThan(_top(tester, _section('Needs you'))),
+        reason: 'under its header',
+      );
       expect(_top(tester, _row('Deploy')), lessThan(_top(tester, _section('Working'))), reason: 'inside Needs you');
+      expect(_top(tester, _row('Deploy')), lessThan(before), reason: 'the list is above the dock');
       final row = _row('Deploy');
       expect(find.descendant(of: row, matching: find.text('npm test -- --coverage --watchAll=false')), findsOneWidget);
       expect(find.descendant(of: row, matching: _said('needs you, under a minute')), findsOneWidget);

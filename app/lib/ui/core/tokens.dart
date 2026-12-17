@@ -455,6 +455,16 @@ abstract final class Mono {
     fontFeatures: Type.tabular,
   );
 
+  /// A machine's name, the title of its row: a host is a fact, not prose
+  /// (Unslop's Machines). Row-sized, tracked in as Martian runs wide.
+  static const name = TextStyle(
+    fontFamily: factFamily,
+    fontSize: 16,
+    height: 1.3,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -0.4,
+  );
+
   /// The terminal preview on a board card.
   static const preview = TextStyle(
     fontFamily: monoFamily,

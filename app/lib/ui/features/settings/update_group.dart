@@ -220,7 +220,7 @@ class ClipCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ds = context.ds;
     final play = DecoratedBox(
-      decoration: BoxDecoration(color: ds.inverseSurface, borderRadius: BorderRadius.circular(Radii.pill)),
+      decoration: BoxDecoration(color: ds.inverseSurface, borderRadius: BorderRadius.circular(Radii.sm)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(Gap.sm, Gap.xs, Gap.md, Gap.xs),
         child: Row(
@@ -339,7 +339,7 @@ class _ProgressBar extends StatelessWidget {
       label: 'Download progress',
       value: '${(value * 100).floor()}%',
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(Radii.pill),
+        borderRadius: BorderRadius.circular(Radii.sm),
         child: SizedBox(
           height: _progressHeight,
           child: Stack(

@@ -171,7 +171,7 @@ class _FloatingPillState extends State<FloatingPill> with SingleTickerProviderSt
         padding: round ? EdgeInsets.zero : EdgeInsets.symmetric(horizontal: regular ? Gap.lg : Gap.md),
         decoration: BoxDecoration(
           color: pressed ? ds.fill : ds.surface,
-          borderRadius: BorderRadius.circular(Radii.pill),
+          borderRadius: BorderRadius.circular(Radii.sm),
           border: Border.all(color: ds.hairline),
           boxShadow: ds.floatShadow,
         ),

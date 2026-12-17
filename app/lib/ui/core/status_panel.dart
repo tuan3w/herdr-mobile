@@ -131,10 +131,15 @@ class StatusStrip extends StatelessWidget {
     this.leading,
     this.action,
     this.onTap,
+    this.band = false,
   });
 
   final Color color;
   final String title;
+
+  /// Full width under a page header: no wash, the page's raised surface
+  /// between hairlines, its content on the gutter (the ledger's band).
+  final bool band;
   final String? detail;
   final Widget? leading;
   final Widget? action;
@@ -154,8 +159,15 @@ class StatusStrip extends StatelessWidget {
           curve: Motion.easeOut,
           width: double.infinity,
           constraints: const BoxConstraints(minHeight: height),
-          padding: EdgeInsets.fromLTRB(StatusTint.pad, 0, action == null ? StatusTint.pad : Gap.xs, 0),
-          decoration: StatusTint.decoration(ds, color, pressed: pressed && onTap != null),
+          padding: band
+              ? const EdgeInsets.symmetric(horizontal: Gap.gutter)
+              : EdgeInsets.fromLTRB(StatusTint.pad, 0, action == null ? StatusTint.pad : Gap.xs, 0),
+          decoration: band
+              ? BoxDecoration(
+                  color: pressed && onTap != null ? ds.fill : ds.surface,
+                  border: Border.symmetric(horizontal: BorderSide(color: ds.hairline)),
+                )
+              : StatusTint.decoration(ds, color, pressed: pressed && onTap != null),
           child: Row(
             children: [
               if (leading != null) ...[ExcludeSemantics(child: leading), const SizedBox(width: 10)],

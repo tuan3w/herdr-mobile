@@ -194,7 +194,7 @@ class _MachineRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       // A machine that is switched off is quiet, not broken:
                       // a softer title, no warning colour, no dimming.
-                      style: Type.row.copyWith(color: p.enabled ? ds.text : ds.textSecondary),
+                      style: Mono.name.copyWith(color: p.enabled ? ds.text : ds.textSecondary),
                     ),
                     Padding(
                       padding: const EdgeInsets.only(top: Gap.hair),
