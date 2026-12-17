@@ -15,6 +15,7 @@ import 'start_mux_button.dart';
 import 'package:herdr_mobile/ui/core/kit.dart';
 
 import 'machine_form_screen.dart';
+import 'machine_offer.dart';
 import 'machine_removal.dart';
 import 'machine_screen.dart';
 
@@ -80,6 +81,7 @@ class MachinesScreen extends StatelessWidget {
                     itemBuilder: (_, i) =>
                         _MachineRow(key: ValueKey(connections[i].profile.id), machine: connections[i]),
                   ),
+                  const SliverToBoxAdapter(child: MachineOfferRows()),
                   SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + Gap.xl)),
                 ],
               ],

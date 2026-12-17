@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../host/host_ports.dart';
 import '../host/host_work.dart';
 import '../host/herdr_control.dart';
+import '../host/host_machines.dart';
 import '../models/herdr_models.dart';
 import '../models/machine_profile.dart';
 import '../models/places.dart';
@@ -237,6 +238,10 @@ class MachineConnection extends ChangeNotifier {
   /// feature that works while the multiplexer is down, because the helper link
   /// is up exactly then. Which one is [MachineProfile.backend], passed through.
   late final HerdrControl mux = HerdrControl(_api.transport, profile.backend);
+
+  /// The machines this computer's herdr-core knows ([HostMachines]), for the
+  /// offer to add them (`MachineOffers`).
+  late final HostMachines hostMachines = HostMachines(_api.transport);
 
   /// Whether the helper last said the multiplexer's socket is not there (the
   /// machine is reachable, it is not running). Set when a refresh fails and the

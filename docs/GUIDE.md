@@ -185,6 +185,23 @@ An agent's `Session options` has `Remove worktree` when it runs in a linked
 worktree. `Browse files` and the `+`
 (`New agent session` on that machine) are at the top.
 
+**Machines your desktop already knows.** Once a machine is connected, the app
+asks it for the machines its herdr-core lists (`hc machine ls`). If any are
+missing from the phone, Machines ends with `Add N machines from <machine>`. The
+sheet lists each one with the address the phone will use, all ticked. Machines
+reached through another machine (a ProxyJump) are listed but can't be added
+yet. The added machines are herdr-core machines and sign in with the key of the
+machine the list came from; no secret leaves the phone. A machine you untick, or
+all of them with `Skip these`, is no longer ticked: Machines ends with `N more
+machines on <machine>` to add it later. A machine with a name the phone already
+has (likely the same computer at another address), or one at a home network
+address (192.168.x, 10.x, 172.16-31.x, unreachable away from home), is
+offered unticked. A Windows
+desktop can't run the agent helper, so add one of its WSL distros: the helper
+there reads the Windows user's list and resolves each name with Windows' own
+`ssh`, and a machine at `127.0.0.1` (a distro behind a forwarded port) gets the
+address you reached the distro at.
+
 ## 4. The board
 
 ![The board](screenshots/board.png)
