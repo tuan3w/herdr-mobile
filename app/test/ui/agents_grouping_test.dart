@@ -914,6 +914,25 @@ void main() {
       expect(group.lead.key, 'b/w1:p3', reason: 'the one that waits, handed off or not');
     });
 
+    test('a group is one row until opened; a session that waits shows anyway', () {
+      final layout = boardLayout(
+        [row('w', AgentStatus.working, work: lane('l1', '1')), row('b', AgentStatus.blocked, work: lane('l2', '2'))],
+        const [],
+        attention,
+        now: noon,
+        records: {
+          m.profile.id: [base, lane('l1', '1'), lane('l2', '2')],
+        },
+      );
+      List<String> open(Set<String> groups) => [
+        for (final l in boardEntries(layout, openGroups: groups).whereType<AgentLine>())
+          if (l.open) l.agent.key,
+      ];
+      expect(open({}), ['b']);
+      final key = boardEntries(layout).whereType<WorkGroupLine>().single.group.key;
+      expect(open({key}), ['b', 'w']);
+    });
+
     test('a lone session on its work keeps its own row', () {
       final layout = boardLayout(
         [row('x', AgentStatus.working, work: rec('x'))],
@@ -951,7 +970,10 @@ void main() {
         attention,
         now: noon,
       );
-      final e = boardEntries(layout);
+      final e = boardEntries(
+        layout,
+        openGroups: {for (final g in layout.section(AgentStatus.idle)!.groups.values) g.key},
+      );
       final shut = [
         for (final l in e)
           if (l is AgentLine && !l.open) l.agent.key,

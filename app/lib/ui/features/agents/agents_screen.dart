@@ -202,6 +202,11 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
 
   void _toggleIdle() => setState(() => _idleOpen = !_idleOpen);
 
+  /// Work groups whose session rows the person opened, by [WorkGroup.key].
+  final Set<String> _openGroups = {};
+  void _toggleGroup(String key) =>
+      setState(() => _openGroups.contains(key) ? _openGroups.remove(key) : _openGroups.add(key));
+
   /// Reads the branches of a machine with a board row in a repo that has
   /// several open checkouts, once per machine for the app run
   /// ([MachineConnection.loadBranchesOnce]), after the frame: the rows are
@@ -352,6 +357,7 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
       idleOpen: _idleOpen,
       showMachine: overview.machineCount > 1,
       idleFold: idleFoldFor(layout, _seen),
+      openGroups: _openGroups,
     );
     // The one decision in front: docked at the bottom, under the thumb, and
     // gone from the list so it never shows twice (a Needs you holding only it
@@ -506,6 +512,8 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
                           count: g.group.count,
                           waiting: g.group.lanes.where((l) => l.state == 'waiting').length,
                           handedOff: g.group.handedOff.length,
+                          expanded: g.expanded,
+                          onToggle: () => _toggleGroup(g.group.key),
                           onTap: () => openAgentRow(context, g.group.lead, take()),
                         ),
                       ),

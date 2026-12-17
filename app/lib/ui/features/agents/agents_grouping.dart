@@ -781,10 +781,13 @@ class AgentLine extends AgentEntry {
 /// A [WorkGroup]'s header, above its rows: the work it is on, and how many
 /// sessions and lanes it holds.
 class WorkGroupLine extends AgentEntry {
-  const WorkGroupLine(this.group, {required this.open});
+  const WorkGroupLine(this.group, {required this.open, this.expanded = false});
 
   final WorkGroup group;
   final bool open;
+
+  /// Its session rows are shown ([boardEntries]'s `openGroups`).
+  final bool expanded;
 
   @override
   Key get key => ValueKey('group/${group.key}');
@@ -878,6 +881,7 @@ List<AgentEntry> boardEntries(
   bool idleOpen = false,
   bool showMachine = false,
   Set<String>? idleFold,
+  Set<String> openGroups = const {},
 }) {
   bool expanded(AgentStatus s) => s == AgentStatus.blocked || !collapsed.contains(s);
   return [
@@ -889,6 +893,7 @@ List<AgentEntry> boardEntries(
         foldOpen: idleOpen,
         fold: idleFold,
         showMachine: showMachine,
+        openGroups: openGroups,
       ),
     ],
   ];
@@ -991,6 +996,7 @@ List<AgentEntry> _sectionLines(
   required bool foldOpen,
   required bool showMachine,
   Set<String>? fold,
+  Set<String> openGroups = const {},
 }) {
   final items = section.items;
   final hidden = _folded(section, fold);
@@ -998,11 +1004,19 @@ List<AgentEntry> _sectionLines(
   final folded = foldable && !foldOpen;
   final blocked = section.status == AgentStatus.blocked;
 
-  bool shownAt(int i) => open && (!folded || !hidden.contains(i));
   WorkGroup? groupAt(int i) => switch (items[i]) {
     PaneItem(:final row) => section.groups[row.key],
     _ => null,
   };
+  bool inView(int i) => open && (!folded || !hidden.contains(i));
+  // A group is one row, as on the desktop: its sessions show when the person
+  // opens it, but one that waits for them always does (attention wins).
+  bool shownAt(int i) =>
+      inView(i) &&
+      switch ((groupAt(i), items[i])) {
+        (final g?, PaneItem(:final row)) => openGroups.contains(g.key) || row.status == AgentStatus.blocked,
+        _ => true,
+      };
 
   AgentEntry line(int i) {
     final shown = shownAt(i);
@@ -1037,7 +1051,11 @@ List<AgentEntry> _sectionLines(
   return [
     for (var i = 0; i < items.length; i++) ...[
       if (groupAt(i) case final g? when i == 0 || groupAt(i - 1) != g)
-        WorkGroupLine(g, open: [for (var j = i; j < items.length && groupAt(j) == g; j++) shownAt(j)].any((s) => s)),
+        WorkGroupLine(
+          g,
+          open: [for (var j = i; j < items.length && groupAt(j) == g; j++) inView(j)].any((s) => s),
+          expanded: openGroups.contains(g.key),
+        ),
       line(i),
     ],
     // After the section's rows, open ("Show less") or closed ("12 more idle").

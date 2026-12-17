@@ -856,6 +856,8 @@ class WorkGroupHeader extends StatelessWidget {
     this.waiting = 0,
     this.handedOff = 0,
     required this.onTap,
+    this.expanded = false,
+    this.onToggle,
   });
 
   final WorkRecord record;
@@ -871,6 +873,10 @@ class WorkGroupHeader extends StatelessWidget {
 
   /// Opens the group's lead session: the person taps the work to reach its agent.
   final VoidCallback onTap;
+
+  /// Shows or hides the group's session rows; [expanded] says which.
+  final bool expanded;
+  final VoidCallback? onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -891,6 +897,13 @@ class WorkGroupHeader extends StatelessWidget {
         if (record.branch.isNotEmpty) record.branch,
       ].join(' · '),
       below: WorkLine(record: record, machine: machine, showNow: false),
+      trailing: onToggle == null
+          ? null
+          : CircleButton(
+              icon: expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+              tooltip: expanded ? 'Hide sessions' : 'Show sessions',
+              onPressed: onToggle,
+            ),
       onTap: onTap,
       onLongPress: () => unawaited(showWorkSheet(context, machine, record.slug)),
     );
