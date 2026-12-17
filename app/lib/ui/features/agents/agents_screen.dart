@@ -393,17 +393,11 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
       machines: overview.machineCount,
       troubled: troubled.length,
     );
-    // Measured once per build with the longest "heard" the minute can grow
-    // into, so the header does not change height (and move the list) as the
-    // minutes tick.
-    final heard = heardLabel(context.read<FleetRepository>().connections);
-    final statusLines = status.lines(context, heard: heard == null ? null : _StatusLine.longestHeard);
-
     final list = AppRefresh(
       onRefresh: () async {
         await Future.wait([context.read<FleetRepository>().retryAll(), if (sessions != null) sessions.refresh()]);
       },
-      edgeOffset: SliverLargeTitle.extent(context, hasSubtitle: true, subtitleLines: statusLines),
+      edgeOffset: SliverLargeTitle.extent(context),
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -411,31 +405,21 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
             title: 'Agents',
             // The board's one status line. Steps once a minute, so "heard 3m
             // ago" grows while nothing else changes: a board that went quiet
-            // says so instead of looking live. It takes a second line rather
-            // than cut its end ("1 not connected") on a narrow phone.
+            // says so instead of looking live.
             subtitle: MinuteBuilder(
-              builder: (context, _) => Text.rich(
-                status.span(context, heard: heardLabel(context.read<FleetRepository>().connections)),
-                maxLines: statusLines,
-                overflow: TextOverflow.ellipsis,
-              ),
+              builder: (context, _) =>
+                  Text.rich(status.span(context, heard: heardLabel(context.read<FleetRepository>().connections))),
             ),
-            subtitleLines: statusLines,
-            // Scrolled, the bar keeps the chip and the two actions, and no
-            // centred `Agents` to collide with the chip (home needs no name).
-            compactTitle: false,
-            // The fleet's health, and the way to Machines: status first, a
-            // way in second.
-            leading: _MachineHealth(
-              online: overview.enabledCount - troubled.length,
-              enabled: overview.enabledCount,
-              worst: troubled.isEmpty ? null : worstLinkState(troubled.map((t) => t.state)),
-              onTap: _showMachines,
-            ),
-            // Two actions, the budget (DESIGN.md Hierarchy 6): start an agent,
+            // The fleet's health and the way to Machines, then start an agent
             // and Settings. Past sessions is a row of the `+` form, where
             // resuming is one of the ways to start.
             actions: [
+              _MachineHealth(
+                online: overview.enabledCount - troubled.length,
+                enabled: overview.enabledCount,
+                worst: troubled.isEmpty ? null : worstLinkState(troubled.map((t) => t.state)),
+                onTap: _showMachines,
+              ),
               CircleButton(icon: LucideIcons.plus, tooltip: 'New agent session', onPressed: _newSession),
               _settingsButton(),
             ],
@@ -947,10 +931,6 @@ class _StatusLine {
   final int machines;
   final int troubled;
 
-  /// The longest [heardLabel] in practice (`Elapsed.compact` past an hour),
-  /// for measuring.
-  static const longestHeard = 'heard 23h 59m ago';
-
   /// The facts in order; the needs-you count is the loud one, the review
   /// count the button.
   List<_Fact> _facts(String? heard) {
@@ -974,11 +954,11 @@ class _StatusLine {
 
   /// The line. [onReview] null: for measuring, the button as plain words of
   /// the same style and width.
-  static TextSpan _join(Ds ds, List<_Fact> facts, {int breakAt = -1, VoidCallback? onReview}) => TextSpan(
+  static TextSpan _join(Ds ds, List<_Fact> facts, {VoidCallback? onReview}) => TextSpan(
     style: Type.secondary.copyWith(color: ds.textSecondary, fontFeatures: Type.tabular),
     children: [
       for (final (i, f) in facts.indexed) ...[
-        if (i > 0) TextSpan(text: i == breakAt ? '\n' : ' · '),
+        if (i > 0) const TextSpan(text: ' · '),
         switch (f.kind) {
           _FactKind.loud => TextSpan(
             text: f.text,
@@ -1000,36 +980,11 @@ class _StatusLine {
     ],
   );
 
-  /// The line, with [heard] for this minute. When it does not fit one line
-  /// it breaks between two facts, never inside one: `2 not` / `connected`
-  /// read as two broken facts.
-  TextSpan span(BuildContext context, {required String? heard}) {
-    final ds = context.ds;
-    final facts = _facts(heard);
-    if (_fits(context, _join(ds, facts))) return _join(ds, facts, onReview: onReview);
-    var at = facts.length - 1;
-    while (at > 1 && !_fits(context, _join(ds, facts.sublist(0, at)))) {
-      at--;
-    }
-    return _join(ds, facts, breakAt: at, onReview: onReview);
-  }
-
-  /// 1, or 2 when the line does not fit the large title's width.
-  int lines(BuildContext context, {required String? heard}) => _fits(context, _join(context.ds, _facts(heard))) ? 1 : 2;
-
-  /// Whether [text] fits one line of the large title (with the header's own
-  /// text-scale cap, [kBarTextScale]).
-  static bool _fits(BuildContext context, TextSpan text) {
-    final painter = TextPainter(
-      text: text,
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: kBarTextScale),
-      maxLines: 1,
-    )..layout(maxWidth: math.max(0, MediaQuery.sizeOf(context).width - 2 * Gap.gutter));
-    final fits = !painter.didExceedMaxLines;
-    painter.dispose();
-    return fits;
-  }
+  /// The line, with [heard] for this minute. One line, cut at its end: the
+  /// header is one line (redesign 2026-12) and the machine count beside it
+  /// says what the end would.
+  TextSpan span(BuildContext context, {required String? heard}) =>
+      _join(context.ds, _facts(heard), onReview: onReview);
 }
 
 enum _FactKind { loud, quiet, review }
@@ -1169,16 +1124,12 @@ class _MachineHealth extends StatelessWidget {
 
   static const _height = 36.0;
 
-  /// From the bar's padded edge to the large title's: the mark lines up
-  /// with the title's first letter.
-  static const _inset = Gap.gutter - AppTopBar.edge;
-
   @override
   Widget build(BuildContext context) {
     final ds = context.ds;
     final state = worst ?? (enabled == 0 ? LinkState.disabled : LinkState.online);
-    final words = enabled == 0 ? 'All machines off' : '$online of ${countOf(enabled, 'machine')}';
-    final spoken = enabled == 0 ? words : '$words online';
+    final words = enabled == 0 ? 'off' : '$online/$enabled';
+    final spoken = enabled == 0 ? 'All machines off' : '$online of ${countOf(enabled, 'machine')} online';
     return PressBuilder(
       key: const ValueKey('machine-health'),
       onTap: onTap,
@@ -1190,7 +1141,7 @@ class _MachineHealth extends StatelessWidget {
         duration: Motion.pressing(pressed),
         curve: Motion.easeOut,
         height: _height,
-        padding: const EdgeInsets.symmetric(horizontal: _inset),
+        padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
         decoration: BoxDecoration(
           color: pressed ? ds.fill : Colors.transparent,
           borderRadius: BorderRadius.circular(Radii.sm),

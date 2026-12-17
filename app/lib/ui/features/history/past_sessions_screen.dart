@@ -109,7 +109,7 @@ class _BodyState extends State<_Body> {
       body: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
-          SliverLargeTitle.back(title: 'Past sessions'),
+          SliverLargeTitle(title: 'Past sessions'),
           if (vm.machines.isNotEmpty) SliverToBoxAdapter(child: _Filters(vm: vm)),
           if (vm.phase == PastPhase.ready && (vm.history?.sessions.length ?? 0) > _searchFrom)
             SliverToBoxAdapter(

@@ -528,7 +528,7 @@ class _FormState extends State<_Form> with RestorationMixin {
                   child: CustomScrollView(
                     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                     slivers: [
-                      SliverLargeTitle.back(title: _editing ? 'Edit machine' : 'Add machine'),
+                      SliverLargeTitle(title: _editing ? 'Edit machine' : 'Add machine'),
                       SliverToBoxAdapter(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,

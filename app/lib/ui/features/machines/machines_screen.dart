@@ -53,8 +53,9 @@ class _SectionsState extends State<_Sections> {
   late List<bool> _online;
 
   /// Reconnecting is still Online: it was there a moment ago and comes back on its own.
-  static bool _up(MachineConnection c) =>
-      const {LinkState.online, LinkState.reconnecting, LinkState.connecting}.contains(c.state);
+  // Only a live link: connecting and reconnecting are not online yet, and
+  // counting them said `7 of 7 online` while three were retrying.
+  static bool _up(MachineConnection c) => c.state == LinkState.online;
 
   @override
   void initState() {
@@ -91,19 +92,21 @@ class _SectionsState extends State<_Sections> {
     final ds = context.ds;
     final connections = widget.connections;
     final count = connections.length;
-    final up = [
-      for (final (i, c) in connections.indexed)
-        if (_online[i]) c,
-    ];
-    final down = [
-      for (final (i, c) in connections.indexed)
-        if (!_online[i]) c,
-    ];
+    final upCount = _online.where((u) => u).length;
     // Switched off is the person's choice, not a fault: Retry all leaves those alone.
     final stuck = [
-      for (final c in down)
-        if (c.profile.enabled) c,
+      for (final (i, c) in connections.indexed)
+        if (!_online[i] && c.profile.enabled) c,
     ];
+    // Grouped by the computer they run on (WSL distros of one PC, a Mac and
+    // its VMs), in the list's order: what fails together sits together
+    // (owner decision, redesign 2026-12). No headers when no computer holds
+    // two machines: a header per row says nothing.
+    final byComputer = <String, List<MachineConnection>>{};
+    for (final c in connections) {
+      (byComputer[c.profile.computer ?? c.profile.label] ??= []).add(c);
+    }
+    final grouped = byComputer.values.any((g) => g.length > 1);
     Widget rows(List<MachineConnection> list) => SliverList.builder(
       itemCount: list.length,
       itemBuilder: (_, i) => _MachineRow(key: ValueKey(list[i].profile.id), machine: list[i]),
@@ -112,19 +115,19 @@ class _SectionsState extends State<_Sections> {
       backgroundColor: ds.bg,
       body: AppRefresh(
         onRefresh: context.read<FleetRepository>().retryAll,
-        edgeOffset: SliverLargeTitle.extent(context, hasSubtitle: true),
+        edgeOffset: SliverLargeTitle.extent(context),
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            // A page over home, opened from its header: Back returns there.
-            SliverLargeTitle.back(
+            // A page over home, opened from its header: the back gesture returns there.
+            SliverLargeTitle(
               title: 'Machines',
               subtitle: Text(
                 count == 0
                     ? 'None yet'
-                    : down.isEmpty
+                    : upCount == count
                     ? countOf(count, 'machine')
-                    : '${up.length} of $count online',
+                    : '$upCount of $count online',
                 style: Type.secondary.copyWith(color: ds.textSecondary),
               ),
               actions: [
@@ -171,18 +174,15 @@ class _SectionsState extends State<_Sections> {
                     ),
                   ),
                 ),
-              if (up.isNotEmpty) ...[
-                SliverToBoxAdapter(
-                  child: SectionLabel(label: 'Online', count: up.length),
-                ),
-                rows(up),
-              ],
-              if (down.isNotEmpty) ...[
-                SliverToBoxAdapter(
-                  child: SectionLabel(label: 'Not connected', count: down.length),
-                ),
-                rows(down),
-              ],
+              if (!grouped)
+                rows(connections)
+              else
+                for (final MapEntry(key: computer, value: group) in byComputer.entries) ...[
+                  SliverToBoxAdapter(
+                    child: SectionLabel(label: computer, count: group.length),
+                  ),
+                  rows(group),
+                ],
               const SliverToBoxAdapter(child: MachineOfferRows()),
               SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + Gap.xl)),
             ],

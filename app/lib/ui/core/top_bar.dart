@@ -21,7 +21,7 @@ class AppBackButton extends StatelessWidget {
   );
 }
 
-/// The slim bar above a detail screen: Back, an optional status [glyph]
+/// The slim bar above a detail screen: an optional status [glyph]
 /// beside the title over one quiet [subtitle] line, and at most two trailing
 /// [actions] (⋯ included). It pads itself below the status bar.
 ///
@@ -50,7 +50,8 @@ class AppTopBar extends StatelessWidget {
     this.announceTitle = false,
   }) : assert(actions.length <= 2, 'A bar carries at most two trailing actions, ⋯ included.');
 
-  /// Defaults to [AppBackButton].
+  /// Before the title, rarely: no Back by default, Android has the back
+  /// gesture (owner decision, redesign 2026-12).
   final Widget? leading;
   final String title;
   final String? subtitle;
@@ -200,22 +201,23 @@ class AppTopBar extends StatelessWidget {
     Widget bar = Padding(
       padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: edge),
+        // With nothing before it, the title's words start on the rows' gutter
+        // (the title block pads itself by Gap.sm for its pressed tint).
+        padding: EdgeInsets.only(left: leading == null ? Gap.gutter - Gap.sm : edge, right: edge),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                leading ?? const AppBackButton(),
-                const SizedBox(width: Gap.xs),
+                if (leading case final leading?) ...[leading, const SizedBox(width: Gap.xs)],
                 Expanded(child: titleArea),
                 ...actions,
               ],
             ),
             if (bottom != null)
               Padding(
-                padding: const EdgeInsets.only(left: _titleInset),
+                padding: EdgeInsets.only(left: leading == null ? Gap.sm : _titleInset),
                 child: bottom,
               ),
           ],

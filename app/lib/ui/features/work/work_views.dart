@@ -692,7 +692,7 @@ class WorkScreen extends StatelessWidget {
           final review = all.where((r) => r.status == 'review').length;
           return CustomScrollView(
             slivers: [
-              SliverLargeTitle.back(
+              SliverLargeTitle(
                 title: 'Work',
                 subtitle: Text(
                   [

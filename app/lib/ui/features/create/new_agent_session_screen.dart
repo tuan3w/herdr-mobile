@@ -205,7 +205,7 @@ class _FormState extends State<_Form> {
         backgroundColor: ds.bg,
         body: CustomScrollView(
           slivers: [
-            SliverLargeTitle.back(title: 'New agent session'),
+            SliverLargeTitle(title: 'New agent session'),
             SliverFillRemaining(
               hasScrollBody: false,
               child: Padding(
@@ -241,7 +241,7 @@ class _FormState extends State<_Form> {
               child: CustomScrollView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [
-                  SliverLargeTitle.back(title: 'New agent session'),
+                  SliverLargeTitle(title: 'New agent session'),
                   SliverToBoxAdapter(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

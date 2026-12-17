@@ -259,11 +259,13 @@ String metaLine(FleetAgent a, {required String title, required String subtitle})
   return parts.join(' · ');
 }
 
-/// Which feature an agent works on, on the line under its title:
-/// `herdr-mobile · fix/login · omp`, the repo, the branch checked out where it
-/// works, the agent kind, then [machine]'s name when [showMachine] (the board
-/// spans several machines). Why (owner decision): rows named only by task and
-/// agent could not be told apart when one repo runs several features.
+/// Where an agent runs and which feature it works on, on the line under its
+/// title: `iki › rei · herdr-mobile · fix/login · omp`, the machine's place
+/// ([MachineProfile.place]) first when [showMachine] (the board spans several
+/// machines), then the repo, the branch checked out where it works, the agent
+/// kind. Why (owner decisions): rows named only by task and agent could not be
+/// told apart when one repo runs several features, and with several machines
+/// every row says where it lives first (redesign 2026-12, board B).
 ///
 /// The repo is herdr's name for it ([PlaceIndex.of]), else the folder's last
 /// part. The branch is what [MachineConnection.branchOf] read
@@ -284,7 +286,7 @@ String agentWhere(
   final branch = place == null ? null : machine.branchOf(place.checkoutPath);
   final checkout = branch ?? place?.checkoutName ?? '';
   final parts = <String>[];
-  for (final part in [repo, checkout, agent, if (showMachine) machine.profile.label]) {
+  for (final part in [if (showMachine) machine.profile.place, repo, checkout, agent]) {
     final p = part.trim();
     if (p.isEmpty || p == '/') continue;
     final low = p.toLowerCase();

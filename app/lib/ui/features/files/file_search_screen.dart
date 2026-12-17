@@ -119,7 +119,7 @@ class _FileSearchScreenState extends State<FileSearchScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             slivers: [
-              SliverLargeTitle.back(
+              SliverLargeTitle(
                 title: 'Search',
                 subtitle: Text(
                   _subtitle(),

@@ -1456,7 +1456,7 @@ class _LargeTitleDemo extends StatelessWidget {
         physics: const NeverScrollableScrollPhysics(),
         slivers: [
           if (back)
-            SliverLargeTitle.back(
+            SliverLargeTitle(
               title: 'build-box',
               subtitle: Text(
                 '3 agents · dev@build.example.com',
