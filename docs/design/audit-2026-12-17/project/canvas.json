@@ -1,0 +1,216 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-17T10:24:12Z"
+ },
+ "title": "herdr mobile: full audit and redesign, 2026-12-17",
+ "launch": {
+  "view": "canvas",
+  "page": "audit"
+ },
+ "pages": [
+  {
+   "id": "audit",
+   "name": "Audit"
+  },
+  {
+   "id": "screens",
+   "name": "Every screen, redesigned"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 2600,
+   "expand": "fill",
+   "page": "audit",
+   "title": "Audit"
+  },
+  "Board.dc.html": {
+   "x": 0,
+   "y": 260,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Board, by machine"
+  },
+  "Board-select.dc.html": {
+   "x": 470,
+   "y": 260,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Board, selecting"
+  },
+  "Work.dc.html": {
+   "x": 940,
+   "y": 260,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Work, five columns"
+  },
+  "Work-item.dc.html": {
+   "x": 1410,
+   "y": 260,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Work item"
+  },
+  "Chat.dc.html": {
+   "x": 0,
+   "y": 1464,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Chat, working"
+  },
+  "Chat-asked.dc.html": {
+   "x": 470,
+   "y": 1464,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Chat, asked, typing"
+  },
+  "Chat-ask.dc.html": {
+   "x": 940,
+   "y": 1464,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Chat, permission ask"
+  },
+  "Terminal.dc.html": {
+   "x": 1410,
+   "y": 1464,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Terminal"
+  },
+  "Switcher.dc.html": {
+   "x": 1880,
+   "y": 1464,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Switch agent"
+  },
+  "Session-menu.dc.html": {
+   "x": 2350,
+   "y": 1464,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Session menu"
+  },
+  "Machines.dc.html": {
+   "x": 0,
+   "y": 2668,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Machines, by host"
+  },
+  "Machine.dc.html": {
+   "x": 470,
+   "y": 2668,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Machine detail"
+  },
+  "New-agent.dc.html": {
+   "x": 940,
+   "y": 2668,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "New agent"
+  },
+  "Attach.dc.html": {
+   "x": 1410,
+   "y": 2668,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Attach"
+  },
+  "Files.dc.html": {
+   "x": 1880,
+   "y": 2668,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Files"
+  },
+  "Settings.dc.html": {
+   "x": 2350,
+   "y": 2668,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Settings"
+  },
+  "Settings-alerts.dc.html": {
+   "x": 2820,
+   "y": 2668,
+   "w": 390,
+   "h": 844,
+   "page": "screens",
+   "title": "Alerts"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Board.dc.html",
+  "Board-select.dc.html",
+  "Work.dc.html",
+  "Work-item.dc.html",
+  "Chat.dc.html",
+  "Chat-asked.dc.html",
+  "Chat-ask.dc.html",
+  "Terminal.dc.html",
+  "Switcher.dc.html",
+  "Session-menu.dc.html",
+  "Machines.dc.html",
+  "Machine.dc.html",
+  "New-agent.dc.html",
+  "Attach.dc.html",
+  "Files.dc.html",
+  "Settings.dc.html",
+  "Settings-alerts.dc.html"
+ ],
+ "notes": {
+  "row0": {
+   "x": 0,
+   "y": 20,
+   "text": "Board and work",
+   "kind": "title1",
+   "maxW": 1880,
+   "page": "screens"
+  },
+  "row1": {
+   "x": 0,
+   "y": 1224,
+   "text": "Chat, typing, terminal",
+   "kind": "title1",
+   "maxW": 2820,
+   "page": "screens"
+  },
+  "row2": {
+   "x": 0,
+   "y": 2428,
+   "text": "Machines, start, files, settings",
+   "kind": "title1",
+   "maxW": 3290,
+   "page": "screens"
+  }
+ },
+ "designSystems": []
+}
