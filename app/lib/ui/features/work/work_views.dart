@@ -256,7 +256,7 @@ class WorkStatus extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => unawaited(showWorkSheet(context, machine, r.slug)),
         child: Container(
-          margin: const EdgeInsets.fromLTRB(Gap.gutter, Gap.sm, Gap.gutter, 0),
+          margin: const EdgeInsets.only(left: Gap.gutter, top: Gap.sm, right: Gap.gutter),
           padding: const EdgeInsets.symmetric(vertical: Gap.md),
           decoration: BoxDecoration(
             border: Border.symmetric(horizontal: BorderSide(color: ds.hairline)),
@@ -274,7 +274,7 @@ class WorkStatus extends StatelessWidget {
                       head,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Type.row.copyWith(color: ds.text, fontWeight: FontWeight.w600),
+                      style: Type.row.copyWith(color: ds.text),
                     ),
                   ),
                   if (!planned) ...[const SizedBox(width: Gap.sm), prWord],
