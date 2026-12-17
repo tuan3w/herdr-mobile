@@ -112,7 +112,7 @@ Future<void> _pump(
         Provider<Notifier>.value(value: notifier ?? const NullNotifier()),
       ],
       child: MaterialApp(
-        theme: AppTheme.light(),
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
@@ -139,7 +139,7 @@ void main() {
       for (final title in ['Look', 'Agents', 'Notifications', 'Storage', 'About']) {
         expect(find.text(title), findsOneWidget, reason: title);
       }
-      expect(find.text('Theme'), findsNothing);
+      expect(find.text('Wrap long lines'), findsNothing);
       expect(find.text('Open agents as'), findsNothing);
       expect(find.text('Licenses'), findsNothing);
       expect(find.text('Update available'), findsNothing, reason: 'no newer version, no row');
@@ -148,11 +148,11 @@ void main() {
     testWidgets('opening one closes the other; tapping the open one closes it', (tester) async {
       await _pump(tester);
       await openSettingsGroup(tester, 'Look');
-      expect(find.text('Theme'), findsOneWidget);
+      expect(find.text('Wrap long lines'), findsOneWidget);
 
       await openSettingsGroup(tester, 'Agents');
       expect(find.text('Open agents as'), findsOneWidget);
-      expect(find.text('Theme'), findsNothing, reason: 'one at a time');
+      expect(find.text('Wrap long lines'), findsNothing, reason: 'one at a time');
 
       await openSettingsGroup(tester, 'Agents');
       expect(find.text('Open agents as'), findsNothing);
@@ -178,9 +178,9 @@ void main() {
       await tester.tap(find.text('Agents'));
       await tester.pump();
       await tester.pump(Motion.expand ~/ 4);
-      expect(find.text('Theme'), findsOneWidget, reason: 'still there while the space folds');
+      expect(find.text('Wrap long lines'), findsOneWidget, reason: 'still there while the space folds');
       await tester.pump(Motion.expand + const Duration(milliseconds: 30));
-      expect(find.text('Theme'), findsNothing);
+      expect(find.text('Wrap long lines'), findsNothing);
     });
 
     testWidgets('a row says whether it is open', (tester) async {
@@ -203,7 +203,7 @@ void main() {
       await tester.tap(find.text('Look'));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Theme'), findsOneWidget);
+      expect(find.text('Wrap long lines'), findsOneWidget);
       expect(tester.hasRunningAnimations, isFalse);
     });
   });
@@ -318,7 +318,7 @@ void main() {
       final u = _updater(tester);
       await u.update.check();
       await _pump(tester, update: u.update);
-      expect(find.text('Theme'), findsNothing, reason: 'every group stays closed');
+      expect(find.text('Wrap long lines'), findsNothing, reason: 'every group stays closed');
       expect(find.textContaining('Download'), findsNothing, reason: 'nothing to download before the notes');
 
       await _openSheet(tester);

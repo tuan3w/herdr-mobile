@@ -7,7 +7,7 @@
 //
 //   HISTORY_SHOTS=1 flutter test test/ui/history_shots_test.dart
 //
-// Output: $HISTORY_SHOTS_DIR (default /tmp/history_shots)/<case>-<light|dark>.png
+// Output: $HISTORY_SHOTS_DIR (default /tmp/history_shots)/<case>-dark.png
 @TestOn('vm')
 library;
 
@@ -44,15 +44,15 @@ void main() {
   const narrow = Size(320, 640);
   const dpr = 2.0;
 
-  Future<void> capture(WidgetTester tester, GlobalKey key, String name, Brightness b) async {
+  Future<void> capture(WidgetTester tester, GlobalKey key, String name) async {
     await tester.pump(const Duration(milliseconds: 400));
     final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     await tester.runAsync(() async {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      await File('$out/$name-${b.name}.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${b.name}');
+    expect(tester.takeException(), isNull, reason: name);
   }
 
   void bars(WidgetTester tester) {
@@ -83,11 +83,10 @@ void main() {
     past('s3', cwd: '/home/dev/herdr-mobile', ago: const Duration(days: 2), messages: 0),
   ]);
 
-  final cases = <String, Future<void> Function(WidgetTester tester, Brightness b, GlobalKey key)>{};
+  final cases = <String, Future<void> Function(WidgetTester tester, GlobalKey key)>{};
 
   Future<void> pastCase(
     WidgetTester tester,
-    Brightness b,
     GlobalKey key,
     String name, {
     required void Function(ScriptedSessions s) script,
@@ -100,28 +99,26 @@ void main() {
     final e = await historyEnv(machines: machines);
     script(e.sessions);
     bars(tester);
-    await pumpPast(tester, e, size: size, textScale: scale, brightness: b, cwd: cwd, boundary: key);
+    await pumpPast(tester, e, size: size, textScale: scale, cwd: cwd, boundary: key);
     await then?.call();
-    await capture(tester, key, name, b);
+    await capture(tester, key, name);
     await e.tearDown(tester);
   }
 
-  cases['past-3'] = (t, b, k) => pastCase(t, b, k, 'past-3', script: (s) => s.answers['omp'] = past3);
-  cases['past-3-narrow-large'] = (t, b, k) =>
-      pastCase(t, b, k, 'past-3-narrow-large', script: (s) => s.answers['omp'] = past3, size: narrow, scale: 1.6);
-  cases['past-machines-folder'] = (t, b, k) => pastCase(
+  cases['past-3'] = (t, k) => pastCase(t, k, 'past-3', script: (s) => s.answers['omp'] = past3);
+  cases['past-3-narrow-large'] = (t, k) =>
+      pastCase(t, k, 'past-3-narrow-large', script: (s) => s.answers['omp'] = past3, size: narrow, scale: 1.6);
+  cases['past-machines-folder'] = (t, k) => pastCase(
     t,
-    b,
     k,
     'past-machines-folder',
     script: (s) => s.answers['omp'] = past3,
     machines: const [(id: 'a', label: 'studio-mac'), (id: 'b', label: 'build-box')],
     cwd: '/home/dev/payments-api',
   );
-  cases['past-200-top'] = (t, b, k) => pastCase(t, b, k, 'past-200-top', script: (s) => s.answers['omp'] = many(200));
-  cases['past-200-scrolled'] = (t, b, k) => pastCase(
+  cases['past-200-top'] = (t, k) => pastCase(t, k, 'past-200-top', script: (s) => s.answers['omp'] = many(200));
+  cases['past-200-scrolled'] = (t, k) => pastCase(
     t,
-    b,
     k,
     'past-200-scrolled',
     script: (s) => s.answers['omp'] = many(200),
@@ -130,9 +127,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 600));
     },
   );
-  cases['past-search'] = (t, b, k) => pastCase(
+  cases['past-search'] = (t, k) => pastCase(
     t,
-    b,
     k,
     'past-search',
     script: (s) => s.answers['omp'] = many(40),
@@ -141,9 +137,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
     },
   );
-  cases['past-worst-case'] = (t, b, k) => pastCase(
+  cases['past-worst-case'] = (t, k) => pastCase(
     t,
-    b,
     k,
     'past-worst-case',
     size: narrow,
@@ -155,29 +150,26 @@ void main() {
       for (var i = 0; i < 8; i++) past('w${i + 4}', title: 'Phiên số $i', cwd: '/home/dev/thư-mục-$i'),
     ], more: true),
   );
-  cases['past-empty'] = (t, b, k) => pastCase(t, b, k, 'past-empty', script: (_) {});
-  cases['past-cannot-list'] = (t, b, k) =>
-      pastCase(t, b, k, 'past-cannot-list', script: (s) => s.answers['omp'] = remembered(const [], canList: false));
-  cases['past-cannot-reopen'] = (t, b, k) => pastCase(
+  cases['past-empty'] = (t, k) => pastCase(t, k, 'past-empty', script: (_) {});
+  cases['past-cannot-list'] = (t, k) =>
+      pastCase(t, k, 'past-cannot-list', script: (s) => s.answers['omp'] = remembered(const [], canList: false));
+  cases['past-cannot-reopen'] = (t, k) => pastCase(
     t,
-    b,
     k,
     'past-cannot-reopen',
     script: (s) => s.answers['omp'] = remembered(past3.sessions, canLoad: false),
   );
-  cases['past-loading'] = (t, b, k) =>
-      pastCase(t, b, k, 'past-loading', script: (s) => s.historyGate = Completer<void>().future);
-  cases['past-error'] = (t, b, k) => pastCase(
+  cases['past-loading'] = (t, k) =>
+      pastCase(t, k, 'past-loading', script: (s) => s.historyGate = Completer<void>().future);
+  cases['past-error'] = (t, k) => pastCase(
     t,
-    b,
     k,
     'past-error',
     script: (s) => s.historyError = const AgentHostException('omp did not answer in time.'),
   );
-  cases['past-offline'] = (t, b, k) => pastCase(t, b, k, 'past-offline', script: (_) {}, machines: const []);
-  cases['past-resuming'] = (t, b, k) => pastCase(
+  cases['past-offline'] = (t, k) => pastCase(t, k, 'past-offline', script: (_) {}, machines: const []);
+  cases['past-resuming'] = (t, k) => pastCase(
     t,
-    b,
     k,
     'past-resuming',
     script: (s) {
@@ -192,7 +184,6 @@ void main() {
 
   Future<void> continueCase(
     WidgetTester tester,
-    Brightness b,
     GlobalKey key,
     String name, {
     Size size = phone,
@@ -219,7 +210,6 @@ void main() {
       AgentSessionScreen(key: ObjectKey(session), session: session),
       size: size,
       textScale: scale,
-      brightness: b,
       boundary: key,
     );
     await tester.pump(Dwell.tapGuard);
@@ -227,17 +217,15 @@ void main() {
       await tester.tap(find.widgetWithText(AppButton, 'Continue'));
       await tester.pump(const Duration(milliseconds: 300));
     }
-    await capture(tester, key, name, b);
+    await capture(tester, key, name);
     await e.tearDown(tester);
   }
 
-  cases['continue'] = (t, b, k) => continueCase(t, b, k, 'continue');
-  cases['continue-working'] = (t, b, k) => continueCase(t, b, k, 'continue-working', tap: true);
-  cases['continue-narrow-large'] = (t, b, k) =>
-      continueCase(t, b, k, 'continue-narrow-large', size: narrow, scale: 1.6);
-  cases['continue-long-reason'] = (t, b, k) => continueCase(
+  cases['continue'] = (t, k) => continueCase(t, k, 'continue');
+  cases['continue-working'] = (t, k) => continueCase(t, k, 'continue-working', tap: true);
+  cases['continue-narrow-large'] = (t, k) => continueCase(t, k, 'continue-narrow-large', size: narrow, scale: 1.6);
+  cases['continue-long-reason'] = (t, k) => continueCase(
     t,
-    b,
     k,
     'continue-long-reason',
     size: narrow,
@@ -245,10 +233,8 @@ void main() {
   );
 
   for (final entry in cases.entries) {
-    for (final b in Brightness.values) {
-      testWidgets('${entry.key} ${b.name}', (tester) async {
-        await entry.value(tester, b, GlobalKey());
-      });
-    }
+    testWidgets(entry.key, (tester) async {
+      await entry.value(tester, GlobalKey());
+    });
   }
 }

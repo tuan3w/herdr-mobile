@@ -122,6 +122,7 @@ flutter:
     - assets/CHANGELOG.md
     # The licence of the symbol fallback font, shown in Settings > About > Licences.
     - assets/fonts/HerdrSymbols-OFL.txt
+    - assets/fonts/Geist-OFL.txt
 
   fonts:
     - family: Inter
@@ -132,6 +133,15 @@ flutter:
         - asset: assets/fonts/Inter-SemiBold.ttf
           weight: 600
         - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/Geist-Regular.ttf
+        - asset: assets/fonts/Geist-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Geist-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Geist-Bold.ttf
           weight: 700
     - family: JetBrainsMono
       fonts:

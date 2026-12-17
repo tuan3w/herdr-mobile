@@ -224,7 +224,7 @@ void main() {
         ChangeNotifierProvider<Dictation>.value(
           value: dictation,
           child: MaterialApp(
-            theme: AppTheme.light(),
+            theme: AppTheme.dark(),
             home: AgentSessionScreen(key: ObjectKey(session), session: session),
           ),
         ),
@@ -301,7 +301,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: AgentSessionScreen(key: ObjectKey(session), session: session),
         ),
       );

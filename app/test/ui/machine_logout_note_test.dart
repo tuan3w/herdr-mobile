@@ -48,7 +48,7 @@ Future<UiHarness> _show(WidgetTester tester, Multiplexer backend, Map<String, dy
         attentionSetProvider(),
       ],
       child: MaterialApp(
-        theme: AppTheme.light(),
+        theme: AppTheme.dark(),
         home: MachineScreen(machine: h.fleet.connection('box')!),
       ),
     ),

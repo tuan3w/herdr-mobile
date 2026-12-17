@@ -6,7 +6,7 @@
 //
 //   ATTACH_SHOTS=1 flutter test test/ui/attach_composer_shots_test.dart
 //
-// Output: $ATTACH_SHOTS_DIR (default /tmp/attach_shots)/<case>-<light|dark>-<w>x<h>[-x1.6].png
+// Output: $ATTACH_SHOTS_DIR (default /tmp/attach_shots)/<case>-dark-<w>x<h>[-x1.6].png
 @TestOn('vm')
 library;
 
@@ -106,8 +106,7 @@ void main() {
     WidgetTester tester,
     String name,
     FakeAgentSession session,
-    Size size,
-    Brightness brightness, {
+    Size size, {
     double scale = 1,
     double keyboard = 0,
     AttachPicker? picker,
@@ -124,9 +123,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
           child: RepaintBoundary(key: key, child: child!),
@@ -153,9 +150,9 @@ void main() {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final tag = '${size.width.toInt()}x${size.height.toInt()}${scale == 1 ? '' : '-x$scale'}';
-      await File('$out/$name-${brightness.name}-$tag.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name-$tag.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${brightness.name} $size');
+    expect(tester.takeException(), isNull, reason: '$name $size');
   }
 
   // The library cannot be read here (no plugin), so the sheet offers the
@@ -215,9 +212,9 @@ void main() {
   FakeAgentSession idle() => FakeAgentSession(state: stateWith(items: _history()));
   FakeAgentSession working() => FakeAgentSession(state: stateWith(items: _history(), turnActive: true));
 
-  final cases = <String, Future<void> Function(WidgetTester tester, Brightness b, Size size, double scale, double kb)>{
-    'idle': (tester, b, size, scale, kb) => shoot(tester, 'idle', idle(), size, b, scale: scale, keyboard: kb),
-    'sheet': (tester, b, size, scale, kb) => shoot(
+  final cases = <String, Future<void> Function(WidgetTester tester, Size size, double scale, double kb)>{
+    'idle': (tester, size, scale, kb) => shoot(tester, 'idle', idle(), size, scale: scale, keyboard: kb),
+    'sheet': (tester, size, scale, kb) => shoot(
       tester,
       'sheet-no-images',
       FakeAgentSession(
@@ -225,7 +222,6 @@ void main() {
         machine: machineWithFiles(projectFs()),
       )..imagesAccepted = false,
       size,
-      b,
       scale: scale,
       then: () async {
         await tester.tap(find.byIcon(LucideIcons.paperclip));
@@ -233,34 +229,31 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
       },
     ),
-    'working-queue-hint': (tester, b, size, scale, kb) => shoot(
+    'working-queue-hint': (tester, size, scale, kb) => shoot(
       tester,
       'working-queue-hint',
       working(),
       size,
-      b,
       scale: scale,
       keyboard: kb,
       then: () async => tester.enterText(find.byType(TextField).last, 'Then run the linter on the whole repo'),
     ),
-    'working-steer-hint': (tester, b, size, scale, kb) => shoot(
+    'working-steer-hint': (tester, size, scale, kb) => shoot(
       tester,
       'working-steer-hint',
       working()..steerable = true,
       size,
-      b,
       scale: scale,
       keyboard: kb,
       then: () async => tester.tap(find.byType(TextField).last),
     ),
-    'queued': (tester, b, size, scale, kb) {
+    'queued': (tester, size, scale, kb) {
       final session = working();
       return shoot(
         tester,
         'queued-two-one-held',
         session,
         size,
-        b,
         scale: scale,
         keyboard: kb,
         then: () async {
@@ -276,14 +269,13 @@ void main() {
         },
       );
     },
-    'attachments': (tester, b, size, scale, kb) {
+    'attachments': (tester, size, scale, kb) {
       final session = idle();
       return shoot(
         tester,
         'attachments',
         session,
         size,
-        b,
         scale: scale,
         keyboard: kb,
         picker: _Picker([_photo('IMG_2031.jpg', 0), _photo('Ảnh chụp màn hình đăng nhập sau khi sửa.jpg', 90)]),
@@ -293,7 +285,7 @@ void main() {
         },
       );
     },
-    'attachments-file': (tester, b, size, scale, kb) {
+    'attachments-file': (tester, size, scale, kb) {
       final session = FakeAgentSession(
         state: stateWith(items: _history()),
         machine: machineWithFiles(projectFs()),
@@ -304,7 +296,6 @@ void main() {
         'attachments-with-file',
         session,
         size,
-        b,
         scale: scale,
         keyboard: kb,
         picker: _Picker([_photo('IMG_2031.jpg', 0), _photo('b.jpg', 120)]),
@@ -319,19 +310,18 @@ void main() {
       );
     },
     // An agent in a terminal: Send goes into the turn, a hold keeps it here.
-    'terminal-working': (tester, b, size, scale, kb) => shoot(
+    'terminal-working': (tester, size, scale, kb) => shoot(
       tester,
       'terminal-working',
       working()
         ..observed = true
         ..steerable = true,
       size,
-      b,
       scale: scale,
       keyboard: kb,
       then: () async => tester.enterText(find.byType(TextField).last, 'Use the staging database, not prod'),
     ),
-    'terminal-queued': (tester, b, size, scale, kb) {
+    'terminal-queued': (tester, size, scale, kb) {
       final session = working()
         ..observed = true
         ..steerable = true;
@@ -340,7 +330,6 @@ void main() {
         'terminal-queued',
         session,
         size,
-        b,
         scale: scale,
         keyboard: kb,
         then: () async {
@@ -362,7 +351,7 @@ void main() {
         },
       );
     },
-    'terminal-sent': (tester, b, size, scale, kb) {
+    'terminal-sent': (tester, size, scale, kb) {
       final session = working()
         ..observed = true
         ..steerable = true
@@ -379,7 +368,6 @@ void main() {
         'terminal-sent',
         session,
         size,
-        b,
         scale: scale,
         keyboard: kb,
         then: () async {
@@ -389,7 +377,7 @@ void main() {
         },
       );
     },
-    'terminal-refused': (tester, b, size, scale, kb) {
+    'terminal-refused': (tester, size, scale, kb) {
       final session = working()
         ..observed = true
         ..steerable = true;
@@ -398,7 +386,6 @@ void main() {
         'terminal-refused',
         session,
         size,
-        b,
         scale: scale,
         keyboard: kb,
         then: () async {
@@ -411,20 +398,18 @@ void main() {
         },
       );
     },
-    'auth': (tester, b, size, scale, kb) =>
-        shoot(tester, 'auth', idle()..auth = _authNeeded, size, b, scale: scale, keyboard: kb),
+    'auth': (tester, size, scale, kb) =>
+        shoot(tester, 'auth', idle()..auth = _authNeeded, size, scale: scale, keyboard: kb),
   };
 
   const phone = Size(412, 892);
   const small = Size(320, 640);
   for (final entry in cases.entries) {
-    for (final b in Brightness.values) {
-      testWidgets('${entry.key} ${b.name} 412x892', (tester) => entry.value(tester, b, phone, 1, 0));
-    }
-    testWidgets('${entry.key} light 320x640 x1.6', (tester) => entry.value(tester, Brightness.light, small, 1.6, 0));
+    testWidgets('${entry.key} 412x892', (tester) => entry.value(tester, phone, 1, 0));
+    testWidgets('${entry.key} 320x640 x1.6', (tester) => entry.value(tester, small, 1.6, 0));
   }
   // Compact: landscape with the keyboard up.
   for (final name in ['working-queue-hint', 'attachments']) {
-    testWidgets('$name compact', (tester) => cases[name]!(tester, Brightness.light, const Size(892, 412), 1, 200));
+    testWidgets('$name compact', (tester) => cases[name]!(tester, const Size(892, 412), 1, 200));
   }
 }

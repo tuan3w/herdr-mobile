@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/ui/core/kit.dart';
 
 Widget _app(WidgetBuilder sheet) => MaterialApp(
-  theme: AppTheme.light(),
+  theme: AppTheme.dark(),
   home: Builder(
     builder: (context) => Scaffold(
       body: Center(

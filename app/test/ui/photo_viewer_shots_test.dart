@@ -1,6 +1,6 @@
 // Renders the photo viewer to PNGs under /tmp/photo_viewer_shots/ (see
 // docs/DESIGN.md "Checking a screen"): fit, zoomed, overlay and info sheet,
-// loading, errors, see-through and tiny pictures, in light and dark, at
+// loading, errors, see-through and tiny pictures, in dark, at
 // 412 x 892 and 320 x 640. Run with
 // `PHOTO_SHOTS=1 flutter test test/ui/photo_viewer_shots_test.dart`.
 import 'dart:async';
@@ -94,7 +94,6 @@ Future<void> shootAt(
   required List<PhotoItem> items,
   int index = 0,
   Size size = const Size(412, 892),
-  Brightness brightness = Brightness.light,
   Future<void> Function(WidgetTester tester, PhotoViewerState viewer)? then,
   bool waitReady = true,
   double scale = 1.5,
@@ -113,9 +112,7 @@ Future<void> shootAt(
     MaterialApp(
       key: UniqueKey(),
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+      theme: AppTheme.dark(),
       navigatorObservers: [ToastRouteObserver()],
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: AppTheme.systemBars(Theme.of(context).brightness),
@@ -204,209 +201,193 @@ void main() {
   ];
 
   for (final (label, size) in [('412x892', const Size(412, 892)), ('320x640', const Size(320, 640))]) {
-    for (final brightness in [Brightness.light, Brightness.dark]) {
-      final tag = '$label-${brightness.name}';
+    final tag = label;
 
-      testWidgets('fit with the overlay: $tag', (tester) async {
-        await shootAt(tester, 'fit-$tag', items: photos, index: 0, size: size, brightness: brightness);
-      });
+    testWidgets('fit with the overlay: $tag', (tester) async {
+      await shootAt(tester, 'fit-$tag', items: photos, index: 0, size: size);
+    });
 
-      testWidgets('portrait photo: $tag', (tester) async {
-        await shootAt(tester, 'portrait-$tag', items: photos, index: 1, size: size, brightness: brightness);
-      });
+    testWidgets('portrait photo: $tag', (tester) async {
+      await shootAt(tester, 'portrait-$tag', items: photos, index: 1, size: size);
+    });
 
-      testWidgets('zoomed 2.5x at a point, overlay shown and hidden: $tag', (tester) async {
-        await shootAt(
-          tester,
-          'zoomed-$tag',
-          items: photos,
-          index: 0,
-          size: size,
-          brightness: brightness,
-          then: (t, v) async {
-            await doubleTapAt(t, Offset(size.width * 0.72, size.height * 0.4));
-            await pumpUntil(t, () => v.model.currentEntry.sharp != null);
-            await t.pump(const Duration(milliseconds: 300));
-          },
-        );
-        await shootAt(
-          tester,
-          'zoomed-bare-$tag',
-          items: photos,
-          index: 0,
-          size: size,
-          brightness: brightness,
-          then: (t, v) async {
-            await doubleTapAt(t, Offset(size.width * 0.72, size.height * 0.4));
-            await pumpUntil(t, () => v.model.currentEntry.sharp != null);
-            await t.tapAt(Offset(size.width / 2, size.height / 2));
-            await t.pump(const Duration(milliseconds: 600));
-          },
-        );
-      });
+    testWidgets('zoomed 2.5x at a point, overlay shown and hidden: $tag', (tester) async {
+      await shootAt(
+        tester,
+        'zoomed-$tag',
+        items: photos,
+        index: 0,
+        size: size,
+        then: (t, v) async {
+          await doubleTapAt(t, Offset(size.width * 0.72, size.height * 0.4));
+          await pumpUntil(t, () => v.model.currentEntry.sharp != null);
+          await t.pump(const Duration(milliseconds: 300));
+        },
+      );
+      await shootAt(
+        tester,
+        'zoomed-bare-$tag',
+        items: photos,
+        index: 0,
+        size: size,
+        then: (t, v) async {
+          await doubleTapAt(t, Offset(size.width * 0.72, size.height * 0.4));
+          await pumpUntil(t, () => v.model.currentEntry.sharp != null);
+          await t.tapAt(Offset(size.width / 2, size.height / 2));
+          await t.pump(const Duration(milliseconds: 600));
+        },
+      );
+    });
 
-      testWidgets('info sheet: $tag', (tester) async {
-        await shootAt(
-          tester,
-          'info-$tag',
-          items: photos,
-          index: 0,
-          size: size,
-          brightness: brightness,
-          then: (t, v) async {
-            await t.tap(find.byTooltip('Photo info'));
-            await t.pumpAndSettle();
-          },
-        );
-      });
+    testWidgets('info sheet: $tag', (tester) async {
+      await shootAt(
+        tester,
+        'info-$tag',
+        items: photos,
+        index: 0,
+        size: size,
+        then: (t, v) async {
+          await t.tap(find.byTooltip('Photo info'));
+          await t.pumpAndSettle();
+        },
+      );
+    });
 
-      testWidgets('save and share sheet: $tag', (tester) async {
-        await shootAt(
-          tester,
-          'share-$tag',
-          items: photos,
-          index: 0,
-          size: size,
-          brightness: brightness,
-          then: (t, v) async {
-            await t.tap(find.byTooltip('Save or share'));
-            await t.pumpAndSettle();
-          },
-        );
-      });
+    testWidgets('save and share sheet: $tag', (tester) async {
+      await shootAt(
+        tester,
+        'share-$tag',
+        items: photos,
+        index: 0,
+        size: size,
+        then: (t, v) async {
+          await t.tap(find.byTooltip('Save or share'));
+          await t.pumpAndSettle();
+        },
+      );
+    });
 
-      testWidgets('saved toast: $tag', (tester) async {
-        await shootAt(
-          tester,
-          'saved-$tag',
-          items: photos,
-          index: 0,
-          size: size,
-          brightness: brightness,
-          then: (t, v) async {
-            await t.tap(find.byTooltip('Save or share'));
-            await t.pumpAndSettle();
-            await t.tap(find.text('Save to phone'));
-            await t.pump();
-            await t.pump(const Duration(milliseconds: 500));
-          },
-        );
-      });
+    testWidgets('saved toast: $tag', (tester) async {
+      await shootAt(
+        tester,
+        'saved-$tag',
+        items: photos,
+        index: 0,
+        size: size,
+        then: (t, v) async {
+          await t.tap(find.byTooltip('Save or share'));
+          await t.pumpAndSettle();
+          await t.tap(find.text('Save to phone'));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 500));
+        },
+      );
+    });
 
-      testWidgets('loading with progress: $tag', (tester) async {
-        final gate = Completer<void>();
-        final item = PhotoItem(
-          id: 'slow',
-          name: 'IMG_20260520_093012.jpg',
-          path: '/home/dev/Pictures/trip/IMG_20260520_093012.jpg',
-          source: _Slow(gate, 11 * 1024 * 1024, 4.2 * 1024 * 1024),
-        );
-        await shootAt(
-          tester,
-          'loading-$tag',
-          items: [item, photos[1]],
-          size: size,
-          brightness: brightness,
-          waitReady: false,
-          then: (t, v) async {
-            await t.pump(const Duration(milliseconds: 200));
-          },
-        );
-        gate.complete();
-        await tester.pump(const Duration(milliseconds: 100));
-      });
+    testWidgets('loading with progress: $tag', (tester) async {
+      final gate = Completer<void>();
+      final item = PhotoItem(
+        id: 'slow',
+        name: 'IMG_20260520_093012.jpg',
+        path: '/home/dev/Pictures/trip/IMG_20260520_093012.jpg',
+        source: _Slow(gate, 11 * 1024 * 1024, 4.2 * 1024 * 1024),
+      );
+      await shootAt(
+        tester,
+        'loading-$tag',
+        items: [item, photos[1]],
+        size: size,
+        waitReady: false,
+        then: (t, v) async {
+          await t.pump(const Duration(milliseconds: 200));
+        },
+      );
+      gate.complete();
+      await tester.pump(const Duration(milliseconds: 100));
+    });
 
-      testWidgets('loading with the thumbnail standing in: $tag', (tester) async {
-        late ui.Image thumb;
-        await tester.runAsync(() async => thumb = await paintBitmap(120, 90, hue: 20));
-        addTearDown(thumb.dispose);
-        final gate = Completer<void>();
-        final item = PhotoItem(
-          id: 'slow2',
-          name: 'IMG_20260520_093101.jpg',
-          path: '/home/dev/Pictures/trip/IMG_20260520_093101.jpg',
-          source: _Slow(gate, 11 * 1024 * 1024, 7.7 * 1024 * 1024),
-          placeholder: () => thumb.clone(),
-        );
-        await shootAt(
-          tester,
-          'loading-thumb-$tag',
-          items: [item, photos[1]],
-          size: size,
-          brightness: brightness,
-          waitReady: false,
-        );
-        gate.complete();
-        await tester.pump(const Duration(milliseconds: 100));
-      });
+    testWidgets('loading with the thumbnail standing in: $tag', (tester) async {
+      late ui.Image thumb;
+      await tester.runAsync(() async => thumb = await paintBitmap(120, 90, hue: 20));
+      addTearDown(thumb.dispose);
+      final gate = Completer<void>();
+      final item = PhotoItem(
+        id: 'slow2',
+        name: 'IMG_20260520_093101.jpg',
+        path: '/home/dev/Pictures/trip/IMG_20260520_093101.jpg',
+        source: _Slow(gate, 11 * 1024 * 1024, 7.7 * 1024 * 1024),
+        placeholder: () => thumb.clone(),
+      );
+      await shootAt(tester, 'loading-thumb-$tag', items: [item, photos[1]], size: size, waitReady: false);
+      gate.complete();
+      await tester.pump(const Duration(milliseconds: 100));
+    });
 
-      testWidgets('over the read cap: $tag', (tester) async {
-        final fs = FakeFs();
-        final files = RemoteFiles(FakeTransport()..fs = fs);
-        final item = PhotoItem(
-          id: '/home/dev/Pictures/raw/DSC_0042.jpg',
-          name: 'DSC_0042.jpg',
-          path: '/home/dev/Pictures/raw/DSC_0042.jpg',
-          source: RemotePhotoSource(files, '/home/dev/Pictures/raw/DSC_0042.jpg', size: 52 * 1024 * 1024),
-        );
-        await shootAt(tester, 'over-cap-$tag', items: [item], size: size, brightness: brightness);
-      });
+    testWidgets('over the read cap: $tag', (tester) async {
+      final fs = FakeFs();
+      final files = RemoteFiles(FakeTransport()..fs = fs);
+      final item = PhotoItem(
+        id: '/home/dev/Pictures/raw/DSC_0042.jpg',
+        name: 'DSC_0042.jpg',
+        path: '/home/dev/Pictures/raw/DSC_0042.jpg',
+        source: RemotePhotoSource(files, '/home/dev/Pictures/raw/DSC_0042.jpg', size: 52 * 1024 * 1024),
+      );
+      await shootAt(tester, 'over-cap-$tag', items: [item], size: size);
+    });
 
-      testWidgets('damaged file: $tag', (tester) async {
-        final item = _memory(
-          'error-page.png',
-          Uint8List.fromList(List.filled(300, 3)),
-          path: '/home/dev/Pictures/error-page.png',
-        );
-        await shootAt(tester, 'not-a-picture-$tag', items: [item], size: size, brightness: brightness);
-      });
+    testWidgets('damaged file: $tag', (tester) async {
+      final item = _memory(
+        'error-page.png',
+        Uint8List.fromList(List.filled(300, 3)),
+        path: '/home/dev/Pictures/error-page.png',
+      );
+      await shootAt(tester, 'not-a-picture-$tag', items: [item], size: size);
+    });
 
-      testWidgets('connection lost: $tag', (tester) async {
-        final item = PhotoItem(
-          id: 'x',
-          name: 'IMG_0001.jpg',
-          path: '/home/dev/Pictures/IMG_0001.jpg',
-          source: _Failing(RemoteFileException(RemoteFileErrorKind.network, 'The connection was lost')),
-        );
-        await shootAt(tester, 'connection-lost-$tag', items: [item], size: size, brightness: brightness);
-      });
+    testWidgets('connection lost: $tag', (tester) async {
+      final item = PhotoItem(
+        id: 'x',
+        name: 'IMG_0001.jpg',
+        path: '/home/dev/Pictures/IMG_0001.jpg',
+        source: _Failing(RemoteFileException(RemoteFileErrorKind.network, 'The connection was lost')),
+      );
+      await shootAt(tester, 'connection-lost-$tag', items: [item], size: size);
+    });
 
-      testWidgets('see-through PNG, a tiny icon, and a rotated photo: $tag', (tester) async {
-        final alpha = pngWithAlpha(640, 480);
-        final items = [
-          _memory('overlay.png', alpha, path: '/home/dev/overlay.png'),
-          _memory('icon-24.png', tinyIcon(), path: '/home/dev/icon-24.png'),
-          _memory(
-            'Ảnh chụp màn hình rất dài của buổi họp ngày hai mươi tháng năm hai nghìn hai mươi sáu lần thứ 3 (bản cuối cùng).jpg',
-            scene(1600, 1000, orientation: 6, make: 'Canon', model: 'Canon EOS R5', taken: '2026:05:20 09:30:12'),
-            path: '/home/dev/Ảnh/dài.jpg',
-          ),
-        ];
-        await shootAt(tester, 'transparent-$tag', items: items, index: 0, size: size, brightness: brightness);
-        await shootAt(tester, 'tiny-crisp-$tag', items: items, index: 1, size: size, brightness: brightness);
-        await shootAt(tester, 'rotated-long-name-$tag', items: items, index: 2, size: size, brightness: brightness);
-      });
+    testWidgets('see-through PNG, a tiny icon, and a rotated photo: $tag', (tester) async {
+      final alpha = pngWithAlpha(640, 480);
+      final items = [
+        _memory('overlay.png', alpha, path: '/home/dev/overlay.png'),
+        _memory('icon-24.png', tinyIcon(), path: '/home/dev/icon-24.png'),
+        _memory(
+          'Ảnh chụp màn hình rất dài của buổi họp ngày hai mươi tháng năm hai nghìn hai mươi sáu lần thứ 3 (bản cuối cùng).jpg',
+          scene(1600, 1000, orientation: 6, make: 'Canon', model: 'Canon EOS R5', taken: '2026:05:20 09:30:12'),
+          path: '/home/dev/Ảnh/dài.jpg',
+        ),
+      ];
+      await shootAt(tester, 'transparent-$tag', items: items, index: 0, size: size);
+      await shootAt(tester, 'tiny-crisp-$tag', items: items, index: 1, size: size);
+      await shootAt(tester, 'rotated-long-name-$tag', items: items, index: 2, size: size);
+    });
 
-      testWidgets('dragging down: the backdrop fades over the chat: $tag', (tester) async {
-        await shootAt(
-          tester,
-          'dismiss-drag-$tag',
-          items: photos,
-          index: 0,
-          size: size,
-          brightness: brightness,
-          then: (t, v) async {
-            final g = await t.startGesture(Offset(size.width / 2, size.height / 2));
-            for (var i = 0; i < 10; i++) {
-              await g.moveBy(const Offset(10, 18));
-              await t.pump(const Duration(milliseconds: 16));
-            }
-            // Held: the capture happens with the finger down.
-            addTearDown(() => g.up());
-          },
-        );
-      });
-    }
+    testWidgets('dragging down: the backdrop fades over the chat: $tag', (tester) async {
+      await shootAt(
+        tester,
+        'dismiss-drag-$tag',
+        items: photos,
+        index: 0,
+        size: size,
+        then: (t, v) async {
+          final g = await t.startGesture(Offset(size.width / 2, size.height / 2));
+          for (var i = 0; i < 10; i++) {
+            await g.moveBy(const Offset(10, 18));
+            await t.pump(const Duration(milliseconds: 16));
+          }
+          // Held: the capture happens with the finger down.
+          addTearDown(() => g.up());
+        },
+      );
+    });
   }
 }
 

@@ -115,7 +115,7 @@ class _Host extends StatelessWidget {
     value: settings,
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: ValueListenableBuilder<StreamBenchSession?>(
         valueListenable: shown,
         builder: (context, session, _) =>

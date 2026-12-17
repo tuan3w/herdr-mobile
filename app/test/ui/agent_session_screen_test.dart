@@ -39,7 +39,7 @@ Future<void> pumpScreen(
   final screen = AgentSessionScreen(key: ObjectKey(session), session: session);
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
@@ -285,8 +285,8 @@ void main() {
       await tester.tap(find.text('config.yaml'));
       await tester.pump();
       expect(find.text('config.yaml'), findsNWidgets(2), reason: 'the row, and the label of its diff');
-      expect(tester.widget<Text>(find.text('- b')).style!.color, TerminalPalette.light.ansi[1]);
-      expect(tester.widget<Text>(find.text('+ B')).style!.color, TerminalPalette.light.ansi[2]);
+      expect(tester.widget<Text>(find.text('- b')).style!.color, TerminalPalette.dark.ansi[1]);
+      expect(tester.widget<Text>(find.text('+ B')).style!.color, TerminalPalette.dark.ansi[2]);
       expect(find.text('  a'), findsOneWidget);
     });
 
@@ -1272,7 +1272,7 @@ void main() {
         ListenableProvider<AgentSessions>.value(
           value: sessions,
           child: MaterialApp(
-            theme: AppTheme.light(),
+            theme: AppTheme.dark(),
             home: Scaffold(
               body: Builder(
                 builder: (context) {

@@ -27,7 +27,7 @@ Future<FakeKit> openSheet(WidgetTester tester, {int photos = 400, bool reduced =
   final session = FakeAgentSession(machine: machineWithFiles(projectFs()), cwd: '/home/dev/herdr-mobile');
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
         child: child!,

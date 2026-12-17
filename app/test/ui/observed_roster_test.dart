@@ -45,7 +45,7 @@ Future<void> _openRoster(WidgetTester tester, FakeAgentSession session, {Size si
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: Scaffold(body: SubagentsChip(session: session)),
     ),
   );

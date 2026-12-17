@@ -59,23 +59,23 @@ Color _quantized(HSLColor c) {
 }
 
 /// The dark terminal colours. The ANSI parser resolves colour codes to these,
-/// whatever theme is showing; [TerminalPalette.light] maps them to its own
-/// when a pane is drawn on paper (see [TerminalPalette.recolor]).
+/// whatever theme is showing; [TerminalPalette.mapped] maps them to a palette's own.
 abstract final class TerminalColors {
-  static const background = Color(0xFF0A0B0D);
+  static const background = Color(0xFF151C19); // desktop herdr's graphite pane (Ds.ink.surface)
   static const foreground = Color(0xFFD7DCE3);
-  static const dim = Color(0xFF7C8591);
-  static const border = Color(0xFF1E2127);
+  static const dim = Color(0xFF89929E); // 4.5:1 on fill, where a code block sits
+  static const border = Color(0xFF232927);
 
   /// The 16 ANSI colours (0-7 normal, 8-15 bright): the true ones, nord-ish,
   /// so a TUI that paints a black block or a black status line gets one, and
   /// its own text on it (default, white) reads. They are NOT tuned to be
-  /// legible as text on [background]: black is `#3B4252`, 2:1 on it. Text in
+  /// legible as text on [background]: black is `#434C5E` (nord2, so a block
+  /// still shows on the graphite page), 2:1 on it. Text in
   /// any colour is lifted at render time to 4.5:1 against its cell's own
   /// background (`TerminalContrast`), so a black word on the page reads and a
   /// black block stays a block. `terminal_palette_test.dart` measures it.
   static const ansi = <Color>[
-    Color(0xFF3B4252),
+    Color(0xFF434C5E),
     Color(0xFFE06C75),
     Color(0xFF98C379),
     Color(0xFFE5C07B),
@@ -83,7 +83,7 @@ abstract final class TerminalColors {
     Color(0xFFC678DD),
     Color(0xFF56B6C2),
     Color(0xFFC5CBD3),
-    Color(0xFF737D8C),
+    Color(0xFF7B8494), // 4.5:1 on the graphite pane
     Color(0xFFF4858D),
     Color(0xFFB5E08E),
     Color(0xFFF2D38F),
@@ -95,8 +95,7 @@ abstract final class TerminalColors {
 }
 
 /// The colours a pane is drawn in: its page, its default text, the 16 ANSI
-/// colours. The theme carries one (`context.terminal`): [dark] on ink, [light]
-/// on paper, or [dark] on both when the person wants a dark terminal.
+/// colours. The theme carries one (`context.terminal`): [dark].
 ///
 /// The parser always produces [TerminalColors] values. [recolor] turns them
 /// into this palette's at the moment a row is prepared and lifts text that
@@ -127,10 +126,8 @@ class TerminalPalette extends ThemeExtension<TerminalPalette> {
   /// Links in output.
   final Color link;
 
-  /// Selected output. Stronger than `Ds.selection` on the dark page: the text
-  /// keeps its own colour, so the wash only has to be seen. The accent at 0.28
-  /// over [background] was a near-black indigo; at 0.5 it still holds 7:1 with
-  /// [foreground].
+  /// Selected output: `Ds.terminalSelection`. The text keeps its own colour,
+  /// so the wash only has to be seen, and it holds 7:1 with [foreground].
   final Color selection;
 
   /// The 16 ANSI colours as the parser's [TerminalColors] map to them. Text in
@@ -147,35 +144,6 @@ class TerminalPalette extends ThemeExtension<TerminalPalette> {
     link: Ds.ink.accentText,
     selection: Ds.ink.terminalSelection,
     ansi: TerminalColors.ansi,
-  );
-
-  /// Paper: white page, the paper text colour, darker hues.
-  static final light = TerminalPalette._(
-    isDark: false,
-    background: Ds.paper.surface,
-    foreground: Ds.paper.text,
-    dim: Ds.paper.textMuted,
-    border: Ds.paper.hairline,
-    link: Ds.paper.accentText,
-    selection: Ds.paper.selection,
-    ansi: const [
-      Color(0xFF4B5160),
-      Color(0xFFB3261E),
-      Color(0xFF2E7D32),
-      Color(0xFF8A5F00),
-      Color(0xFF1F5FBF),
-      Color(0xFF8E3FB0),
-      Color(0xFF0B7285),
-      Color(0xFF5F6672),
-      Color(0xFF687080),
-      Color(0xFFC62E25),
-      Color(0xFF2B7A35),
-      Color(0xFF8F6200),
-      Color(0xFF2A63D6),
-      Color(0xFF9A38BD),
-      Color(0xFF0A7488),
-      Color(0xFF1F2430),
-    ],
   );
 
   /// Text must reach this contrast against its own cell's background (WCAG
@@ -253,9 +221,8 @@ class _FastCupertinoTransitions extends CupertinoPageTransitionsBuilder {
 }
 
 abstract final class AppTheme {
-  /// [terminal] overrides the pane palette (a dark terminal on paper).
+  /// [terminal] overrides the pane palette.
   static ThemeData dark({TerminalPalette? terminal}) => _build(Ds.ink, terminal ?? TerminalPalette.dark);
-  static ThemeData light({TerminalPalette? terminal}) => _build(Ds.paper, terminal ?? TerminalPalette.light);
 
   /// Status and navigation bars drawn transparent over the app (edge to edge),
   /// with icons that contrast with [brightness] of the app surface behind them.

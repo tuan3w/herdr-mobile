@@ -252,19 +252,12 @@ void usePhoneSurface(WidgetTester tester, {Size size = const Size(412, 892), dou
 }
 
 /// Pumps a viewer-shaped home in the app's theme.
-Future<void> pumpApp(
-  WidgetTester tester,
-  Widget home, {
-  Brightness brightness = Brightness.light,
-  bool reduceMotion = false,
-}) async {
+Future<void> pumpApp(WidgetTester tester, Widget home, {bool reduceMotion = false}) async {
   await tester.pumpWidget(
     MaterialApp(
       key: UniqueKey(),
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+      theme: AppTheme.dark(),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
         child: child!,

@@ -97,7 +97,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         key: UniqueKey(),
-        theme: AppTheme.light(),
+        theme: AppTheme.dark(),
         home: FileBrowserScreen(
           machine: machineWithFiles(fs, transport: transport),
           path: _dir,
@@ -422,7 +422,7 @@ void main() {
       String? picked;
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: Builder(
             builder: (context) => Scaffold(
               body: Center(

@@ -3,12 +3,12 @@
 // dimmed, a LAN-only address, an IPv6 `::` listener beside the IPv4 one, a port
 // that closed while the sheet was open), a handful of rows, nothing listening,
 // the machine without the agent helper, a machine that cannot list ports, a
-// lost link, and the first look. Light and dark at 412x892, and 320x640 at text
+// lost link, and the first look. Dark at 412x892, and 320x640 at text
 // scale 1.6. Off by default; it writes files:
 //
 //   PORTS_SHOTS=1 flutter test test/ui/ports_shots_test.dart
 //
-// Output: $PORTS_SHOTS_DIR (default /tmp/ports_shots)/<case>-<light|dark>-<w>x<h>[-x1.6].png
+// Output: $PORTS_SHOTS_DIR (default /tmp/ports_shots)/<case>-dark-<w>x<h>[-x1.6].png
 @TestOn('vm')
 library;
 
@@ -67,11 +67,7 @@ void main() {
     Directory(out).createSync(recursive: true);
   });
 
-  final sizes = [
-    (Brightness.light, const Size(412, 892), 1.0),
-    (Brightness.dark, const Size(412, 892), 1.0),
-    (Brightness.light, const Size(320, 640), 1.6),
-  ];
+  final sizes = [(Brightness.dark, const Size(412, 892), 1.0), (Brightness.dark, const Size(320, 640), 1.6)];
 
   const names = ['worst-case', 'few', 'empty', 'no-helper', 'cannot-list', 'lost-link', 'loading', 'closed-while-open'];
 
@@ -86,9 +82,9 @@ void main() {
     _ => FakeTransport()..onHostMessages = (s, m, a) => watch.stream,
   };
 
-  for (final (brightness, size, scale) in sizes) {
+  for (final (_, size, scale) in sizes) {
     for (final name in names) {
-      final tag = '${brightness.name}-${size.width.round()}x${size.height.round()}${scale == 1.0 ? '' : '-x$scale'}';
+      final tag = '${size.width.round()}x${size.height.round()}${scale == 1.0 ? '' : '-x$scale'}';
       testWidgets('$name: $tag', (tester) async {
         final fleet = emptyFleet();
         addTearDown(fleet.dispose);
@@ -140,7 +136,6 @@ void main() {
             ),
           ),
           '$out/$name-$tag.png',
-          brightness: brightness,
           size: size,
           wrap: (app) => withFleet(
             fleet,

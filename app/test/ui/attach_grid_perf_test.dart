@@ -35,7 +35,7 @@ void main() {
     final session = FakeAgentSession(machine: machineWithFiles(projectFs()), cwd: '/home/dev/herdr-mobile');
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.light(),
+        theme: AppTheme.dark(),
         home: AgentSessionScreen(key: ObjectKey(session), session: session, attachKit: fake.kit),
       ),
     );

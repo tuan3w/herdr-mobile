@@ -65,18 +65,10 @@ void main() {
   });
 
   const sizes = {'412': Size(412, 892), '320': Size(320, 640)};
-  // (name, app brightness, the terminal drawn: dark on either theme, or the
-  // paper one on the light app).
-  for (final (name, brightness, dark) in [
-    ('lightapp_darkterm', Brightness.light, true),
-    ('darkapp_darkterm', Brightness.dark, true),
-    ('lightapp_paperterm', Brightness.light, false),
-  ]) {
+  for (final (name, _) in [('darkapp_darkterm', Brightness.dark)]) {
     for (final MapEntry(key: w, value: size) in sizes.entries) {
       testWidgets('$tag $name $w', (tester) async {
-        final theme = dark
-            ? (brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(terminal: TerminalPalette.dark))
-            : AppTheme.light();
+        final theme = AppTheme.dark();
         await shoot(
           tester,
           Theme(
@@ -87,7 +79,6 @@ void main() {
             ),
           ),
           '$out/${tag}_${name}_$w.png',
-          brightness: brightness,
           size: size,
         );
       });

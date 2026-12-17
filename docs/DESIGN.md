@@ -1,9 +1,11 @@
 # Design language
 
-herdr mobile is deliberately **not Material**. The reference points are Notion
-mobile (warm paper, flat rows, bold page titles, soft tinted tiles and chips,
-floating pills) and Linear mobile (near-black ink, a surface ladder,
-hairlines, status as shape, one accent used sparingly). Telegram Android is the
+herdr mobile is deliberately **not Material**, and it looks like desktop herdr:
+the same graphite palette, status colours and Geist type, dark only (owner
+decision, 2026-12: the phone and the desktop are one product). The layout
+references are Notion mobile (flat rows, bold page titles, soft tinted tiles
+and chips, floating pills) and Linear mobile (a surface ladder, hairlines,
+status as shape, one accent used sparingly). Telegram Android is the
 bar for craft (its source was read for values and behaviours, never copied:
 it is GPL-2 and herdr writes its own code).
 
@@ -17,7 +19,7 @@ without one gets deleted by the next person who does not understand it.
 1. **Content is the interface.** No cards around list items: flat rows divided
    by hairlines. Containers (the terminal, panels, sheets, the agent card that
    holds answers) are the exception.
-2. **Type does the hierarchy.** Inter, size + weight + tracking as one token.
+2. **Type does the hierarchy.** Geist (desktop herdr's), size + weight + tracking as one token.
    A screen never sets a weight; it picks the role (`Type.label` or
    `Type.labelStrong`). Sentence case, never letterspaced caps.
 3. **One accent** (`Ds.accent`). It marks the selected chip or segment, the one
@@ -34,7 +36,7 @@ without one gets deleted by the next person who does not understand it.
    quiet ring, and a link that needs the person a blocked ring with a dot.
    `LinkDot.live` (filled, done colour) marks something running now.
 5. **Hairlines, not elevation.** One physical pixel. The one shadow is
-   `Ds.floatShadow`, for the floating bars and pills (two layers on paper; on ink a faint light ring, because a black shadow vanishes on near-black). Transient messages are on
+   `Ds.floatShadow`, for the floating bars and pills: a faint light ring, because a black shadow vanishes on near-black. Transient messages are on
    the inverse surface instead. No backdrop blur: a full-screen blur pass per
    frame is too expensive on a mid-range GPU (Telegram's own fallback is a flat
    colour). Chrome text stops growing at `kBarTextScale` (1.15).
@@ -107,47 +109,49 @@ named by its role, so every timing lives in `motion.dart` and is tuned there.
 
 ### Colour roles
 
-| Role | Paper | Ink | Use |
-| --- | --- | --- | --- |
-| `bg` | `#FBFBFA` | `#0D0E10` | page |
-| `surface` | `#FFFFFF` | `#16171A` | raised: sheets, inputs, floating bars |
-| `fill` / `fillPressed` | `#F1F0EE` / `#E8E7E4` | `#1C1D21` / `#25262B` | controls, panels in content |
-| `hairline` | `#EAE9E6` | `#24262A` | dividers |
-| `border` | `#D3D1CC` | `#3A3D44` | decorative outline: diagram boxes, table rules, quote bars |
-| `controlBorder` | `#8F8E8A` | `#60646D` | the edge of a field or picker (3:1 on `surface`, WCAG 1.4.11) |
-| `text` | `#37352F` | `#ECEDEF` | titles, values |
-| `textSecondary` | `#5F5E5A` | `#8D9098` | subtitles, labels, unselected segments |
-| `textMuted` | `#686764` | `#8B8E97` | meta lines, counts, helper text |
-| `textTertiary` | `#8A8985` | `#6A6D75` | icons, chevrons, rings, a disabled label: never live text |
-| `accent` / `accentText` | `#5E6AD2` / `#4B57BE` | `#5E6AD2` / `#9AA3F2` | the accent; as text |
-| `blocked` / `working` / `done` / `danger` | `#CC5A1E` `#B07F00` `#258A53` `#D44C47` | `#F2994A` `#F2C94C` `#4CB782` `#EB5757` | status shapes |
-| `blockedText` / `dangerText` | `#A84A13` / `#B5342F` | `#F2994A` / `#F26B6B` | status words |
-| `pressTint` | black 4.3% | white 4.3% | a pressed row on any surface |
-| `textChip` | black 4.3% | white 3% | the chip behind inline code in text; translucent so a selection shows through |
-| `inverseSurface` / `onInverse` / `inverseAccent` | `#2B2A27` / `#F1F1EF` / `#AAB2F5` | `#2A2B30` / `#F1F1EF` / `#AAB2F5` | toasts, tooltips |
+One palette, `Ds.ink`: desktop herdr's graphite theme, sampled from a live
+herdr-app (chrome, background, raised, its three text tiers) and its mods'
+status colours. Where a sampled value missed a contrast floor below, it was
+lifted a step and says so in `tokens.dart`.
 
-Getters: `wash(c)` (12% paper / 16% ink: a state's panel, strip or primed
+| Role | Ink | Desktop | Use |
+| --- | --- | --- | --- |
+| `bg` | `#0E1311` | chrome | page |
+| `surface` | `#151C19` | background | raised: sheets, inputs, floating bars, the terminal |
+| `fill` / `fillPressed` | `#242826` / `#2A302E` | raised | controls, panels in content |
+| `hairline` | `#232927` | border | dividers |
+| `border` | `#2F3633` | | decorative outline: diagram boxes, table rules, quote bars |
+| `controlBorder` | `#656B68` | | the edge of a field or picker (3:1 on `surface`, WCAG 1.4.11) |
+| `text` | `#EEEEEF` | foreground | titles, values |
+| `textSecondary` / `textMuted` | `#979A99` | muted | subtitles, labels, meta lines, counts |
+| `textTertiary` | `#707573` | dim, lifted from `#676C6A` for 3:1 on `fill` | icons, chevrons, rings, a disabled label: never live text |
+| `accent` / `accentText` | `#EEEEEF` / `#8FB3FF` | foreground / link blue | the accent (a primary button is light on dark, as on desktop); as text |
+| `blocked` / `working` / `done` / `danger` | `#F0B44C` `#6AA7FF` `#7FC99A` `#F06A63` | needs you, working, done, failed | status shapes |
+| `blockedText` / `dangerText` | `#F0B44C` / `#F06A63` | | status words |
+| `pressTint` | white 4.3% | | a pressed row on any surface |
+| `textChip` | white 3% | | the chip behind inline code in text; translucent so a selection shows through |
+| `inverseSurface` / `onInverse` / `inverseAccent` | `#262B29` / `#EEEEEF` / `#8FB3FF` | | toasts, tooltips |
+
+Getters: `wash(c)` (16%: a state's panel, strip or primed
 chip), `washPressed(c)`, `armedEdge(c)` (55%), `blockedWash` (the question),
 `accentWash` / `accentWashPressed` (selected segment, chip, row), `accentPressed`,
 `faint` (grabbers), `skeleton`, `photoScrim` / `onPhoto`, `addedText`, `onStatus`,
-`selection` (selected text), `linkUnderline` (a Markdown link's underline).
+`selection` (selected text, the link blue: the accent is white),
+`terminalSelection`, `linkUnderline` (a Markdown link's underline).
 `Ds.fade(c, t)` scales a colour's own opacity, for what is drawn in paint (a
-dimmed control, a glyph's ring). A count badge fills with `blockedText`, not
-`blocked`: white on the paper shape colour is 4.2:1, under the 4.5 an 11 pt
-number needs.
+dimmed control, a glyph's ring).
 
 Contrast is asserted by `test/ui/token_contrast_test.dart` (and
 `core_controls_test.dart`, `terminal_palette_test.dart`), so a token change
 says what it broke: the three text tiers reach 4.5:1 on `bg`, `surface`, `fill`
 and `fillPressed` (a key's label while it is touched), on a pressed row and on
 the accent wash; status words reach 4.5:1 on
-their wash, pressed too (why paper `blockedText` is `#A84A13`, a shade darker
-than it was); toast text and its action reach 4.5:1 on `inverseSurface`;
+their wash, pressed too; toast text and its action reach 4.5:1 on `inverseSurface`;
 status shapes reach 3:1 on `bg`, and `textTertiary` (icons, chevrons, the
 switch when off, a disabled `TextAction`) reaches 3:1 on `bg`, `surface` and
 `fill`; terminal text reaches 4.5:1 against its own cell's background, whatever
 colour it is drawn in (ANSI, 256, truecolour, dim): the palette keeps the true
-ANSI colours (black is `#3B4252`, a block is a block), and at render time text
+ANSI colours (black is `#434C5E`, so a block still shows on graphite), and at render time text
 below the floor is lifted in lightness, hue kept, never the background and
 never a shape (box drawing, blocks, blanks), cached per colour pair
 (`terminal_contrast.dart`). Stale data dims a whole
@@ -495,8 +499,7 @@ which once read as a hard band.
 **Pages.** A push is the Cupertino slide at `Motion.page` with edge-swipe back
 (a `Motion.fade` cross-fade under reduced motion). Opening an agent is the
 exception: a cut in, the pop out is the page's own. The native launch window is
-paper in day and night (the chosen theme is not readable before Flutter
-starts).
+the ink page colour, so the first frame lands without a flash.
 
 ## Words
 
@@ -577,10 +580,11 @@ follows:
   where it came from.
 - A form with unsaved input asks before Back discards it; a failure ends its
   spinner, says what happened and keeps the input.
-- Sheets read colours from the theme, so a theme switch restyles one that is
-  open. The theme switches instantly (a cross-fade rebuilt every screen per
-  frame). The terminal follows the theme (`TerminalPalette`), see
-  `docs/screens/agent-screens.md`.
+- There is one theme, dark. There was a light "paper" theme and a Theme
+  setting; they went with the move to desktop herdr's graphite (owner
+  decision: one look across phone and desktop). The terminal is drawn on
+  `surface`, like a desktop pane (`TerminalPalette`, see
+  `docs/screens/agent-screens.md`).
 
 ## Enforcement
 
@@ -598,21 +602,21 @@ that line or the one above. `--report` counts findings per rule and folder;
 
 ## Catalog and checking a screen
 
-- **The catalog.** Every kit component in its states, light and dark, at text
+- **The catalog.** Every kit component in its states, at text
   scale 1 and 1.6 (`ui/features/kit/kit_catalog.dart`). On the phone: hold
   `Version …` in Settings to open the Kit screen. As PNGs:
   `KIT_SHOTS=1 flutter test test/ui/kit_catalog_shots_test.dart` writes
   `/tmp/kit_catalog/`.
 - **A screen.** `test/support/shot.dart` renders on a Galaxy-A51-sized surface
   with the real fonts. Each area has an env-gated `*_shots_test.dart`; look at
-  light and dark, 412 and 320 dp wide, text scale 1 and 1.6, with worst-case
+  412 and 320 dp wide, text scale 1 and 1.6, with worst-case
   data (skill `herdr-screen-check`).
 
 ## Review checklist
 
 - The design lint is clean, and the new pattern is a kit component with a
   catalog entry, or uses one.
-- PNGs at 412 and 320 dp x1.6, light and dark, opened and looked at.
+- PNGs at 412 and 320 dp x1.6, opened and looked at.
 - Which hierarchy rule the change relies on, and which noise it removed.
 - Behaviour that only a phone shows (touch, keyboard, frames) is checked on one
   or marked unverified.

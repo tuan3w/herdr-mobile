@@ -46,7 +46,7 @@ Future<void> _show(WidgetTester tester, AgentSessionView session) async {
   _phone(tester);
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: AgentSessionScreen(key: ObjectKey(session), session: session),
     ),
   );
@@ -225,7 +225,7 @@ void main() {
         Provider<LastSeen>.value(
           value: seen,
           child: MaterialApp(
-            theme: AppTheme.light(),
+            theme: AppTheme.dark(),
             home: AgentSessionScreen(key: ObjectKey(session), session: session),
           ),
         ),

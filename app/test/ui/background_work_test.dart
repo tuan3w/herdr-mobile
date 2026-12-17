@@ -50,7 +50,7 @@ Future<void> pump(WidgetTester tester, FakeAgentSession session, {Size size = co
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: AgentSessionScreen(key: ObjectKey(session), session: session),
     ),
   );

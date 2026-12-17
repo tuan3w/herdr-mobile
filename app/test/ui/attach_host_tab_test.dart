@@ -105,7 +105,7 @@ Future<_Rig> _pump(
   addTearDown(rig.tray.dispose);
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       navigatorObservers: [?routes],
       home: _tab(rig, _session(files, cwd: cwd)),
     ),
@@ -456,7 +456,7 @@ void main() {
   });
 
   group('shots', skip: Platform.environment['ATTACH_SHOTS'] == null ? 'ATTACH_SHOTS=1 writes PNGs to /tmp' : false, () {
-    Future<void> shot(WidgetTester tester, String name, Brightness brightness, {Size? size}) async {
+    Future<void> shot(WidgetTester tester, String name, {Size? size}) async {
       final fs = _fs()..addFile('$_root/$_longName', 'x', modified: _now.subtract(const Duration(minutes: 8)));
       fs.nodes['$_root/AGENTS.md']!.mode = 0x8000;
       final position = SheetPosition(vsync: tester, reduced: () => false, onDismiss: () {});
@@ -471,7 +471,6 @@ void main() {
         tester,
         _tab(rig, _session(fs)),
         '/tmp/attach_host_tab_$name.png',
-        brightness: brightness,
         pump: (tester) async {
           if (size != null) {
             tester.view.physicalSize = size * phoneDpr;
@@ -483,8 +482,7 @@ void main() {
       );
     }
 
-    testWidgets('light', (tester) => shot(tester, 'light', Brightness.light));
-    testWidgets('dark', (tester) => shot(tester, 'dark', Brightness.dark));
-    testWidgets('small', (tester) => shot(tester, 'small', Brightness.light, size: const Size(320, 640)));
+    testWidgets('dark', (tester) => shot(tester, 'dark'));
+    testWidgets('small', (tester) => shot(tester, 'small', size: const Size(320, 640)));
   });
 }

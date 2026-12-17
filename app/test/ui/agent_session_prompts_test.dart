@@ -25,7 +25,7 @@ Future<void> pumpScreen(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
@@ -484,7 +484,7 @@ void main() {
       final session = withPermission(permissionRequest(rawInput: {'command': 'ls'}));
       await pumpScreen(tester, session, settle: false);
       Color? colorOf(String label) => tester.widget<Text>(find.text(label)).style!.color;
-      expect(colorOf('Allow once'), Ds.paper.textMuted);
+      expect(colorOf('Allow once'), Ds.ink.textMuted);
 
       await tester.tap(find.text('Allow once'));
       await tester.tap(find.text('Cancel request'));
@@ -494,7 +494,7 @@ void main() {
       expect(session.permissionAnswers, isEmpty);
 
       await tester.pump(const Duration(milliseconds: 60));
-      expect(colorOf('Allow once'), Ds.paper.text);
+      expect(colorOf('Allow once'), Ds.ink.text);
       await tester.tap(find.text('Allow once'));
       await tester.pump();
       expect(session.permissionAnswers, hasLength(1));

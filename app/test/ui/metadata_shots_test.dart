@@ -2,7 +2,7 @@
 // data: the board's meta line (a hook's state label, pane tokens and
 // workspace tokens of 80 chars with emoji, a hook's agent name and title), a
 // machine screen with a pane herdr could not restore, and that pane's screen
-// (the reason, Close pane, the veil, the composer off). Light and dark, 412
+// (the reason, Close pane, the veil, the composer off). Dark, 412
 // and 320 wide, text scale 1, 1.3 and 1.6. Off by default; it writes files:
 //
 //   METADATA_SHOTS=1 flutter test test/ui/metadata_shots_test.dart
@@ -97,7 +97,6 @@ void main() {
     WidgetTester tester,
     String name,
     Widget Function(BoardHarness h) home, {
-    Brightness brightness = Brightness.light,
     Size size = phone,
     double scale = 1,
   }) async {
@@ -123,7 +122,6 @@ void main() {
       tester,
       home(h),
       '$out/$name.png',
-      brightness: brightness,
       size: size,
       wrap: (app) => MultiProvider(providers: h.providers, child: app),
       pump: settle,
@@ -139,11 +137,11 @@ void main() {
 
   for (final (name, home) in [('board', board), ('machine', machine), ('pane-unrestored', pane)]) {
     testWidgets('$name light 412', (t) => shot(t, '$name-light-412', home));
-    testWidgets('$name dark 412', (t) => shot(t, '$name-dark-412', home, brightness: Brightness.dark));
+    testWidgets('$name dark 412', (t) => shot(t, '$name-dark-412', home));
     testWidgets('$name light 412 x1.3', (t) => shot(t, '$name-light-412-x1.3', home, scale: 1.3));
     testWidgets(
       '$name dark 320 x1.6',
-      (t) => shot(t, '$name-dark-320-x1.6', home, brightness: Brightness.dark, size: const Size(320, 640), scale: 1.6),
+      (t) => shot(t, '$name-dark-320-x1.6', home, size: const Size(320, 640), scale: 1.6),
     );
   }
 }

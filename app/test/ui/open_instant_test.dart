@@ -132,7 +132,7 @@ Future<_World> _world(
         ChangeNotifierProvider.value(value: observed),
         attentionSetProvider(),
       ],
-      child: MaterialApp(theme: AppTheme.light(), home: _Board(panes)),
+      child: MaterialApp(theme: AppTheme.dark(), home: _Board(panes)),
     ),
   );
   await settle(tester);
@@ -399,7 +399,7 @@ void main() {
         ListenableProvider<AgentSessions>.value(
           value: sessions,
           child: MaterialApp(
-            theme: AppTheme.light(),
+            theme: AppTheme.dark(),
             home: Builder(
               builder: (context) => TextButton(
                 onPressed: () => unawaited(openAgentFromLink(context, const SessionAgent('$_machine/k1'))),
@@ -446,7 +446,7 @@ void main() {
       )..attach();
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           navigatorKey: links.navigatorKey,
           home: const Scaffold(body: Text('board')),
         ),
@@ -507,7 +507,7 @@ void main() {
       await tester.pumpWidget(
         ListenableProvider<AgentSessions>.value(
           value: sessions,
-          child: MaterialApp(theme: AppTheme.light(), home: sessionBoard(keys)),
+          child: MaterialApp(theme: AppTheme.dark(), home: sessionBoard(keys)),
         ),
       );
       await settle(tester);

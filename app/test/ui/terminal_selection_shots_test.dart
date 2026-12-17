@@ -49,20 +49,17 @@ void main() {
     Directory(out).createSync(recursive: true);
   });
 
-  for (final brightness in Brightness.values) {
-    testWidgets('selected output, ${brightness.name}', (tester) async {
-      await shoot(
-        tester,
-        Scaffold(
-          body: SafeArea(child: TerminalView(text: _screen)),
-        ),
-        '$out/selected_${brightness.name}.png',
-        brightness: brightness,
-        pump: (t) async {
-          t.state<SelectableRegionState>(find.byType(SelectableRegion)).selectAll();
-          await t.pump(const Duration(milliseconds: 200));
-        },
-      );
-    });
-  }
+  testWidgets('selected output,', (tester) async {
+    await shoot(
+      tester,
+      Scaffold(
+        body: SafeArea(child: TerminalView(text: _screen)),
+      ),
+      '$out/selected.png',
+      pump: (t) async {
+        t.state<SelectableRegionState>(find.byType(SelectableRegion)).selectAll();
+        await t.pump(const Duration(milliseconds: 200));
+      },
+    );
+  });
 }

@@ -1,5 +1,5 @@
 // Renders What's new (Settings > About) to PNGs for review: the list built from the real
-// CHANGELOG.md, and the notes sheet of the newest release, light and dark, at 412 dp and 320 dp
+// CHANGELOG.md, and the notes sheet of the newest release, dark, at 412 dp and 320 dp
 // with large text. Off by default; it writes files:
 //
 //   RELEASE_HISTORY_SHOTS=1 flutter test test/ui/release_history_shots_test.dart
@@ -34,35 +34,31 @@ void main() {
   final changelog = File('../CHANGELOG.md').readAsStringSync();
   Future<String> real() async => changelog;
 
-  for (final brightness in [Brightness.light, Brightness.dark]) {
-    final name = brightness.name;
-    testWidgets('list $name', (tester) async {
-      await shoot(tester, ReleaseHistoryScreen(load: real), '$out/list-$name.png', brightness: brightness);
-    });
-    testWidgets('list $name narrow, large text', (tester) async {
-      await shoot(
-        tester,
-        MediaQuery(
-          data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
-          child: ReleaseHistoryScreen(load: real),
-        ),
-        '$out/list-$name-320-x1.6.png',
-        brightness: brightness,
-        size: const Size(320, 640),
-      );
-    });
-    testWidgets('notes $name', (tester) async {
-      await shoot(
-        tester,
-        ReleaseHistoryScreen(load: real),
-        '$out/notes-$name.png',
-        brightness: brightness,
-        pump: (t) async {
-          await t.tap(find.text('$appVersion \u00b7 Installed'));
-          await t.pump();
-          await t.pump(const Duration(milliseconds: 500));
-        },
-      );
-    });
-  }
+  const name = 'dark';
+  testWidgets('list $name', (tester) async {
+    await shoot(tester, ReleaseHistoryScreen(load: real), '$out/list-$name.png');
+  });
+  testWidgets('list $name narrow, large text', (tester) async {
+    await shoot(
+      tester,
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
+        child: ReleaseHistoryScreen(load: real),
+      ),
+      '$out/list-$name-320-x1.6.png',
+      size: const Size(320, 640),
+    );
+  });
+  testWidgets('notes $name', (tester) async {
+    await shoot(
+      tester,
+      ReleaseHistoryScreen(load: real),
+      '$out/notes-$name.png',
+      pump: (t) async {
+        await t.tap(find.text('$appVersion \u00b7 Installed'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    );
+  });
 }

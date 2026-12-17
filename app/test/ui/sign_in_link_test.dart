@@ -34,7 +34,7 @@ void main() {
     const link = 'https://login.tailscale.com/a/l3503a0535f1bf';
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.light(),
+        theme: AppTheme.dark(),
         home: const Scaffold(
           body: Center(child: ApprovalButton(url: link)),
         ),

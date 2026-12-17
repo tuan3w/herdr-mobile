@@ -1,4 +1,4 @@
-// Renders the Markdown corpus to PNGs for review (light and dark, 412x892 and
+// Renders the Markdown corpus to PNGs for review (dark, 412x892 and
 // 320x640, text scale 1 and 1.6): the worst cases, the corpus messages and the
 // answers real agents wrote. Off by default; it writes files:
 //
@@ -266,8 +266,7 @@ void main() {
     String name,
     String markdown,
     Size size,
-    double scale,
-    Brightness brightness, {
+    double scale, {
     double offset = 0,
     String suffix = '',
   }) async {
@@ -288,9 +287,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
           child: RepaintBoundary(key: key, child: child!),
@@ -305,42 +302,31 @@ void main() {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final tag = '${size.width.toInt()}x${size.height.toInt()}';
-      await File('$out/$name-${brightness.name}-$tag-s$scale$suffix.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name-$tag-s$scale$suffix.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${brightness.name} $size x$scale');
+    expect(tester.takeException(), isNull, reason: '$name $size x$scale');
   }
 
   for (final entry in cases.entries) {
     if (only.isNotEmpty && !only.contains(entry.key)) continue;
-    for (final brightness in Brightness.values) {
-      for (final (size, scale) in const [
-        (Size(412, 892), 1.0),
-        (Size(320, 640), 1.0),
-        (Size(412, 892), 1.6),
-        (Size(320, 640), 1.6),
-      ]) {
-        testWidgets('${entry.key} ${brightness.name} ${size.width.toInt()} x$scale', (tester) async {
-          await shoot(tester, entry.key, entry.value, size, scale, brightness);
-          // The worst cases are long: also look further down.
-          if (entry.key == 'big200k' || entry.key == 'list300' || entry.key == 'code1000') {
-            await shoot(tester, entry.key, entry.value, size, scale, brightness, offset: 900, suffix: '-2');
+    for (final (size, scale) in const [
+      (Size(412, 892), 1.0),
+      (Size(320, 640), 1.0),
+      (Size(412, 892), 1.6),
+      (Size(320, 640), 1.6),
+    ]) {
+      testWidgets('${entry.key} ${size.width.toInt()} x$scale', (tester) async {
+        await shoot(tester, entry.key, entry.value, size, scale);
+        // The worst cases are long: also look further down.
+        if (entry.key == 'big200k' || entry.key == 'list300' || entry.key == 'code1000') {
+          await shoot(tester, entry.key, entry.value, size, scale, offset: 900, suffix: '-2');
+        }
+        if (entry.key == 'mermaid') {
+          for (var i = 1; i <= 7; i++) {
+            await shoot(tester, entry.key, entry.value, size, scale, offset: 800.0 * i, suffix: '-${i + 1}');
           }
-          if (entry.key == 'mermaid') {
-            for (var i = 1; i <= 7; i++) {
-              await shoot(
-                tester,
-                entry.key,
-                entry.value,
-                size,
-                scale,
-                brightness,
-                offset: 800.0 * i,
-                suffix: '-${i + 1}',
-              );
-            }
-          }
-        });
-      }
+        }
+      });
     }
   }
 }

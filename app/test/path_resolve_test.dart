@@ -34,7 +34,7 @@ Future<void> _host(
   await tester.pumpWidget(
     MaterialApp(
       key: UniqueKey(),
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: Scaffold(
         body: Builder(
           builder: (context) => Center(

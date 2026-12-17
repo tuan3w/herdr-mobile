@@ -18,7 +18,7 @@ void main() {
     final doc = TextDocument()..append(Uint8List.fromList(text.toString().codeUnits), last: true);
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.light(),
+        theme: AppTheme.dark(),
         home: Scaffold(
           body: SizedBox(height: 800, child: MarkdownView(document: doc)),
         ),

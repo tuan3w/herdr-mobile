@@ -6,7 +6,7 @@
 //
 //   VIDEO_SHOTS=1 flutter test test/ui/video_view_shots_test.dart
 //
-// Output: $VIDEO_SHOTS_DIR (default /tmp/video_shots)/<case>-<light|dark>-<w>x<h>[-x1.6].png
+// Output: $VIDEO_SHOTS_DIR (default /tmp/video_shots)/<case>-dark-<w>x<h>[-x1.6].png
 @TestOn('vm')
 library;
 
@@ -51,7 +51,6 @@ void main() {
     WidgetTester tester,
     String name,
     Size size,
-    Brightness brightness,
     double scale, {
     required int bytes,
     String file = _name,
@@ -74,9 +73,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
           child: RepaintBoundary(key: key, child: child!),
@@ -104,27 +101,26 @@ void main() {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final tag = '${size.width.toInt()}x${size.height.toInt()}${scale == 1 ? '' : '-x$scale'}';
-      await File('$out/$name-${brightness.name}-$tag.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name-$tag.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${brightness.name} $size');
+    expect(tester.takeException(), isNull, reason: '$name $size');
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   }
 
-  final sizes = [(const Size(412, 892), Brightness.light, 1.0), (const Size(320, 640), Brightness.dark, 1.6)];
+  final sizes = [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)];
   const big = videoAutoCopyLimit * 10;
 
-  for (final (size, b, scale) in sizes) {
-    testWidgets('card ${size.width} $b', (tester) async {
-      await shoot(tester, 'card', size, b, scale, bytes: big);
+  for (final (size, scale) in sizes) {
+    testWidgets('card ${size.width}', (tester) async {
+      await shoot(tester, 'card', size, scale, bytes: big);
     });
-    testWidgets('copying ${size.width} $b', (tester) async {
+    testWidgets('copying ${size.width}', (tester) async {
       final staging = FakeStaging()..hold = Completer<void>();
       await shoot(
         tester,
         'copying',
         size,
-        b,
         scale,
         bytes: big,
         staging: staging,
@@ -136,30 +132,29 @@ void main() {
         },
       );
     });
-    testWidgets('player ${size.width} $b', (tester) async {
-      await shoot(tester, 'player', size, b, scale, bytes: 4000000);
+    testWidgets('player ${size.width}', (tester) async {
+      await shoot(tester, 'player', size, scale, bytes: 4000000);
     });
-    testWidgets('copy-failed ${size.width} $b', (tester) async {
+    testWidgets('copy-failed ${size.width}', (tester) async {
       final staging = FakeStaging()
         ..failWith = RemoteFileException(
           RemoteFileErrorKind.network,
           'The connection to devbox dropped while the file was being copied (3.1 MB of 240 MB).',
         );
-      await shoot(tester, 'copy-failed', size, b, scale, bytes: 4000000, staging: staging);
+      await shoot(tester, 'copy-failed', size, scale, bytes: 4000000, staging: staging);
     });
-    testWidgets('cannot-play ${size.width} $b', (tester) async {
+    testWidgets('cannot-play ${size.width}', (tester) async {
       await shoot(
         tester,
         'cannot-play',
         size,
-        b,
         scale,
         bytes: 4000000,
         openFails: PlatformException(code: 'unsupported'),
       );
     });
-    testWidgets('binary-card ${size.width} $b', (tester) async {
-      await shoot(tester, 'binary-card', size, b, scale, bytes: 4000000, file: 'build-output-2026-05-20.dat');
+    testWidgets('binary-card ${size.width}', (tester) async {
+      await shoot(tester, 'binary-card', size, scale, bytes: 4000000, file: 'build-output-2026-05-20.dat');
     });
   }
 }

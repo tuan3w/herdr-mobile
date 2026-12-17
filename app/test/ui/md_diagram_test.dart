@@ -52,7 +52,7 @@ class _HarnessState extends State<_Harness> {
     final open = widget.open;
     if (open != null) view = MdDiagramOpener(open: open, child: view);
     return MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: Scaffold(body: view),
     );
   }

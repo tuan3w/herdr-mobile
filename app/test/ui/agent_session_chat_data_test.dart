@@ -21,7 +21,7 @@ Future<void> pumpScreen(WidgetTester tester, FakeAgentSession session) async {
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: AgentSessionScreen(key: ObjectKey(session), session: session),
     ),
   );
@@ -336,7 +336,7 @@ void main() {
       var now = start;
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: Scaffold(
             body: QuestionPanel(
               request: _question(autoResolutionMs: 60000),
@@ -376,7 +376,7 @@ void main() {
       Future<String> words(Duration left) async {
         await tester.pumpWidget(
           MaterialApp(
-            theme: AppTheme.light(),
+            theme: AppTheme.dark(),
             home: AutoResolveLabel(key: UniqueKey(), deadline: now.add(left), now: () => now),
           ),
         );

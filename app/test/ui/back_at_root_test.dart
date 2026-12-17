@@ -62,7 +62,7 @@ void main() {
           attentionSetProvider(),
         ],
         child: MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: HomeShell(moveToBackground: withMover ? fakeMove : null),
         ),
       ),

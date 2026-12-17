@@ -121,43 +121,20 @@ class _LookGroup extends StatelessWidget {
   final bool open;
   final VoidCallback onToggle;
 
-  static String _theme(ThemeChoice choice) => switch (choice) {
-    ThemeChoice.light => 'Light',
-    ThemeChoice.dark => 'Dark',
-    ThemeChoice.system => 'System',
-  };
-
   @override
   Widget build(BuildContext context) {
     final settings = context.read<AppSettings>();
     final terminal = context.read<TerminalSettings>();
-    final theme = context.select<AppSettings, ThemeChoice>((s) => s.theme);
     final smoothText = context.select<AppSettings, bool>((s) => s.smoothText);
-    final darkTerminal = context.select<AppSettings, bool>((s) => s.darkTerminal);
     final wrap = context.select<TerminalSettings, bool>((s) => s.wrap);
     final fontSize = context.select<TerminalSettings, double>((s) => s.fontSize);
     return SettingsGroup(
       icon: HerdrIcons.look,
       title: 'Look',
-      summary: '${_theme(theme)} \u00b7 ${FontSizeControl.format(fontSize)} pt',
+      summary: '${FontSizeControl.format(fontSize)} pt',
       open: open,
       onToggle: onToggle,
       rows: [
-        CustomRow(
-          id: 'theme',
-          child: SettingsField(
-            title: 'Theme',
-            child: Segmented<ThemeChoice>(
-              options: const [
-                SegmentOption(ThemeChoice.light, 'Light', icon: LucideIcons.sun),
-                SegmentOption(ThemeChoice.dark, 'Dark', icon: LucideIcons.moon),
-                SegmentOption(ThemeChoice.system, 'System', icon: LucideIcons.smartphone),
-              ],
-              value: theme,
-              onChanged: (next) => unawaited(settings.setTheme(next)),
-            ),
-          ),
-        ),
         const CustomRow(
           id: 'font-size',
           child: Padding(
@@ -171,13 +148,6 @@ class _LookGroup extends StatelessWidget {
           subtitle: 'Fit lines to the screen instead of scrolling sideways.',
           value: wrap,
           onChanged: (next) => unawaited(terminal.setWrap(next)),
-        ),
-        ToggleRow(
-          id: 'dark-terminal',
-          title: 'Dark terminal',
-          subtitle: 'Keep it dark when the app is light.',
-          value: darkTerminal,
-          onChanged: (next) => unawaited(settings.setDarkTerminal(next)),
         ),
         ToggleRow(
           id: 'smooth-text',

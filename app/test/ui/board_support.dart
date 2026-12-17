@@ -207,7 +207,6 @@ Future<void> pumpBoard(
   double width = 360,
   double height = 740,
   double textScale = 1,
-  Brightness brightness = Brightness.dark,
   bool reduceMotion = false,
 }) async {
   tester.view
@@ -218,7 +217,7 @@ Future<void> pumpBoard(
     MultiProvider(
       providers: h.providers,
       child: MaterialApp(
-        theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: reduceMotion),

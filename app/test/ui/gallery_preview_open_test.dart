@@ -17,7 +17,7 @@ Future<BuildContext> _host(WidgetTester tester) async {
   late BuildContext host;
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: Builder(
         builder: (context) {
           host = context;

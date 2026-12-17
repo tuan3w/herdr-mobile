@@ -1,7 +1,7 @@
 // Renders the app sheet in its states to PNGs for review: a tall sheet (a
 // file's lines) at half height, dragged to full and pulled past it; a tall
 // form whose buttons stay on the screen at half; a short confirmation; a form
-// on the keyboard. Light and dark, 412x892 and 320x640, text scale 1 and 1.6.
+// on the keyboard. Dark, 412x892 and 320x640, text scale 1 and 1.6.
 // Off by default; it writes files:
 //
 //   SHEET_SHOTS=1 flutter test test/ui/sheet_shots_test.dart
@@ -148,17 +148,15 @@ void main() {
   };
 
   for (final MapEntry(key: name, value: (sheet, act)) in cases.entries) {
-    for (final brightness in Brightness.values) {
-      for (final (label, size) in [('412', phone), ('320', const Size(320, 640))]) {
-        for (final scale in [1.0, 1.6]) {
-          final file = '$out/${name}_${brightness.name}_${label}_x$scale.png';
-          testWidgets(file, (tester) async {
-            tester.platformDispatcher.textScaleFactorTestValue = scale;
-            addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-            addTearDown(tester.view.resetViewInsets);
-            await shoot(tester, _opener(sheet), file, brightness: brightness, size: size, pump: act);
-          });
-        }
+    for (final (label, size) in [('412', phone), ('320', const Size(320, 640))]) {
+      for (final scale in [1.0, 1.6]) {
+        final file = '$out/${name}_${label}_x$scale.png';
+        testWidgets(file, (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          addTearDown(tester.view.resetViewInsets);
+          await shoot(tester, _opener(sheet), file, size: size, pump: act);
+        });
       }
     }
   }

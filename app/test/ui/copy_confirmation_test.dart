@@ -21,7 +21,7 @@ Future<void> copy(WidgetTester tester, {required bool systemConfirms, String? ca
   SystemClipboard.confirms = systemConfirms;
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       navigatorObservers: [ToastRouteObserver()],
       home: Scaffold(
         body: Builder(

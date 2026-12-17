@@ -94,8 +94,7 @@ class _BootFailedAppState extends State<BootFailedApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: AppTheme.light(),
-    darkTheme: AppTheme.dark(),
+    theme: AppTheme.dark(),
     home: Scaffold(
       body: SafeArea(
         child: Center(
@@ -186,7 +185,7 @@ Future<HerdrMobileApp> bootApp({
   // Not awaited: the first frame does not wait for it.
   unawaited(DiskCache.shared.ready);
   // Fast, and never throws: a platform without notifications gets a no-op.
-  final notify = notifier ?? await LocalNotifier.start(accent: Ds.paper.accent);
+  final notify = notifier ?? await LocalNotifier.start(accent: Ds.ink.accentText);
   final monitor = network ?? ConnectivityNetworkMonitor();
   // What the person chose in Settings, asked when the app goes away: the
   // connections, the chats and the followed logs are let go after it.

@@ -106,7 +106,7 @@ class _Bench {
   /// Layout wall time and picture recording, per fixture, cold.
   Future<void> _coldCosts() async {
     final cache = MermaidCache();
-    final ds = Ds.paper;
+    final ds = Ds.ink;
     final layout = <double>[];
     final record = <double>[];
     for (final f in mermaidFixtures) {
@@ -170,8 +170,7 @@ class _BenchApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: AppTheme.light(),
-    darkTheme: AppTheme.dark(),
+    theme: AppTheme.dark(),
     home: Builder(
       builder: (context) => Material(
         color: context.ds.bg,

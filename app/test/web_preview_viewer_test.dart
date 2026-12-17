@@ -32,7 +32,7 @@ void main() {
       withFleet(
         fleet,
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: FileViewerScreen(machine: machine, stat: stat),
         ),
       ),

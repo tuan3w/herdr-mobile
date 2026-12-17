@@ -56,7 +56,7 @@ Future<UiHarness> _pump(WidgetTester tester, {Widget home = const MachinesScreen
         ChangeNotifierProvider.value(value: h.fleet),
         attentionSetProvider(),
       ],
-      child: MaterialApp(theme: AppTheme.light(), home: home),
+      child: MaterialApp(theme: AppTheme.dark(), home: home),
     ),
   );
   await _flush(tester);

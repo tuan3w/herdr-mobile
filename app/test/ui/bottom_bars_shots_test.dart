@@ -1,4 +1,4 @@
-// Renders the bottom bars to PNGs for review (light and dark, 412x892 and
+// Renders the bottom bars to PNGs for review (dark, 412x892 and
 // 320x640, text scale 1 and 2): the board at rest (the tab bar and the triage
 // pill over it), the board picking (the batch actions in the tab bar's slot),
 // the agent session's bar with its subagents chip, and the session overview
@@ -7,7 +7,7 @@
 //
 //   BARS_SHOTS=1 flutter test test/ui/bottom_bars_shots_test.dart
 //
-// Output: $BARS_SHOTS_DIR (default /tmp/bars_shots)/<case>-<light|dark>-<w>x<h>[-x<scale>].png
+// Output: $BARS_SHOTS_DIR (default /tmp/bars_shots)/<case>-dark-<w>x<h>[-x<scale>].png
 @TestOn('vm')
 library;
 
@@ -74,8 +74,7 @@ void main() {
     WidgetTester tester,
     String name,
     Widget Function() home,
-    Size size,
-    Brightness brightness, {
+    Size size, {
     double scale = 1,
     List<SingleChildWidget> providers = const [],
     Future<void> Function()? then,
@@ -89,9 +88,7 @@ void main() {
     final key = GlobalKey();
     final app = MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+      theme: AppTheme.dark(),
       navigatorObservers: [ToastRouteObserver()],
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
@@ -116,87 +113,82 @@ void main() {
         final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
         final data = await image.toByteData(format: ui.ImageByteFormat.png);
         final tag = '${size.width.toInt()}x${size.height.toInt()}${scale == 1 ? '' : '-x${scale.toInt()}'}';
-        await File('$out/$name-${brightness.name}-$tag.png').writeAsBytes(data!.buffer.asUint8List());
+        await File('$out/$name-$tag.png').writeAsBytes(data!.buffer.asUint8List());
       });
     } finally {
       debugDisableShadows = true;
     }
-    expect(tester.takeException(), isNull, reason: '$name ${brightness.name} $size x$scale');
+    expect(tester.takeException(), isNull, reason: '$name $size x$scale');
   }
 
   const sizes = [Size(412, 892), Size(320, 640)];
   const scales = [1.0, 2.0];
 
-  for (final brightness in Brightness.values) {
-    for (final size in sizes) {
-      for (final scale in scales) {
-        final tag = '${brightness.name} ${size.width.toInt()}x${size.height.toInt()} x$scale';
+  for (final size in sizes) {
+    for (final scale in scales) {
+      final tag = '${size.width.toInt()}x${size.height.toInt()} x$scale';
 
-        testWidgets('board at rest $tag', (tester) async {
-          final h = await BoardHarness.create([
-            (
-              profile: const MachineProfile(id: 'a', label: 'studio-mac', host: 'a.example', username: 'dev'),
-              snapshot: snapshotWith(_ten(), title: (id) => 'task ${id.split('p').last}'),
-            ),
-          ]);
-          await shoot(tester, 'board', HomeShell.new, size, brightness, scale: scale, providers: h.providers);
-          await teardownBoard(tester, h);
-        });
+      testWidgets('board at rest $tag', (tester) async {
+        final h = await BoardHarness.create([
+          (
+            profile: const MachineProfile(id: 'a', label: 'studio-mac', host: 'a.example', username: 'dev'),
+            snapshot: snapshotWith(_ten(), title: (id) => 'task ${id.split('p').last}'),
+          ),
+        ]);
+        await shoot(tester, 'board', HomeShell.new, size, scale: scale, providers: h.providers);
+        await teardownBoard(tester, h);
+      });
 
-        testWidgets('board picking $tag', (tester) async {
-          final h = await BoardHarness.create([
-            (
-              profile: const MachineProfile(id: 'a', label: 'studio-mac', host: 'a.example', username: 'dev'),
-              snapshot: snapshotWith(_ten(), title: (id) => 'task ${id.split('p').last}'),
-            ),
-          ]);
-          await shoot(
-            tester,
-            'board-picking',
-            HomeShell.new,
-            size,
-            brightness,
-            scale: scale,
-            providers: h.providers,
-            then: () async {
-              await tester.longPress(find.text('task 4').first);
-              await tester.pump(const Duration(milliseconds: 600));
-            },
-          );
-          await teardownBoard(tester, h);
-        });
+      testWidgets('board picking $tag', (tester) async {
+        final h = await BoardHarness.create([
+          (
+            profile: const MachineProfile(id: 'a', label: 'studio-mac', host: 'a.example', username: 'dev'),
+            snapshot: snapshotWith(_ten(), title: (id) => 'task ${id.split('p').last}'),
+          ),
+        ]);
+        await shoot(
+          tester,
+          'board-picking',
+          HomeShell.new,
+          size,
+          scale: scale,
+          providers: h.providers,
+          then: () async {
+            await tester.longPress(find.text('task 4').first);
+            await tester.pump(const Duration(milliseconds: 600));
+          },
+        );
+        await teardownBoard(tester, h);
+      });
 
-        testWidgets('session bar $tag', (tester) async {
-          final session = _subagents();
-          await shoot(
-            tester,
-            'session-bar',
-            () => Scaffold(body: SessionBar(session: session)),
-            size,
-            brightness,
-            scale: scale,
-          );
-        });
+      testWidgets('session bar $tag', (tester) async {
+        final session = _subagents();
+        await shoot(
+          tester,
+          'session-bar',
+          () => Scaffold(body: SessionBar(session: session)),
+          size,
+          scale: scale,
+        );
+      });
 
-        testWidgets('session overview $tag', (tester) async {
-          final session = FakeAgentSession(title: 'payments-api', state: overviewState());
-          await shoot(
-            tester,
-            'session-overview',
-            () => Scaffold(body: SessionBar(session: session)),
-            size,
-            brightness,
-            scale: scale,
-            // The overview is in the options (the title switches agent).
-            then: () async {
-              await tester.tap(find.byTooltip('Session options'));
-              await tester.pumpAndSettle();
-              await tester.tap(find.text('Session overview'));
-              await tester.pumpAndSettle();
-            },
-          );
-        });
-      }
+      testWidgets('session overview $tag', (tester) async {
+        final session = FakeAgentSession(title: 'payments-api', state: overviewState());
+        await shoot(
+          tester,
+          'session-overview',
+          () => Scaffold(body: SessionBar(session: session)),
+          size,
+          scale: scale,
+          // The overview is in the options (the title switches agent).
+          then: () async {
+            await tester.tap(find.byTooltip('Session options'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Session overview'));
+            await tester.pumpAndSettle();
+          },
+        );
+      });
     }
   }
 }

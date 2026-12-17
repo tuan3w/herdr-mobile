@@ -25,7 +25,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         navigatorObservers: [FocusRouteObserver()],
-        theme: AppTheme.light(),
+        theme: AppTheme.dark(),
         home: Scaffold(
           body: Builder(
             builder: (c) {

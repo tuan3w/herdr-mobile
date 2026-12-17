@@ -2,11 +2,11 @@
 // (half and full height), the permission reason, a refused permission, the
 // Files and Machine tabs, the chips strip with an upload in flight, and the
 // worst cases (no photos, one photo, 500 photos, long and Vietnamese names).
-// Light and dark at 412x892 and 320x640. Off by default; it writes files:
+// Dark at 412x892 and 320x640. Off by default; it writes files:
 //
 //   ATTACH_SHOTS=1 flutter test test/ui/attach_sheet_shots_test.dart
 //
-// Output: $ATTACH_SHOTS_DIR (default /tmp/attach_sheet_shots)/<case>-<light|dark>-<w>x<h>.png
+// Output: $ATTACH_SHOTS_DIR (default /tmp/attach_sheet_shots)/<case>-dark-<w>x<h>.png
 @TestOn('vm')
 library;
 
@@ -65,8 +65,7 @@ void main() {
   Future<void> shoot(
     WidgetTester tester,
     String name,
-    Size size,
-    Brightness brightness, {
+    Size size, {
     FakeKit? kit,
     FakeAgentSession? session,
     Future<void> Function(FakeKit kit)? then,
@@ -84,9 +83,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
           child: RepaintBoundary(key: key, child: child!),
@@ -113,9 +110,9 @@ void main() {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final tag = '${size.width.toInt()}x${size.height.toInt()}${scale == 1 ? '' : '-x$scale'}';
-      await File('$out/$name-${brightness.name}-$tag.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name-$tag.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${brightness.name} $size');
+    expect(tester.takeException(), isNull, reason: '$name $size');
   }
 
   Future<void> open(WidgetTester tester, {AttachTab? tab, FakeKit? kit}) async {
@@ -144,197 +141,185 @@ void main() {
 
   final sizes = [const Size(412, 892), const Size(320, 640)];
 
-  for (final brightness in Brightness.values) {
-    for (final size in sizes) {
-      final tag = '${brightness.name} ${size.width.toInt()}x${size.height.toInt()}';
+  for (final size in sizes) {
+    final tag = '${size.width.toInt()}x${size.height.toInt()}';
 
-      testWidgets('gallery half height, three picks, $tag', (tester) async {
-        final kit = FakeKit(gallery: gallery());
-        await shoot(
-          tester,
-          'gallery-half-picks',
-          size,
-          brightness,
-          kit: kit,
-          then: (kit) async {
-            await open(tester, kit: kit);
-            await tapCircles(tester, [2, 0, 4]);
-          },
-        );
-      });
+    testWidgets('gallery half height, three picks, $tag', (tester) async {
+      final kit = FakeKit(gallery: gallery());
+      await shoot(
+        tester,
+        'gallery-half-picks',
+        size,
+        kit: kit,
+        then: (kit) async {
+          await open(tester, kit: kit);
+          await tapCircles(tester, [2, 0, 4]);
+        },
+      );
+    });
 
-      testWidgets('gallery full height, $tag', (tester) async {
-        final kit = FakeKit(gallery: gallery(count: 500));
-        await shoot(
-          tester,
-          'gallery-full-500',
-          size,
-          brightness,
-          kit: kit,
-          then: (kit) async {
-            await open(tester, kit: kit);
-            await tapCircles(tester, [1, 3]);
-            await expand(tester, size);
-          },
-        );
-      });
+    testWidgets('gallery full height, $tag', (tester) async {
+      final kit = FakeKit(gallery: gallery(count: 500));
+      await shoot(
+        tester,
+        'gallery-full-500',
+        size,
+        kit: kit,
+        then: (kit) async {
+          await open(tester, kit: kit);
+          await tapCircles(tester, [1, 3]);
+          await expand(tester, size);
+        },
+      );
+    });
 
-      testWidgets('permission reason, $tag', (tester) async {
-        final kit = FakeKit(gallery: gallery(state: GalleryAccess.undetermined));
-        await shoot(
-          tester,
-          'permission-reason',
-          size,
-          brightness,
-          kit: kit,
-          then: (kit) => open(tester, kit: kit),
-        );
-      });
+    testWidgets('permission reason, $tag', (tester) async {
+      final kit = FakeKit(gallery: gallery(state: GalleryAccess.undetermined));
+      await shoot(
+        tester,
+        'permission-reason',
+        size,
+        kit: kit,
+        then: (kit) => open(tester, kit: kit),
+      );
+    });
 
-      testWidgets('permission refused, $tag', (tester) async {
-        final kit = FakeKit(gallery: gallery(state: GalleryAccess.denied));
-        await shoot(
-          tester,
-          'permission-denied',
-          size,
-          brightness,
-          kit: kit,
-          then: (kit) => open(tester, kit: kit),
-        );
-      });
+    testWidgets('permission refused, $tag', (tester) async {
+      final kit = FakeKit(gallery: gallery(state: GalleryAccess.denied));
+      await shoot(
+        tester,
+        'permission-denied',
+        size,
+        kit: kit,
+        then: (kit) => open(tester, kit: kit),
+      );
+    });
 
-      testWidgets('limited access, $tag', (tester) async {
-        final kit = FakeKit(gallery: gallery(state: GalleryAccess.limited, count: 9));
-        await shoot(
-          tester,
-          'gallery-limited-9',
-          size,
-          brightness,
-          kit: kit,
-          then: (kit) => open(tester, kit: kit),
-        );
-      });
+    testWidgets('limited access, $tag', (tester) async {
+      final kit = FakeKit(gallery: gallery(state: GalleryAccess.limited, count: 9));
+      await shoot(
+        tester,
+        'gallery-limited-9',
+        size,
+        kit: kit,
+        then: (kit) => open(tester, kit: kit),
+      );
+    });
 
-      testWidgets('no photos, $tag', (tester) async {
-        final kit = FakeKit(gallery: gallery(count: 0));
-        await shoot(
-          tester,
-          'gallery-empty',
-          size,
-          brightness,
-          kit: kit,
-          then: (kit) => open(tester, kit: kit),
-        );
-      });
+    testWidgets('no photos, $tag', (tester) async {
+      final kit = FakeKit(gallery: gallery(count: 0));
+      await shoot(
+        tester,
+        'gallery-empty',
+        size,
+        kit: kit,
+        then: (kit) => open(tester, kit: kit),
+      );
+    });
 
-      testWidgets('one photo, agent without images, $tag', (tester) async {
-        final kit = FakeKit(gallery: gallery(count: 1));
-        final session = FakeAgentSession(machine: machineWithFiles(projectFs()), cwd: '/home/dev/herdr-mobile')
-          ..imagesAccepted = false;
-        await shoot(
-          tester,
-          'gallery-one-no-images',
-          size,
-          brightness,
-          kit: kit,
-          session: session,
-          then: (kit) async {
-            await open(tester, kit: kit);
-            await tapCircles(tester, [0]);
-          },
-        );
-      });
+    testWidgets('one photo, agent without images, $tag', (tester) async {
+      final kit = FakeKit(gallery: gallery(count: 1));
+      final session = FakeAgentSession(machine: machineWithFiles(projectFs()), cwd: '/home/dev/herdr-mobile')
+        ..imagesAccepted = false;
+      await shoot(
+        tester,
+        'gallery-one-no-images',
+        size,
+        kit: kit,
+        session: session,
+        then: (kit) async {
+          await open(tester, kit: kit);
+          await tapCircles(tester, [0]);
+        },
+      );
+    });
 
-      testWidgets('files tab, $tag', (tester) async {
-        final store = MemoryRecentStore([
-          const RecentPhoneFile(
-            name: 'Báo cáo quý ba — bản cuối cùng (đã chỉnh sửa) 2026.pdf',
-            size: 3400000,
-            machineId: 'm',
-            hostPath: '/h/x',
-          ),
-          const RecentPhoneFile(name: 'screenshot-2026-05-20.png', size: 812000),
-          const RecentPhoneFile(
-            name: 'a-very-long-file-name-that-keeps-going-and-going-and-going-until-it-needs-an-ellipsis.tar.gz',
-            size: 48000000,
-          ),
-          const RecentPhoneFile(name: 'notes.txt', size: 1200),
-        ]);
-        final kit = FakeKit(gallery: gallery(), store: store);
-        kit.picker.queued.add([
-          const PhoneFile(path: '/c/design.fig', name: 'design.fig', size: 26 * 1024 * 1024),
-          const PhoneFile(path: '/c/Thiết kế giao diện.md', name: 'Thiết kế giao diện.md', size: 2048),
-        ]);
-        await shoot(
-          tester,
-          'files-tab',
-          size,
-          brightness,
-          kit: kit,
-          then: (kit) async {
-            await open(tester, tab: AttachTab.files, kit: kit);
-            await tester.tap(find.text('Choose files\u2026'));
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 400));
-          },
-        );
-      });
+    testWidgets('files tab, $tag', (tester) async {
+      final store = MemoryRecentStore([
+        const RecentPhoneFile(
+          name: 'Báo cáo quý ba — bản cuối cùng (đã chỉnh sửa) 2026.pdf',
+          size: 3400000,
+          machineId: 'm',
+          hostPath: '/h/x',
+        ),
+        const RecentPhoneFile(name: 'screenshot-2026-05-20.png', size: 812000),
+        const RecentPhoneFile(
+          name: 'a-very-long-file-name-that-keeps-going-and-going-and-going-until-it-needs-an-ellipsis.tar.gz',
+          size: 48000000,
+        ),
+        const RecentPhoneFile(name: 'notes.txt', size: 1200),
+      ]);
+      final kit = FakeKit(gallery: gallery(), store: store);
+      kit.picker.queued.add([
+        const PhoneFile(path: '/c/design.fig', name: 'design.fig', size: 26 * 1024 * 1024),
+        const PhoneFile(path: '/c/Thiết kế giao diện.md', name: 'Thiết kế giao diện.md', size: 2048),
+      ]);
+      await shoot(
+        tester,
+        'files-tab',
+        size,
+        kit: kit,
+        then: (kit) async {
+          await open(tester, tab: AttachTab.files, kit: kit);
+          await tester.tap(find.text('Choose files\u2026'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+        },
+      );
+    });
 
-      testWidgets('host tab, $tag', (tester) async {
-        final kit = FakeKit(gallery: gallery());
-        await shoot(
-          tester,
-          'host-tab',
-          size,
-          brightness,
-          kit: kit,
-          then: (kit) async {
-            await open(tester, tab: AttachTab.host, kit: kit);
-            await expand(tester, size);
-            await tester.tap(find.text('Show all files'));
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 400));
-            await tester.tap(find.text('AGENTS.md'));
-            await tester.pump();
-            await tester.tap(find.text('build.log'));
-            await tester.pump(const Duration(milliseconds: 400));
-          },
-        );
-      });
+    testWidgets('host tab, $tag', (tester) async {
+      final kit = FakeKit(gallery: gallery());
+      await shoot(
+        tester,
+        'host-tab',
+        size,
+        kit: kit,
+        then: (kit) async {
+          await open(tester, tab: AttachTab.host, kit: kit);
+          await expand(tester, size);
+          await tester.tap(find.text('Show all files'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.tap(find.text('AGENTS.md'));
+          await tester.pump();
+          await tester.tap(find.text('build.log'));
+          await tester.pump(const Duration(milliseconds: 400));
+        },
+      );
+    });
 
-      testWidgets('chips with an upload in flight, $tag', (tester) async {
-        final kit = FakeKit(gallery: gallery());
-        kit.picker.queued.add([
-          const PhoneFile(path: '/c/notes.txt', name: 'notes.txt', size: 1200),
-          const PhoneFile(
-            path: '/c/design-review-recording-final-v2.mp4',
-            name: 'design-review-recording-final-v2.mp4',
-            size: 48 * 1024 * 1024,
-          ),
-        ]);
-        await shoot(
-          tester,
-          'chips-uploading',
-          size,
-          brightness,
-          kit: kit,
-          then: (kit) async {
-            await open(tester, tab: AttachTab.files, kit: kit);
-            await tester.tap(find.text('Choose files\u2026'));
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 300));
-            await tester.tap(find.text('Attach (2)'));
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 400));
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 100));
-            kit.uploader.started[0].fail(RemoteFileException(RemoteFileErrorKind.network, 'Connection lost'));
-            kit.uploader.started[1].progress(18 * 1024 * 1024, 48 * 1024 * 1024);
-            await tester.pump();
-            await tester.pump();
-          },
-        );
-      });
-    }
+    testWidgets('chips with an upload in flight, $tag', (tester) async {
+      final kit = FakeKit(gallery: gallery());
+      kit.picker.queued.add([
+        const PhoneFile(path: '/c/notes.txt', name: 'notes.txt', size: 1200),
+        const PhoneFile(
+          path: '/c/design-review-recording-final-v2.mp4',
+          name: 'design-review-recording-final-v2.mp4',
+          size: 48 * 1024 * 1024,
+        ),
+      ]);
+      await shoot(
+        tester,
+        'chips-uploading',
+        size,
+        kit: kit,
+        then: (kit) async {
+          await open(tester, tab: AttachTab.files, kit: kit);
+          await tester.tap(find.text('Choose files\u2026'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.tap(find.text('Attach (2)'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          kit.uploader.started[0].fail(RemoteFileException(RemoteFileErrorKind.network, 'Connection lost'));
+          kit.uploader.started[1].progress(18 * 1024 * 1024, 48 * 1024 * 1024);
+          await tester.pump();
+          await tester.pump();
+        },
+      );
+    });
   }
 }

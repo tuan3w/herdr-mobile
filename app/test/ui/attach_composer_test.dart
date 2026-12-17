@@ -79,7 +79,7 @@ Future<void> pump(
   addTearDown(tester.view.resetViewInsets);
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       navigatorObservers: [ToastRouteObserver()],
       home: AgentSessionScreen(
         key: ObjectKey(session),
@@ -540,7 +540,7 @@ void main() {
       final results = <String?>[];
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: Builder(
             builder: (context) => GestureDetector(
               onTap: () async => results.add(
@@ -646,7 +646,7 @@ void main() {
       final opened = <String>[];
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: Scaffold(
             body: AuthPanel(
               session: session,
@@ -667,7 +667,7 @@ void main() {
       final session = FakeAgentSession()..auth = need();
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: Scaffold(
             body: AuthPanel(
               session: session,

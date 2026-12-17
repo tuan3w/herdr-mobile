@@ -61,60 +61,57 @@ void main() {
     (name: 'end', by: 110.0, end: true),
   ];
 
-  for (final b in Brightness.values) {
-    for (final (size, scale) in sizes) {
-      for (final screen in screens) {
-        for (final state in states) {
-          final name = '${screen.name}-${state.name}-${b.name}-${size.width.toInt()}';
-          testWidgets(name, (tester) async {
-            tester.platformDispatcher.textScaleFactorTestValue = scale;
-            addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-            final h = await DemoFleet.create(timed: true);
-            final session = FakeAgentSession(
-              key: 'a/k1',
-              title: 'Review the ledger migration plan',
-              cwd: projectDir,
-              machine: h.fleet.connection('a'),
-              state: stateWith(items: richTurn()),
-            );
-            final sessions = FakeAgentSessions([session]);
-            TestGesture? finger;
-            await shoot(
-              tester,
-              const HomeShell(),
-              '${_out.path}/$name.png',
-              brightness: b,
-              size: size,
-              wrap: demoProviders(h, extra: [ListenableProvider<AgentSessions>.value(value: sessions)]),
-              pump: (t) async {
-                await h.ageStatuses(t);
-                await h.terminalSettings.setWrap(true);
-                // The agents' prompt boxes are wider than a 320 dp phone: that
-                // terminal scrolls sideways and keeps the swipe. Plain lines there.
-                if (size.width < 400) {
-                  h.transports['a']!.paneTexts['a1:p1'] = [
-                    for (var i = 0; i < 30; i++) 'migrate: applied step ${i + 1} of 30',
-                  ].join('\n');
-                }
-                unawaited(openAgent(t.element(find.byType(HomeShell)), screen.agent));
-                await _pumpFor(t, const Duration(milliseconds: 1600));
-                final sign = state.end ? -screen.toward : screen.toward;
-                final from = t.getCenter(find.byType(AgentSwipe));
-                final g = await t.startGesture(from);
-                for (var i = 1; i <= 8; i++) {
-                  await g.moveBy(Offset(sign * state.by / 8, 0), timeStamp: Duration(milliseconds: 16 * i));
-                  await t.pump(const Duration(milliseconds: 16));
-                }
-                finger = g;
-                expect(find.byType(PeekFrame), findsOneWidget);
-              },
-            );
-            await finger?.up(timeStamp: const Duration(milliseconds: 800));
-            await tester.pumpWidget(const SizedBox());
-            sessions.dispose();
-            h.dispose();
-          }, skip: !_enabled);
-        }
+  for (final (size, scale) in sizes) {
+    for (final screen in screens) {
+      for (final state in states) {
+        final name = '${screen.name}-${state.name}-${size.width.toInt()}';
+        testWidgets(name, (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final h = await DemoFleet.create(timed: true);
+          final session = FakeAgentSession(
+            key: 'a/k1',
+            title: 'Review the ledger migration plan',
+            cwd: projectDir,
+            machine: h.fleet.connection('a'),
+            state: stateWith(items: richTurn()),
+          );
+          final sessions = FakeAgentSessions([session]);
+          TestGesture? finger;
+          await shoot(
+            tester,
+            const HomeShell(),
+            '${_out.path}/$name.png',
+            size: size,
+            wrap: demoProviders(h, extra: [ListenableProvider<AgentSessions>.value(value: sessions)]),
+            pump: (t) async {
+              await h.ageStatuses(t);
+              await h.terminalSettings.setWrap(true);
+              // The agents' prompt boxes are wider than a 320 dp phone: that
+              // terminal scrolls sideways and keeps the swipe. Plain lines there.
+              if (size.width < 400) {
+                h.transports['a']!.paneTexts['a1:p1'] = [
+                  for (var i = 0; i < 30; i++) 'migrate: applied step ${i + 1} of 30',
+                ].join('\n');
+              }
+              unawaited(openAgent(t.element(find.byType(HomeShell)), screen.agent));
+              await _pumpFor(t, const Duration(milliseconds: 1600));
+              final sign = state.end ? -screen.toward : screen.toward;
+              final from = t.getCenter(find.byType(AgentSwipe));
+              final g = await t.startGesture(from);
+              for (var i = 1; i <= 8; i++) {
+                await g.moveBy(Offset(sign * state.by / 8, 0), timeStamp: Duration(milliseconds: 16 * i));
+                await t.pump(const Duration(milliseconds: 16));
+              }
+              finger = g;
+              expect(find.byType(PeekFrame), findsOneWidget);
+            },
+          );
+          await finger?.up(timeStamp: const Duration(milliseconds: 800));
+          await tester.pumpWidget(const SizedBox());
+          sessions.dispose();
+          h.dispose();
+        }, skip: !_enabled);
       }
     }
   }

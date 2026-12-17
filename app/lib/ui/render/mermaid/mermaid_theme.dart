@@ -33,7 +33,9 @@ core.MermaidTheme mermaidThemeOf(Ds ds) {
     clusterBorder: _c(ds.border),
     titleColor: _c(ds.textSecondary),
     edgeLabelBackground: _c(ds.surface),
-    fontFamily: Type.family,
+    // shortcut: labels stay in Inter because the layout measures with Inter's
+    // advance widths (inter_metrics.dart); regenerate them for Geist to switch.
+    fontFamily: 'Inter',
     // design-lint: allow(raw-type) the engine's own size field, in the layout's units, not a TextStyle
     fontSize: mermaidFontSize,
     actorBkg: _c(ds.fill),
@@ -62,7 +64,7 @@ core.MermaidTheme mermaidThemeOf(Ds ds) {
 }
 
 /// The two text colours a label falls back to when the theme's does not read
-/// on a fill an author chose: the paper theme's text for light fills, the ink
-/// theme's for dark ones.
-core.Color get mermaidDarkText => _c(Ds.paper.text);
+/// on a fill an author chose: the ink theme's background for light fills, its
+/// text for dark ones.
+core.Color get mermaidDarkText => _c(Ds.ink.bg);
 core.Color get mermaidLightText => _c(Ds.ink.text);

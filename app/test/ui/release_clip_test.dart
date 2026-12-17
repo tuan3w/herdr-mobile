@@ -184,7 +184,6 @@ void main() {
       tester,
       const HomeShell(),
       '$dir/last-1.png',
-      brightness: Brightness.dark,
       wrap: (app) => demoProviders(h)(rec.wrap(app)),
       pump: (t) async {
         await settle(t, h);
@@ -223,7 +222,6 @@ void main() {
       tester,
       AgentSessionScreen(key: ObjectKey(session), session: session),
       '$dir/last-2.png',
-      brightness: Brightness.dark,
       wrap: (app) => withFleet(fleet, rec.wrap(app)),
       pump: (t) async {
         rec.chapter(3, 5, 'Answers stay in reach', top: true);
@@ -252,7 +250,6 @@ void main() {
       tester,
       const HomeShell(),
       '$dir/last-3.png',
-      brightness: Brightness.dark,
       wrap: (app) => demoProviders(h)(rec.wrap(app)),
       pump: (t) async {
         await settle(t, h);

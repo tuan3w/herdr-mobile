@@ -123,7 +123,6 @@ Future<_Rig> _open(
   bool reduceMotion = false,
   Future<List<PhotoItem>> Function()? moreItems,
   Widget Function()? viewAsText,
-  Brightness brightness = Brightness.light,
   Size size = const Size(412, 892),
   List<String>? log,
 }) async {
@@ -139,7 +138,6 @@ Future<_Rig> _open(
       },
     ),
     reduceMotion: reduceMotion,
-    brightness: brightness,
   );
   unawaited(
     Navigator.of(host).push(

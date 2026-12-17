@@ -24,7 +24,7 @@ Future<void> _pump(WidgetTester tester, Widget home) async {
     ..physicalSize = const Size(412, 892) * 2.625
     ..devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(key: UniqueKey(), theme: AppTheme.light(), home: home));
+  await tester.pumpWidget(MaterialApp(key: UniqueKey(), theme: AppTheme.dark(), home: home));
   await tester.pump();
 }
 

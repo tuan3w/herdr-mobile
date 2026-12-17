@@ -80,7 +80,7 @@ class _App {
       ChangeNotifierProvider.value(
         value: fleet,
         child: MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: Builder(
             builder: (context) => Scaffold(
               body: Center(

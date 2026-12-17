@@ -18,7 +18,7 @@ Future<void> _open(WidgetTester tester, WidgetBuilder builder) async {
   addTearDown(tester.view.resetViewInsets);
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
       home: Builder(
         builder: (context) => ColoredBox(
           color: context.ds.bg,

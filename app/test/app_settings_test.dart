@@ -9,18 +9,6 @@ import 'support/memory_app_settings_store.dart';
 
 class _BrokenStore implements AppSettingsStore {
   @override
-  Future<ThemeChoice?> readTheme() async => throw StateError('disk gone');
-
-  @override
-  Future<void> writeTheme(ThemeChoice theme) async {}
-
-  @override
-  Future<bool?> readDarkTerminal() async => throw StateError('disk gone');
-
-  @override
-  Future<void> writeDarkTerminal(bool dark) async {}
-
-  @override
   Future<OpenAgentsAs?> readOpenAgentsAs() async => throw StateError('disk gone');
 
   @override
@@ -41,69 +29,14 @@ class _BrokenStore implements AppSettingsStore {
 
 void main() {
   group('AppSettings', () {
-    test('is light when nothing was ever stored', () async {
-      final settings = AppSettings(MemoryAppSettingsStore());
-      expect(settings.theme, ThemeChoice.light, reason: 'before load');
-      await settings.load();
-      expect(settings.theme, ThemeChoice.light);
-      expect(AppSettings.defaultTheme, ThemeChoice.light);
-    });
-
-    test('is light when the store cannot be read', () async {
-      final settings = AppSettings(_BrokenStore());
-      await settings.load();
-      expect(settings.theme, ThemeChoice.light);
-    });
-
     // The board density setting went (the board is rows with one decision
     // card); a phone that saved one must still start, with what else it saved.
     test('a board density saved by an older version is ignored', () async {
       SharedPreferences.resetStatic();
-      SharedPreferences.setMockInitialValues({'app.density.v1': 'cards', 'app.theme.v1': 'dark'});
+      SharedPreferences.setMockInitialValues({'app.density.v1': 'cards'});
       final settings = AppSettings(PrefsAppSettingsStore());
       await settings.load();
-      expect(settings.theme, ThemeChoice.dark);
-    });
-
-    test('every stored choice survives a restart', () async {
-      for (final choice in ThemeChoice.values) {
-        final store = MemoryAppSettingsStore();
-        await AppSettings(store).setTheme(choice);
-        final reopened = AppSettings(store);
-        await reopened.load();
-        expect(reopened.theme, choice);
-      }
-    });
-
-    test('a change notifies once, applies before the save finishes, and is saved', () async {
-      final store = MemoryAppSettingsStore();
-      final settings = AppSettings(store);
-      var notified = 0;
-      settings.addListener(() => notified++);
-      final saved = settings.setTheme(ThemeChoice.dark);
-      expect(settings.theme, ThemeChoice.dark);
-      expect(notified, 1);
-      await saved;
-      expect(store.writes, ['theme dark']);
-      await settings.setTheme(ThemeChoice.dark);
-      expect(notified, 1, reason: 'same value: no rebuild');
-    });
-
-    test('the terminal follows the theme until told to stay dark', () async {
-      final store = MemoryAppSettingsStore();
-      final settings = AppSettings(store);
-      await settings.load();
-      expect(settings.darkTerminal, isFalse);
-      var notified = 0;
-      settings.addListener(() => notified++);
-      await settings.setDarkTerminal(true);
-      expect(settings.darkTerminal, isTrue);
-      expect(notified, 1);
-      expect(store.writes, ['darkTerminal true']);
-
-      final reopened = AppSettings(store);
-      await reopened.load();
-      expect(reopened.darkTerminal, isTrue);
+      expect(settings.backgroundHold, BackgroundHold.defaultHold);
     });
 
     test('smooth text is on until turned off, applies at once and is remembered', () async {
@@ -152,25 +85,9 @@ void main() {
       await settings.load();
       expect(settings.backgroundHold, BackgroundHold.defaultHold);
     });
-
-    test('an unreadable store gives the defaults for all of it', () async {
-      final settings = AppSettings(_BrokenStore());
-      await settings.load();
-      expect((settings.theme, settings.darkTerminal), (ThemeChoice.light, false));
-    });
   });
 
   group('PrefsAppSettingsStore', () {
-    test('round-trips through SharedPreferences', () async {
-      SharedPreferences.setMockInitialValues({});
-      final store = PrefsAppSettingsStore();
-      expect(await store.readTheme(), isNull);
-      for (final choice in ThemeChoice.values) {
-        await store.writeTheme(choice);
-        expect(await store.readTheme(), choice);
-      }
-    });
-
     test('smooth text round-trips and a value of the wrong type is ignored', () async {
       SharedPreferences.setMockInitialValues({});
       final store = PrefsAppSettingsStore();
@@ -193,20 +110,6 @@ void main() {
       expect(await PrefsAppSettingsStore().readBackgroundHold(), isNull);
       SharedPreferences.setMockInitialValues({'app.backgroundHold.v1': 5});
       expect(await PrefsAppSettingsStore().readBackgroundHold(), isNull);
-    });
-
-    test('ignores a value this version does not know, or of the wrong type', () async {
-      SharedPreferences.setMockInitialValues({'app.theme.v1': 'solarized'});
-      expect(await PrefsAppSettingsStore().readTheme(), isNull);
-      SharedPreferences.setMockInitialValues({'app.theme.v1': 3});
-      expect(await PrefsAppSettingsStore().readTheme(), isNull);
-    });
-
-    test('an existing install (other prefs, no theme) opens in light', () async {
-      SharedPreferences.setMockInitialValues({'terminal.wrap.v1': true});
-      final settings = AppSettings(PrefsAppSettingsStore());
-      await settings.load();
-      expect(settings.theme, ThemeChoice.light);
     });
   });
 

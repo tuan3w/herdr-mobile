@@ -7,7 +7,7 @@
 //    density failed on: two machines, `fatman` and `tuannd12`, nothing
 //    working, every agent idle, ages from 12 minutes to days.
 //
-// Light and dark at 412 dp, light at 320 dp with text 1.6, and tall frames that
+// Dark at 412 dp, light at 320 dp with text 1.6, and tall frames that
 // show the whole board. Not part of `flutter test` (the folder is
 // `screenshot_test`):
 //
@@ -184,12 +184,10 @@ void main() {
   // (tone, width, height, scale, suffix): the phone frames, then the whole
   // board in one tall frame.
   const frames = [
-    (Brightness.light, 412.0, 892.0, 1.0, ''),
     (Brightness.dark, 412.0, 892.0, 1.0, ''),
-    (Brightness.light, 320.0, 640.0, 1.6, ''),
-    (Brightness.light, 412.0, 1900.0, 1.0, '-tall'),
+    (Brightness.dark, 320.0, 640.0, 1.6, ''),
     (Brightness.dark, 412.0, 1900.0, 1.0, '-tall'),
-    (Brightness.light, 320.0, 2600.0, 1.6, '-tall'),
+    (Brightness.dark, 320.0, 2600.0, 1.6, '-tall'),
   ];
 
   // The agents moved to their states under the board's eyes, so it holds
@@ -217,7 +215,6 @@ void main() {
         tester,
         const HomeShell(),
         '${out.path}/demo-$name.png',
-        brightness: b,
         size: Size(w, height),
         imageScale: 2,
         wrap: demoProviders(h),
@@ -239,7 +236,6 @@ void main() {
         tester,
         const HomeShell(),
         '${out.path}/owner-$name.png',
-        brightness: b,
         size: Size(w, suffix.isEmpty ? height : 1200),
         imageScale: 2,
         wrap: (app) => MultiProvider(providers: h.providers, child: app),

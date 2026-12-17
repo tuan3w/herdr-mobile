@@ -63,7 +63,6 @@ Future<void> _pump(
   double width = 360,
   double height = 740,
   double scale = 1,
-  Brightness brightness = Brightness.light,
 }) async {
   tester.view
     ..physicalSize = Size(width, height) * 2
@@ -87,7 +86,7 @@ Future<void> _pump(
         attentionSetProvider(),
       ],
       child: MaterialApp(
-        theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
           child: child!,

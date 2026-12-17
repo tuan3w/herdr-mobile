@@ -41,7 +41,7 @@ class _Harness {
   }) => _tracked(
     () => tester.pumpWidget(
       MaterialApp(
-        theme: dark ? AppTheme.dark() : AppTheme.light(),
+        theme: AppTheme.dark(),
         home: MediaQuery(
           data: MediaQueryData(disableAnimations: reduceMotion),
           child: TickerMode(

@@ -1,11 +1,11 @@
 // Renders the picture of a terminal-log chat (idle, loading, failed, too large,
 // loaded, not available) and the Settings Storage group to PNGs for review
-// (light and dark, 412x892 and 320x640, text scale 1, 1.3 and 2). Off by
+// (dark, 412x892 and 320x640, text scale 1, 1.3 and 2). Off by
 // default; it writes files:
 //
 //   LOG_IMAGE_SHOTS=1 flutter test test/ui/log_image_shots_test.dart
 //
-// Output: $LOG_IMAGE_SHOTS_DIR (default /tmp/log_image_shots)/<case>-<light|dark>-<w>x<h>-<scale>.png
+// Output: $LOG_IMAGE_SHOTS_DIR (default /tmp/log_image_shots)/<case>-dark-<w>x<h>-<scale>.png
 @TestOn('vm')
 library;
 
@@ -91,193 +91,9 @@ void main() {
   );
 
   for (final (size, scale) in sizes) {
-    for (final brightness in Brightness.values) {
-      final tag = '${brightness.name}-${size.width.round()}x${size.height.round()}-$scale';
+    final tag = '${size.width.round()}x${size.height.round()}-$scale';
 
-      testWidgets('states in a thread $tag', (tester) async {
-        final dir = Directory.systemTemp.createTempSync('log_image_shots_');
-        final saved = DiskCache.shared;
-        final store = DiskCache.shared = DiskCache(() async => dir);
-        addTearDown(() {
-          DiskCache.shared = saved;
-          dir.deleteSync(recursive: true);
-        });
-        await tester.runAsync(() => store.ready);
-        final cache = ImagePreviewCache();
-        addTearDown(cache.clear);
-        final session = FakeAgentSession()..logPictures[keeper.key] = await chart(tester, 640, 400);
-        // `held` is a picture the phone already keeps: it shows by itself.
-        final held = LogImageBlock(
-          mimeType: 'image/png',
-          ref: const KeeperPictureRef(start: 77, hash: '1111111111111111', bytes: 60000),
-        );
-        session.logPictures[held.key] = await chart(tester, 480, 300);
-        await tester.runAsync(() => store.put(held.key, session.logPictures[held.key]!));
-
-        Widget thread(List<Widget> rows) => ThreadPhotos(
-          session: session,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [for (final r in rows) Padding(padding: const EdgeInsets.only(bottom: 14), child: r)],
-          ),
-        );
-
-        await shoot(
-          tester,
-          Scaffold(
-            body: MdActions(
-              child: thread([
-                ImageBlockView(block: png, cache: cache),
-                ImageBlockView(block: odd, cache: cache),
-                ImageBlockView(block: omp, cache: cache),
-                ImageBlockView(block: held, cache: cache),
-              ]),
-            ),
-          ),
-          '$out/idle-$tag.png',
-          brightness: brightness,
-          size: size,
-          wrap: (app) => MediaQuery(
-            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-            child: app,
-          ),
-          pump: (tester) async {
-            // The held picture shows by itself; wait for its decode.
-            for (var i = 0; i < 80; i++) {
-              await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
-              await tester.pump();
-            }
-          },
-        );
-
-        // Tap the first: the wait the person started shows the one spinner.
-        session.logPictureGate = Completer<void>();
-        await tester.tap(find.text('Tap to load').first);
-        await tester.pump(const Duration(milliseconds: 100));
-        await shoot(
-          tester,
-          Scaffold(
-            body: MdActions(
-              child: thread([ImageBlockView(block: png, cache: cache), ImageBlockView(block: omp, cache: cache)]),
-            ),
-          ),
-          '$out/loading-$tag.png',
-          brightness: brightness,
-          size: size,
-          wrap: (app) => MediaQuery(
-            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-            child: app,
-          ),
-        );
-      });
-
-      testWidgets('failed and too large $tag', (tester) async {
-        final dir = Directory.systemTemp.createTempSync('log_image_shots_');
-        final saved = DiskCache.shared;
-        final store = DiskCache.shared = DiskCache(() async => dir);
-        addTearDown(() {
-          DiskCache.shared = saved;
-          dir.deleteSync(recursive: true);
-        });
-        await tester.runAsync(() => store.ready);
-        final cache = ImagePreviewCache();
-        addTearDown(cache.clear);
-        final session = FakeAgentSession()
-          ..logPictureError = const LogPictureException(
-            'The machine said something long about this picture: the log was rewritten since it was listed and the line is not there.',
-          );
-
-        Widget thread(List<Widget> rows) => ThreadPhotos(
-          session: session,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [for (final r in rows) Padding(padding: const EdgeInsets.only(bottom: 14), child: r)],
-          ),
-        );
-        // Both fail: the first with the sentence, the second is over the limit.
-        session.logPictureError = const LogPictureException(
-          'The machine said something long about this picture: the log was rewritten since it was listed and the line is not there.',
-        );
-        await shoot(
-          tester,
-          Scaffold(
-            body: MdActions(
-              child: thread([ImageBlockView(key: const ValueKey('png'), block: png, cache: cache)]),
-            ),
-          ),
-          '$out/failed-$tag.png',
-          brightness: brightness,
-          size: size,
-          wrap: (app) => MediaQuery(
-            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-            child: app,
-          ),
-          pump: (tester) async {
-            await tester.tap(find.text('Tap to load'));
-            for (var i = 0; i < 10; i++) {
-              await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
-              await tester.pump();
-            }
-          },
-        );
-        session.logPictureError = const LogPictureTooLarge(14 * 1024 * 1024);
-        await shoot(
-          tester,
-          Scaffold(
-            body: MdActions(
-              child: thread([ImageBlockView(key: const ValueKey('odd'), block: odd, cache: cache)]),
-            ),
-          ),
-          '$out/toolarge-$tag.png',
-          brightness: brightness,
-          size: size,
-          wrap: (app) => MediaQuery(
-            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-            child: app,
-          ),
-          pump: (tester) async {
-            await tester.tap(find.text('Tap to load'));
-            for (var i = 0; i < 10; i++) {
-              await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
-              await tester.pump();
-            }
-          },
-        );
-      });
-
-      testWidgets('not available here $tag', (tester) async {
-        final dir = Directory.systemTemp.createTempSync('log_image_shots_');
-        final saved = DiskCache.shared;
-        final store = DiskCache.shared = DiskCache(() async => dir);
-        addTearDown(() {
-          DiskCache.shared = saved;
-          dir.deleteSync(recursive: true);
-        });
-        await tester.runAsync(() => store.ready);
-        await shoot(
-          tester,
-          Scaffold(
-            body: MdActions(
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: const [ImageBlockView(block: png)],
-              ),
-            ),
-          ),
-          '$out/unavailable-$tag.png',
-          brightness: brightness,
-          size: size,
-          wrap: (app) => MediaQuery(
-            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-            child: app,
-          ),
-        );
-      });
-    }
-  }
-
-  for (final brightness in Brightness.values) {
-    testWidgets('settings storage ${brightness.name}', (tester) async {
+    testWidgets('states in a thread $tag', (tester) async {
       final dir = Directory.systemTemp.createTempSync('log_image_shots_');
       final saved = DiskCache.shared;
       final store = DiskCache.shared = DiskCache(() async => dir);
@@ -285,43 +101,217 @@ void main() {
         DiskCache.shared = saved;
         dir.deleteSync(recursive: true);
       });
-      await tester.runAsync(() async {
-        for (var i = 0; i < 5; i++) {
-          await store.put('k$i', Uint8List(10 * 1024 * 1024));
-        }
-      });
-      final notifications = NotificationSettings(MemoryNotificationStore(const NotificationChoice()));
-      await notifications.load();
-      final quick = QuickPhrases(MemoryQuickPhrasesStore(const ['continue']));
-      await quick.load();
+      await tester.runAsync(() => store.ready);
+      final cache = ImagePreviewCache();
+      addTearDown(cache.clear);
+      final session = FakeAgentSession()..logPictures[keeper.key] = await chart(tester, 640, 400);
+      // `held` is a picture the phone already keeps: it shows by itself.
+      final held = LogImageBlock(
+        mimeType: 'image/png',
+        ref: const KeeperPictureRef(start: 77, hash: '1111111111111111', bytes: 60000),
+      );
+      session.logPictures[held.key] = await chart(tester, 480, 300);
+      await tester.runAsync(() => store.put(held.key, session.logPictures[held.key]!));
+
+      Widget thread(List<Widget> rows) => ThreadPhotos(
+        session: session,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [for (final r in rows) Padding(padding: const EdgeInsets.only(bottom: 14), child: r)],
+        ),
+      );
+
       await shoot(
         tester,
-        const SettingsScreen(),
-        '$out/settings-storage-${brightness.name}.png',
-        brightness: brightness,
-        wrap: (app) => MultiProvider(
-          providers: [
-            ChangeNotifierProvider(create: (_) => AppSettings(MemoryAppSettingsStore())),
-            ChangeNotifierProvider(create: (_) => TerminalSettings(MemoryTerminalSettingsStore())),
-            ChangeNotifierProvider.value(value: notifications),
-            ChangeNotifierProvider.value(value: quick),
-            Provider<Notifier>.value(value: const NullNotifier()),
-          ],
+        Scaffold(
+          body: MdActions(
+            child: thread([
+              ImageBlockView(block: png, cache: cache),
+              ImageBlockView(block: odd, cache: cache),
+              ImageBlockView(block: omp, cache: cache),
+              ImageBlockView(block: held, cache: cache),
+            ]),
+          ),
+        ),
+        '$out/idle-$tag.png',
+        size: size,
+        wrap: (app) => MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
           child: app,
         ),
         pump: (tester) async {
-          for (var i = 0; i < 20; i++) {
+          // The held picture shows by itself; wait for its decode.
+          for (var i = 0; i < 80; i++) {
             await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
             await tester.pump();
           }
-          await openSettingsGroup(tester, 'Storage');
-          await tester.tap(find.text('Clear cache'));
-          for (var i = 0; i < 40; i++) {
+        },
+      );
+
+      // Tap the first: the wait the person started shows the one spinner.
+      session.logPictureGate = Completer<void>();
+      await tester.tap(find.text('Tap to load').first);
+      await tester.pump(const Duration(milliseconds: 100));
+      await shoot(
+        tester,
+        Scaffold(
+          body: MdActions(
+            child: thread([ImageBlockView(block: png, cache: cache), ImageBlockView(block: omp, cache: cache)]),
+          ),
+        ),
+        '$out/loading-$tag.png',
+        size: size,
+        wrap: (app) => MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: app,
+        ),
+      );
+    });
+
+    testWidgets('failed and too large $tag', (tester) async {
+      final dir = Directory.systemTemp.createTempSync('log_image_shots_');
+      final saved = DiskCache.shared;
+      final store = DiskCache.shared = DiskCache(() async => dir);
+      addTearDown(() {
+        DiskCache.shared = saved;
+        dir.deleteSync(recursive: true);
+      });
+      await tester.runAsync(() => store.ready);
+      final cache = ImagePreviewCache();
+      addTearDown(cache.clear);
+      final session = FakeAgentSession()
+        ..logPictureError = const LogPictureException(
+          'The machine said something long about this picture: the log was rewritten since it was listed and the line is not there.',
+        );
+
+      Widget thread(List<Widget> rows) => ThreadPhotos(
+        session: session,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [for (final r in rows) Padding(padding: const EdgeInsets.only(bottom: 14), child: r)],
+        ),
+      );
+      // Both fail: the first with the sentence, the second is over the limit.
+      session.logPictureError = const LogPictureException(
+        'The machine said something long about this picture: the log was rewritten since it was listed and the line is not there.',
+      );
+      await shoot(
+        tester,
+        Scaffold(
+          body: MdActions(
+            child: thread([ImageBlockView(key: const ValueKey('png'), block: png, cache: cache)]),
+          ),
+        ),
+        '$out/failed-$tag.png',
+        size: size,
+        wrap: (app) => MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: app,
+        ),
+        pump: (tester) async {
+          await tester.tap(find.text('Tap to load'));
+          for (var i = 0; i < 10; i++) {
             await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
-            await tester.pump(const Duration(milliseconds: 16));
+            await tester.pump();
+          }
+        },
+      );
+      session.logPictureError = const LogPictureTooLarge(14 * 1024 * 1024);
+      await shoot(
+        tester,
+        Scaffold(
+          body: MdActions(
+            child: thread([ImageBlockView(key: const ValueKey('odd'), block: odd, cache: cache)]),
+          ),
+        ),
+        '$out/toolarge-$tag.png',
+        size: size,
+        wrap: (app) => MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: app,
+        ),
+        pump: (tester) async {
+          await tester.tap(find.text('Tap to load'));
+          for (var i = 0; i < 10; i++) {
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+            await tester.pump();
           }
         },
       );
     });
+
+    testWidgets('not available here $tag', (tester) async {
+      final dir = Directory.systemTemp.createTempSync('log_image_shots_');
+      final saved = DiskCache.shared;
+      final store = DiskCache.shared = DiskCache(() async => dir);
+      addTearDown(() {
+        DiskCache.shared = saved;
+        dir.deleteSync(recursive: true);
+      });
+      await tester.runAsync(() => store.ready);
+      await shoot(
+        tester,
+        Scaffold(
+          body: MdActions(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: const [ImageBlockView(block: png)],
+            ),
+          ),
+        ),
+        '$out/unavailable-$tag.png',
+        size: size,
+        wrap: (app) => MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: app,
+        ),
+      );
+    });
   }
+
+  testWidgets('settings storage', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('log_image_shots_');
+    final saved = DiskCache.shared;
+    final store = DiskCache.shared = DiskCache(() async => dir);
+    addTearDown(() {
+      DiskCache.shared = saved;
+      dir.deleteSync(recursive: true);
+    });
+    await tester.runAsync(() async {
+      for (var i = 0; i < 5; i++) {
+        await store.put('k$i', Uint8List(10 * 1024 * 1024));
+      }
+    });
+    final notifications = NotificationSettings(MemoryNotificationStore(const NotificationChoice()));
+    await notifications.load();
+    final quick = QuickPhrases(MemoryQuickPhrasesStore(const ['continue']));
+    await quick.load();
+    await shoot(
+      tester,
+      const SettingsScreen(),
+      '$out/settings-storage.png',
+      wrap: (app) => MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => AppSettings(MemoryAppSettingsStore())),
+          ChangeNotifierProvider(create: (_) => TerminalSettings(MemoryTerminalSettingsStore())),
+          ChangeNotifierProvider.value(value: notifications),
+          ChangeNotifierProvider.value(value: quick),
+          Provider<Notifier>.value(value: const NullNotifier()),
+        ],
+        child: app,
+      ),
+      pump: (tester) async {
+        for (var i = 0; i < 20; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+          await tester.pump();
+        }
+        await openSettingsGroup(tester, 'Storage');
+        await tester.tap(find.text('Clear cache'));
+        for (var i = 0; i < 40; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      },
+    );
+  });
 }

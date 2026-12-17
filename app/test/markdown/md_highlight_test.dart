@@ -54,7 +54,7 @@ void main() {
 
   group('MdCodeLines', () {
     testWidgets('a block that grows keeps the colours of the lines before it', (tester) async {
-      final colors = await _colors(tester, AppTheme.light());
+      final colors = await _colors(tester, AppTheme.dark());
       final lines = MdCodeLines('dart')..setText("final a = 'x';\nint b = 2;");
       lines.highlightUpTo(2);
       final first = lines.span(0, colors);
@@ -70,7 +70,7 @@ void main() {
     });
 
     testWidgets('a changed line is tokenized again, and so is everything after it', (tester) async {
-      final colors = await _colors(tester, AppTheme.light());
+      final colors = await _colors(tester, AppTheme.dark());
       final lines = MdCodeLines('dart')..setText('/* open\nstill comment\nint a = 1;');
       lines.highlightUpTo(3);
       final comment = lines.span(2, colors);
@@ -82,7 +82,7 @@ void main() {
     });
 
     testWidgets('lines past what was asked for are plain, and a late line is coloured when asked for', (tester) async {
-      final colors = await _colors(tester, AppTheme.light());
+      final colors = await _colors(tester, AppTheme.dark());
       final lines = MdCodeLines('dart')..setText('final a = 1;\nfinal b = 2;');
       lines.highlightUpTo(1);
       expect(lines.span(1, colors).children, isNull, reason: 'one plain span');
@@ -91,7 +91,7 @@ void main() {
     });
 
     testWidgets('an unknown or missing language stays plain', (tester) async {
-      final colors = await _colors(tester, AppTheme.light());
+      final colors = await _colors(tester, AppTheme.dark());
       for (final language in ['', 'klingon', 'mermaid']) {
         final lines = MdCodeLines(language)..setText('final a = 1;');
         lines.highlightUpTo(1);
@@ -99,27 +99,11 @@ void main() {
         expect(lines.span(0, colors).children, isNull);
       }
     });
-
-    testWidgets('a theme change draws the same lines in the new colours', (tester) async {
-      final light = await _colors(tester, AppTheme.light());
-      final dark = await _colors(tester, AppTheme.dark());
-      final lines = MdCodeLines('dart')..setText("final a = 'x';");
-      lines.highlightUpTo(1);
-      final a = lines.span(0, light);
-      final b = lines.span(0, dark);
-      expect(identical(a, b), isFalse);
-      expect(a.children!.first.style?.color ?? light.plain, isNot(b.children!.first.style?.color ?? dark.plain));
-    });
   });
 
   group('colours', () {
-    testWidgets('every token kind reads on the block background, light and dark', (tester) async {
-      for (final (name, theme) in [
-        ('light', AppTheme.light()),
-        ('dark', AppTheme.dark()),
-        ('dark terminal on paper', AppTheme.light(terminal: TerminalPalette.dark)),
-        ('light terminal on ink', AppTheme.dark(terminal: TerminalPalette.light)),
-      ]) {
+    testWidgets('every token kind reads on the block background', (tester) async {
+      for (final (name, theme) in [('dark', AppTheme.dark())]) {
         final colors = await _colors(tester, theme);
         for (final kind in TokenKind.values) {
           expect(
@@ -130,13 +114,6 @@ void main() {
         }
         expect(_contrast(colors.muted, colors.background), greaterThanOrEqualTo(4.5), reason: '$name label');
       }
-    });
-
-    testWidgets('a dark terminal on paper takes the terminal page for the block', (tester) async {
-      final colors = await _colors(tester, AppTheme.light(terminal: TerminalPalette.dark));
-      expect(colors.background, TerminalPalette.dark.background);
-      final normal = await _colors(tester, AppTheme.light());
-      expect(normal.background, Ds.paper.fill);
     });
   });
 }

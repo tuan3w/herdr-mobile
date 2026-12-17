@@ -27,7 +27,7 @@ void main() {
       final session = FakeAgentSession(state: stateWith(items: [userMsg('u1', 'go')]));
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,

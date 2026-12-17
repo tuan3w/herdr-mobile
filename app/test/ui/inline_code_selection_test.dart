@@ -15,7 +15,7 @@ void main() {
     late TextStyle chip;
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.light(),
+        theme: AppTheme.dark(),
         home: Builder(
           builder: (context) {
             // Only the chip's colour, at a size the sample below can hit: the
@@ -27,7 +27,7 @@ void main() {
             return RepaintBoundary(
               key: key,
               child: Material(
-                color: Ds.paper.surface,
+                color: Ds.ink.surface,
                 child: SelectionArea(
                   child: Text.rich(
                     TextSpan(

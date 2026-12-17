@@ -3,12 +3,12 @@
 // on the machine, with no machine and for a public one, and the file viewer for
 // an HTML file (the globe in the header) and an SVG (Show as page above
 // View as text), and the session's Web sheet (chip in the bar, servers and
-// pages newest first). Light and dark at 412x892, and 320x640 at 1.6 text scale. Off
+// pages newest first). Dark at 412x892, and 320x640 at 1.6 text scale. Off
 // by default; it writes files:
 //
 //   WEB_SHOTS=1 flutter test test/ui/web_preview_shots_test.dart
 //
-// Output: $WEB_SHOTS_DIR (default /tmp/web_shots)/<case>-<light|dark>-<w>x<h>[-x1.6].png
+// Output: $WEB_SHOTS_DIR (default /tmp/web_shots)/<case>-dark-<w>x<h>[-x1.6].png
 @TestOn('vm')
 library;
 
@@ -62,8 +62,7 @@ void main() {
     WidgetTester tester,
     String name,
     Widget home,
-    Size size,
-    Brightness brightness, {
+    Size size, {
     double scale = 1,
     Future<void> Function()? then,
   }) async {
@@ -77,9 +76,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
           child: RepaintBoundary(key: key, child: child!),
@@ -97,9 +94,9 @@ void main() {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final tag = '${size.width.toInt()}x${size.height.toInt()}${scale == 1 ? '' : '-x$scale'}';
-      await File('$out/$name-${brightness.name}-$tag.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name-$tag.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${brightness.name} $size');
+    expect(tester.takeException(), isNull, reason: '$name $size');
   }
 
   /// A page with a button standing in for the tapped link, then the sheet.
@@ -132,50 +129,45 @@ void main() {
   };
 
   for (final (size, scale) in sizes) {
-    for (final b in Brightness.values) {
-      for (final entry in cases.entries) {
-        testWidgets('${entry.key} ${b.name} ${size.width.toInt()} x$scale', (tester) async {
-          await shoot(tester, entry.key, entry.value(), size, b, scale: scale, then: () => openSheet(tester));
-        });
-      }
-
-      testWidgets('viewer-html ${b.name} ${size.width.toInt()} x$scale', (tester) async {
-        final fs = FakeFs()
-          ..addFile(
-            '/home/dev/Báo cáo doanh thu quý ba/Tổng hợp thanh toán và đối soát chi tiết theo từng khu vực.html',
-            '<h1>Báo cáo</h1>\n<p>x</p>\n' * 20,
-          );
-        const path =
-            '/home/dev/Báo cáo doanh thu quý ba/Tổng hợp thanh toán và đối soát chi tiết theo từng khu vực.html';
-        final stat = RemoteStat(path: path, kind: RemoteEntryKind.file, size: fs.nodes[path]!.bytes.length);
-        await shoot(
-          tester,
-          'viewer-html',
-          FileViewerScreen(machine: _machine(fs), stat: stat),
-          size,
-          b,
-          scale: scale,
-        );
-      });
-
-      testWidgets('viewer-svg ${b.name} ${size.width.toInt()} x$scale', (tester) async {
-        const path = '/home/dev/charts/chart.svg';
-        final fs = FakeFs()
-          ..addFile(
-            path,
-            '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="blue"/></svg>',
-          );
-        final stat = RemoteStat(path: path, kind: RemoteEntryKind.file, size: fs.nodes[path]!.bytes.length);
-        await shoot(
-          tester,
-          'viewer-svg',
-          FileViewerScreen(machine: _machine(fs), stat: stat),
-          size,
-          b,
-          scale: scale,
-        );
+    for (final entry in cases.entries) {
+      testWidgets('${entry.key} ${size.width.toInt()} x$scale', (tester) async {
+        await shoot(tester, entry.key, entry.value(), size, scale: scale, then: () => openSheet(tester));
       });
     }
+
+    testWidgets('viewer-html ${size.width.toInt()} x$scale', (tester) async {
+      final fs = FakeFs()
+        ..addFile(
+          '/home/dev/Báo cáo doanh thu quý ba/Tổng hợp thanh toán và đối soát chi tiết theo từng khu vực.html',
+          '<h1>Báo cáo</h1>\n<p>x</p>\n' * 20,
+        );
+      const path = '/home/dev/Báo cáo doanh thu quý ba/Tổng hợp thanh toán và đối soát chi tiết theo từng khu vực.html';
+      final stat = RemoteStat(path: path, kind: RemoteEntryKind.file, size: fs.nodes[path]!.bytes.length);
+      await shoot(
+        tester,
+        'viewer-html',
+        FileViewerScreen(machine: _machine(fs), stat: stat),
+        size,
+        scale: scale,
+      );
+    });
+
+    testWidgets('viewer-svg ${size.width.toInt()} x$scale', (tester) async {
+      const path = '/home/dev/charts/chart.svg';
+      final fs = FakeFs()
+        ..addFile(
+          path,
+          '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="blue"/></svg>',
+        );
+      final stat = RemoteStat(path: path, kind: RemoteEntryKind.file, size: fs.nodes[path]!.bytes.length);
+      await shoot(
+        tester,
+        'viewer-svg',
+        FileViewerScreen(machine: _machine(fs), stat: stat),
+        size,
+        scale: scale,
+      );
+    });
   }
 
   // The session's Web sheet: realistic, mixed data (long and Vietnamese names,
@@ -230,23 +222,20 @@ void main() {
   }
 
   for (final (size, scale) in sizes) {
-    for (final b in Brightness.values) {
-      testWidgets('web-sheet ${b.name} ${size.width.toInt()} x$scale', (tester) async {
-        final session = webSession();
-        await shoot(
-          tester,
-          'web-sheet',
-          Scaffold(body: SessionBar(session: session)),
-          size,
-          b,
-          scale: scale,
-          then: () async {
-            await tester.tap(find.text('Made'));
-            await tester.pump(const Duration(milliseconds: 300));
-          },
-        );
-      });
-    }
+    testWidgets('web-sheet ${size.width.toInt()} x$scale', (tester) async {
+      final session = webSession();
+      await shoot(
+        tester,
+        'web-sheet',
+        Scaffold(body: SessionBar(session: session)),
+        size,
+        scale: scale,
+        then: () async {
+          await tester.tap(find.text('Made'));
+          await tester.pump(const Duration(milliseconds: 300));
+        },
+      );
+    });
   }
 
   // The Made sheet with a lot in it: 17 pages, 13 pictures (one gone from the
@@ -396,21 +385,18 @@ void main() {
 
   final madeCases = <(String, Size, double, Brightness)>[
     for (final t in ['pages', 'pictures', 'docs', 'servers']) ...[
-      (t, const Size(412, 892), 1, Brightness.light),
       (t, const Size(412, 892), 1, Brightness.dark),
-      (t, const Size(320, 640), 1.6, Brightness.light),
+      (t, const Size(320, 640), 1.6, Brightness.dark),
     ],
-    ('pictures', const Size(320, 640), 1.6, Brightness.dark),
   ];
-  for (final (tab, size, scale, b) in madeCases) {
-    testWidgets('made-$tab ${b.name} ${size.width.toInt()} x$scale', (tester) async {
-      final session = madeSession('m/shot-$tab-${b.name}-${size.width}');
+  for (final (tab, size, scale, _) in madeCases) {
+    testWidgets('made-$tab ${size.width.toInt()} x$scale', (tester) async {
+      final session = madeSession('m/shot-$tab-${size.width}');
       await shoot(
         tester,
         'made-$tab',
         Scaffold(body: SessionBar(session: session)),
         size,
-        b,
         scale: scale,
         then: () => openMade(tester, '${tab[0].toUpperCase()}${tab.substring(1)}'),
       );

@@ -18,7 +18,7 @@ import '../support/subagent_fixtures.dart';
 // where it came from, else the summary with at most a loading or a retry line.
 
 Widget _app(Widget body) => MaterialApp(
-  theme: AppTheme.light(),
+  theme: AppTheme.dark(),
   home: Scaffold(body: body),
 );
 

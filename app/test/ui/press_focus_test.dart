@@ -7,8 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:herdr_mobile/ui/core/kit.dart';
 
-Widget _app(List<Widget> children, {Brightness brightness = Brightness.light}) => MaterialApp(
-  theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+Widget _app(List<Widget> children) => MaterialApp(
+  theme: AppTheme.dark(),
   home: Scaffold(
     body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
   ),
@@ -165,21 +165,16 @@ void main() {
   });
 
   group('the focus ring', () {
-    for (final brightness in Brightness.values) {
-      testWidgets('shows for the keyboard, in the accent, and not before ($brightness)', (tester) async {
-        await tester.pumpWidget(_app([_press('Open', onTap: () {})], brightness: brightness));
-        expect(_ringShows(tester, 'Open'), isFalse, reason: 'nothing is focused yet');
+    testWidgets('shows for the keyboard, in the accent, and not before', (tester) async {
+      await tester.pumpWidget(_app([_press('Open', onTap: () {})]));
+      expect(_ringShows(tester, 'Open'), isFalse, reason: 'nothing is focused yet');
 
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
 
-        expect(_ringShows(tester, 'Open'), isTrue);
-        expect(
-          tester.renderObject(_ring('Open')),
-          paints..rrect(color: (brightness == Brightness.dark ? Ds.ink : Ds.paper).accent),
-        );
-      });
-    }
+      expect(_ringShows(tester, 'Open'), isTrue);
+      expect(tester.renderObject(_ring('Open')), paints..rrect(color: Ds.ink.accent));
+    });
 
     testWidgets('moves with Tab: one control has it at a time', (tester) async {
       await tester.pumpWidget(_app([_press('One', onTap: () {}), _press('Two', onTap: () {})]));

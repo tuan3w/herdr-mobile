@@ -3,12 +3,12 @@
 // by name (thumbnails, a refused folder dimmed), a search, nothing found,
 // nothing changed, an empty folder, a failure (not reachable, no permission),
 // one item, the sort sheet, the loading skeleton and the viewer with its
-// "Changed on disk" pill. Light and dark at 412x892, and 320x640 at 1.6 text
+// "Changed on disk" pill. Dark at 412x892, and 320x640 at 1.6 text
 // scale. Off by default; it writes files:
 //
 //   FILES_SHOTS=1 flutter test test/ui/files_flow_shots_test.dart
 //
-// Output: $FILES_SHOTS_DIR (default /tmp/files_shots)/<case>-<light|dark>-<w>x<h>[-x1.6].png
+// Output: $FILES_SHOTS_DIR (default /tmp/files_shots)/<case>-dark-<w>x<h>[-x1.6].png
 @TestOn('vm')
 library;
 
@@ -100,8 +100,7 @@ void main() {
     WidgetTester tester,
     String name,
     Widget home,
-    Size size,
-    Brightness brightness, {
+    Size size, {
     double scale = 1,
     Future<void> Function()? then,
   }) async {
@@ -115,9 +114,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        theme: AppTheme.dark(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
           child: RepaintBoundary(key: key, child: child!),
@@ -137,9 +134,9 @@ void main() {
       final ui.Image image = await boundary.toImage(pixelRatio: 1.5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final tag = '${size.width.toInt()}x${size.height.toInt()}${scale == 1 ? '' : '-x$scale'}';
-      await File('$out/$name-${brightness.name}-$tag.png').writeAsBytes(data!.buffer.asUint8List());
+      await File('$out/$name-$tag.png').writeAsBytes(data!.buffer.asUint8List());
     });
-    expect(tester.takeException(), isNull, reason: '$name ${brightness.name} $size');
+    expect(tester.takeException(), isNull, reason: '$name $size');
   }
 
   FileBrowserScreen browser(FakeFs fs, String path, {FileBrowserSession? session}) => FileBrowserScreen(
@@ -156,13 +153,12 @@ void main() {
     }
   }
 
-  final cases = <String, Future<void> Function(WidgetTester tester, Brightness b, Size size, double scale)>{
-    'browser-recent': (tester, b, size, scale) => shoot(
+  final cases = <String, Future<void> Function(WidgetTester tester, Size size, double scale)>{
+    'browser-recent': (tester, size, scale) => shoot(
       tester,
       'browser-recent',
       browser(_projectFs(), _dir),
       size,
-      b,
       scale: scale,
       then: () async {
         await settle(tester);
@@ -170,36 +166,33 @@ void main() {
         await settle(tester);
       },
     ),
-    'browser-name': (tester, b, size, scale) {
+    'browser-name': (tester, size, scale) {
       final session = FileBrowserSession()..options.denied.add('$_dir/secret');
       return shoot(
         tester,
         'browser-name',
         browser(_projectFs(), _dir, session: session),
         size,
-        b,
         scale: scale,
         then: () => settle(tester),
       );
     },
-    'browser-modified': (tester, b, size, scale) {
+    'browser-modified': (tester, size, scale) {
       final session = FileBrowserSession()..options.setSort(FileSort.modified);
       return shoot(
         tester,
         'browser-modified',
         browser(_projectFs(), _dir, session: session),
         size,
-        b,
         scale: scale,
         then: () => settle(tester),
       );
     },
-    'browser-search': (tester, b, size, scale) => shoot(
+    'browser-search': (tester, size, scale) => shoot(
       tester,
       'browser-search',
       browser(_projectFs(), _dir),
       size,
-      b,
       scale: scale,
       then: () async {
         await settle(tester);
@@ -207,12 +200,11 @@ void main() {
         await settle(tester);
       },
     ),
-    'browser-no-match': (tester, b, size, scale) => shoot(
+    'browser-no-match': (tester, size, scale) => shoot(
       tester,
       'browser-no-match',
       browser(_projectFs(), _dir),
       size,
-      b,
       scale: scale,
       then: () async {
         await settle(tester);
@@ -220,7 +212,7 @@ void main() {
         await settle(tester);
       },
     ),
-    'browser-nothing-recent': (tester, b, size, scale) {
+    'browser-nothing-recent': (tester, size, scale) {
       final fs = FakeFs()
         ..addFile('/home/dev/old/a.txt', 'x', modified: _now.subtract(const Duration(days: 3)))
         ..addFile('/home/dev/old/b.txt', 'x', modified: _now.subtract(const Duration(days: 9)));
@@ -229,7 +221,6 @@ void main() {
         'browser-nothing-recent',
         browser(fs, '/home/dev/old'),
         size,
-        b,
         scale: scale,
         then: () async {
           await settle(tester);
@@ -238,16 +229,15 @@ void main() {
         },
       );
     },
-    'browser-empty': (tester, b, size, scale) => shoot(
+    'browser-empty': (tester, size, scale) => shoot(
       tester,
       'browser-empty',
       browser(FakeFs()..addDir('/home/dev/empty'), '/home/dev/empty'),
       size,
-      b,
       scale: scale,
       then: () => settle(tester),
     ),
-    'browser-one': (tester, b, size, scale) => shoot(
+    'browser-one': (tester, size, scale) => shoot(
       tester,
       'browser-one',
       browser(
@@ -256,11 +246,10 @@ void main() {
         '/home/dev/one',
       ),
       size,
-      b,
       scale: scale,
       then: () => settle(tester),
     ),
-    'browser-unreachable': (tester, b, size, scale) => shoot(
+    'browser-unreachable': (tester, size, scale) => shoot(
       tester,
       'browser-unreachable',
       browser(
@@ -269,37 +258,33 @@ void main() {
         _dir,
       ),
       size,
-      b,
       scale: scale,
       then: () => settle(tester),
     ),
-    'browser-no-permission': (tester, b, size, scale) => shoot(
+    'browser-no-permission': (tester, size, scale) => shoot(
       tester,
       'browser-no-permission',
       browser(_projectFs(), '$_dir/secret'),
       size,
-      b,
       scale: scale,
       then: () => settle(tester),
     ),
-    'browser-loading': (tester, b, size, scale) {
+    'browser-loading': (tester, size, scale) {
       final fs = _projectFs()..gate = Completer<void>();
       return shoot(
         tester,
         'browser-loading',
         browser(fs, _dir),
         size,
-        b,
         scale: scale,
         then: () async => tester.pump(const Duration(milliseconds: 200)),
       );
     },
-    'sort-sheet': (tester, b, size, scale) => shoot(
+    'sort-sheet': (tester, size, scale) => shoot(
       tester,
       'sort-sheet',
       browser(_projectFs(), _dir),
       size,
-      b,
       scale: scale,
       then: () async {
         await settle(tester);
@@ -307,7 +292,7 @@ void main() {
         await settle(tester);
       },
     ),
-    'viewer-pill': (tester, b, size, scale) {
+    'viewer-pill': (tester, size, scale) {
       final fs = _projectFs();
       const path = '$_dir/main.dart';
       fs.addFile(path, sampleDart, modified: _now.subtract(const Duration(minutes: 7)));
@@ -322,7 +307,6 @@ void main() {
         'viewer-pill',
         FileViewerScreen(machine: machineWithFiles(fs), stat: stat),
         size,
-        b,
         scale: scale,
         then: () async {
           await settle(tester);
@@ -335,12 +319,10 @@ void main() {
   };
 
   for (final entry in cases.entries) {
-    for (final b in [Brightness.light, Brightness.dark]) {
-      for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)]) {
-        testWidgets('${entry.key} ${b.name} ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-          await entry.value(tester, b, size, scale);
-        });
-      }
+    for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(320, 640), 1.6)]) {
+      testWidgets('${entry.key} ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
+        await entry.value(tester, size, scale);
+      });
     }
   }
 }
