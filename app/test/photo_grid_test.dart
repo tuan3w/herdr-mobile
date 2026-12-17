@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:herdr_mobile/data/services/disk_cache.dart';
 import 'package:herdr_mobile/data/models/remote_file.dart';
 import 'package:herdr_mobile/data/services/image_decode.dart';
 import 'package:herdr_mobile/data/services/remote_files.dart';
@@ -106,17 +107,13 @@ class _GatedFiles extends RemoteFiles {
   }
 }
 
-/// Images the engine is still making: it does that in real time, off the test's clock.
-var _pixelsPending = 0;
-
-Future<ui.Image> _pixel() {
-  final done = Completer<ui.Image>();
-  _pixelsPending++;
-  ui.decodeImageFromPixels(Uint8List(4 * 4 * 4), 4, 4, ui.PixelFormat.rgba8888, (image) {
-    _pixelsPending--;
-    done.complete(image);
-  });
-  return done.future;
+/// A 4 x 4 image made at once: `toImageSync` waits for no engine work. An
+/// engine decode (`decodeImageFromPixels`) runs in real time and, with the
+/// whole suite in one engine (`tool/check.sh`), took past the test timeout.
+ui.Image _pixel() {
+  final recorder = ui.PictureRecorder();
+  ui.Canvas(recorder);
+  return recorder.endRecording().toImageSync(4, 4);
 }
 
 /// A decoder that makes a fresh 4 x 4 image per call, in the order of calls.
@@ -126,7 +123,7 @@ class _FakeDecoder {
 
   Future<DecodedImage> call(Uint8List bytes, {required int maxWidth, required int maxHeight}) async {
     calls++;
-    final image = await _pixel();
+    final image = _pixel();
     made.add(image);
     return DecodedImage(image: image, width: 4000, height: 3000, downscaled: true);
   }
@@ -151,8 +148,15 @@ void main() {
     late _GatedFiles files;
     late _FakeDecoder decoder;
 
-    PhotoThumbs make({int maxConcurrent = 3, int autoLimit = 1000, int capacity = 120}) =>
-        PhotoThumbs(maxConcurrent: maxConcurrent, autoLimit: autoLimit, capacity: capacity, decoder: decoder.call);
+    PhotoThumbs make({int maxConcurrent = 3, int autoLimit = 1000, int capacity = 120}) => PhotoThumbs(
+      maxConcurrent: maxConcurrent,
+      autoLimit: autoLimit,
+      capacity: capacity,
+      decoder: decoder.call,
+      // No disk: the shared cache's file I/O runs off the test's event
+      // queue, so on a loaded machine reads had not begun when [flush] returned.
+      store: DiskCache(() async => throw UnsupportedError('no disk in this test')),
+    );
 
     setUp(() {
       files = _GatedFiles();
@@ -986,10 +990,6 @@ void main() {
 /// Runs everything that can run now, then waits for the engine's images by the condition (not a
 /// fixed wait: a busy machine made 30 ms too short), then runs what those unblocked.
 Future<void> flush() async {
-  await pumpEventQueue();
-  for (var i = 0; i < 2000 && _pixelsPending > 0; i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-  }
   await pumpEventQueue();
 }
 

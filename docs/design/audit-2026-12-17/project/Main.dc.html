@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>herdr mobile audit, 2026-12-17</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Martian+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8fb0d6}a:hover{color:#ecece8}
+table{color:#ecece8;font-size:14px}td,th{padding:10px 12px;border-bottom:1px solid #232525;text-align:left;vertical-align:top}
+th{font-weight:600;color:#a3a6a3;font-size:13px}
+code{font-family:'Martian Mono',monospace;font-size:12px;color:#ecece8}
+</style>
+</helmet>
+<div style="background: #0b0c0c; color: #ecece8; font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; min-height: 100vh">
+<div style="max-width: 1120px; margin: 0 auto; padding: 56px 32px 80px; display: flex; flex-direction: column; gap: 48px">
+
+<header style="display: flex; flex-direction: column; gap: 12px">
+<div style="font: 500 12px 'Martian Mono', monospace; color: #a3a6a3">0.1.82 · S23 · 45 captures · 2026-12-17</div>
+<h1 style="margin: 0; font-size: 44px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em">The phone forgot where things run</h1>
+<p style="margin: 0; max-width: 760px; font-size: 18px; color: #a3a6a3">On the desktop, the host and machine are the structure: you pick a host, then see each machine with its work under it. The phone flattened that into a grey prefix. The redesign makes the machine the section header again, and makes every work item open its chat.</p>
+</header>
+
+<section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<div style="padding: 20px; background: #131414; display: flex; flex-direction: column; gap: 8px"><div style="font: 500 28px 'Martian Mono', monospace">2</div><div style="font-weight: 600">Bugs you reported</div><div style="color: #a3a6a3; font-size: 14px">Tapping a work group opens a sheet, not the chat. Old handoff tabs show as rows the desktop doesn't show.</div></div>
+<div style="padding: 20px; background: #131414; display: flex; flex-direction: column; gap: 8px"><div style="font: 500 28px 'Martian Mono', monospace">0</div><div style="font-weight: 600">"Needs you" signals today</div><div style="color: #a3a6a3; font-size: 14px">Agents that end on a question show as Idle, and alerts are off on this phone. Nothing on the board says so.</div></div>
+<div style="padding: 20px; background: #131414; display: flex; flex-direction: column; gap: 8px"><div style="font: 500 28px 'Martian Mono', monospace">6</div><div style="font-weight: 600">Screens that hide the machine</div><div style="color: #a3a6a3; font-size: 14px">The work sheet, the group's child rows, Files, the folder browser, the terminal header and Attach.</div></div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 24px">How the desktop is built (and the phone should be)</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 8px; color: #a3a6a3; font-size: 14px">
+<div><span style="color: #ecece8; font-weight: 600">Where it runs.</span> host › machine › work group › session. Identity is the pair <code>iki · rei</code>: there is a rei on iki and another rei on m1. Inside a machine's section the pair isn't repeated. Anywhere else (needs you, the board, search) it's written as a prefix.</div>
+<div><span style="color: #ecece8; font-weight: 600">Work group.</span> Sessions sharing an OpenSpec change, else a worktree, else repo+branch, else a folder. One session collapses to one row. Handoff and lane tabs join the group and never become top-level rows.</div>
+<div><span style="color: #ecece8; font-weight: 600">Hidden.</span> Finished terminals (<code>36 finished hidden</code>), sub-agents, trunk branches, and tabs that a handoff has parked. Done work closes only by arm-then-confirm, never while a session works or waits.</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; color: #a3a6a3; font-size: 14px">
+<div><span style="color: #ecece8; font-weight: 600">Board.</span> Five columns (Needs you, In progress, Idle, Review, Done 7 days) with one card per work record: <code>host · machine · branch</code>, phase, tasks, verified, PR, CI.</div>
+<div><span style="color: #ecece8; font-weight: 600">Input.</span> The real terminal: Enter, numbers and arrows answer menus, Esc interrupts, Shift+Tab cycles the mode. Ctrl+J jumps to the longest wait, Alt+↑↓ moves between agents in list order.</div>
+<div><span style="color: #ecece8; font-weight: 600">Work record.</span> Title, summary, next, phases and tasks from <code>tasks.md</code>, <code>verified</code>, handoff. Its <code>sessions[]</code> lists only live tabs, because a handoff removes the old one.</div>
+</div></div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 24px">The two bugs</h2>
+<div style="overflow-x: auto"><table style="border-collapse: collapse; width: 100%; font-size: 14px">
+<tr><th style="width: 22%">Bug</th><th>Cause</th><th style="width: 34%">Fix</th></tr>
+<tr><td>Tapping "company lifecycle" doesn't show the chat</td><td style="color: #a3a6a3"><code>WorkGroupHeader</code> (work_views.dart:885) only calls <code>showWorkSheet</code>. <code>WorkGroup</code> has no lead session to open. The sheet doesn't list the sessions either, so it's a dead end.</td><td>The group gets a <code>lead</code> (its loudest live session). Tap opens the lead's chat; the work item opens from the chat's one-line work strip or a long-press. Widget test: tap the header, expect <code>openAgent(lead)</code>.</td></tr>
+<tr><td>"lifecycle" and "lifecycle handoff" rows that the desktop hides</td><td style="color: #a3a6a3">The phone makes one row per agent pane. It doesn't know a handoff parked the old tab, because settle isn't in the herdr snapshot. A second agent pane in a tab becomes a second row.</td><td>One row per tab, as desktop does. Within a work group, keep only tabs that the record's <code>sessions[]</code> lists. Behind a quiet "1 handed-off session hidden · Show". Test with a captured record and snapshot.</td></tr>
+</table></div>
+<p style="margin: 0; font-size: 13px; color: #7d8082">Unverified: which of the two causes made those exact rows. A read-only <code>tab.list</code> on ichi would settle it. The fix covers both.</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 24px">Every screen: now, and the redesign</h2>
+<div style="overflow-x: auto"><table style="border-collapse: collapse; width: 100%; font-size: 14px">
+<tr><th style="width: 15%">Screen</th><th>What's wrong now (capture)</th><th>Redesign</th></tr>
+<tr><td><a href="Board.dc.html">Board</a></td><td style="color: #a3a6a3">Sections are by state. The place is a grey prefix (<code>iki › ichi</code>), missing from group rows. Child rows are bare 168 px titles (06). The machines strip appears and vanishes, so the list jumps about 150 px (05, 41).</td><td>Needs you is the one amber slab, with the place first. Below it, one section per machine (<code>ichi on iki · wsl</code>) and its work items. "asked" is an amber word, not a slab. Offline machines take one quiet line at the foot.</td></tr>
+<tr><td><a href="Board-select.dc.html">Selection</a></td><td style="color: #a3a6a3">Group rows can't be selected. The bar covers the last row. Close is red, one thumb from the row (42, 43).</td><td>Groups select. The list reserves the bar's height. The bar says what Close will do, and Close is held.</td></tr>
+<tr><td><a href="Work.dc.html">Work</a></td><td style="color: #a3a6a3">Grouped by host. 15 review items in one undifferentiated list; nothing says which need you (44, 45).</td><td>The desktop's five columns. Each card says <code>host · machine</code> first. Review says how many are ready to close.</td></tr>
+<tr><td><a href="Work-item.dc.html">Work item</a></td><td style="color: #a3a6a3">A sheet with no sessions and no way to the chat. Task numbers are doubled and tasks wrap to 9 lines. Open PR floats over the text (07 to 09).</td><td>A screen. Sessions come first and each opens its chat; handed-off ones are hidden. Then next, the current phase's tasks on one line each, PR, and Verify / Hand off / Open chat.</td></tr>
+<tr><td><a href="Chat.dc.html">Chat</a></td><td style="color: #a3a6a3">The pinned status block takes 35% of the screen (10). Three different header designs (10, 35, 19). A "Made" chip says 0 items.</td><td>One header for chat and terminal: title, <code>iki · ichi</code>, state. The work is one 40 px line that opens the work item. Made moves to ⋯ and is hidden while empty.</td></tr>
+<tr><td><a href="Chat-asked.dc.html">Typing</a></td><td style="color: #a3a6a3">With the keyboard open, about 1 line of chat shows. "yes, go ahead" is a chip one slip from an approval. The chip row is cut at the edge (17).</td><td>The work strip folds away while typing. A fixed key row (esc, tab, ⇧tab, arrows, ⏎) sits on the field. No approving phrases as chips. The question stays visible on its wash.</td></tr>
+<tr><td><a href="Chat-ask.dc.html">Permission</a></td><td style="color: #a3a6a3">Today you answer a menu with arrow keys in the terminal or a quick phrase.</td><td>The menu as numbered rows docked on the amber slab; the command is the largest text. Yes is held, No is a tap.</td></tr>
+<tr><td><a href="Terminal.dc.html">Terminal</a></td><td style="color: #a3a6a3">Lines are cut at the right edge with no wrap. The key bar scrolls sideways with no hint. The header drops the branch (19, 20).</td><td>Same header as chat. Lines wrap. Two fixed key rows: everything visible, nothing scrolls.</td></tr>
+<tr><td><a href="Switcher.dc.html">Switcher</a> · <a href="Session-menu.dc.html">Menu</a></td><td style="color: #a3a6a3">Look-alike rows differ only after a cut-off (11). The menu never says where (12).</td><td>Grouped by machine like the board. The menu opens with the place and full path, then Work item, Files, Terminal, Mode.</td></tr>
+<tr><td><a href="Machines.dc.html">Machines</a></td><td style="color: #a3a6a3">A host and a machine are both called iki. niri has no header. One outage is said three times. Down rows grow to 420 px with their own Retry (21, 22).</td><td>Host is the section (with ssh user, state, one Retry), and its machines sit under it with their kind. Down rows stay row-height with one reason.</td></tr>
+<tr><td><a href="Machine.dc.html">Machine</a></td><td style="color: #a3a6a3">A workspace name doesn't match its sessions. "Other terminals" is the board's "lifecycle". Glyphs without a legend (23, 28).</td><td>Spaces › tabs, named as on the board, with state words. Finished tabs are hidden with a count.</td></tr>
+<tr><td><a href="New-agent.dc.html">New agent</a></td><td style="color: #a3a6a3">Offline machines missing from the picker. Chips off the left edge. Two primary Starts (29 to 32).</td><td>Where is a grid of every place, offline dimmed with its reason. One Start that names the place.</td></tr>
+<tr><td><a href="Attach.dc.html">Attach</a> · <a href="Files.dc.html">Files</a></td><td style="color: #a3a6a3">Double border. "Show all files" hidden under the tab bar. The machine is never named. Two searches (14, 18).</td><td>One segment: Photos, Phone files, <code>On iki · ichi</code>. Files carries the place in its header and has one search.</td></tr>
+<tr><td><a href="Settings.dc.html">Settings</a> · <a href="Settings-alerts.dc.html">Alerts</a></td><td style="color: #a3a6a3">An accordion that jumps scroll. No Machines entry. Alerts off, unsaid (33, 38).</td><td>Pages, not an accordion. Machines is listed. "Alerts are off" is said here and offered as Turn on. A new alert for "asks a question".</td></tr>
+</table></div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 24px">Your call before building</h2>
+<ol style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: #a3a6a3">
+<li><span style="color: #ecece8">Board by machine</span> (as on desktop) instead of by state. Needs you stays on top either way.</li>
+<li><span style="color: #ecece8">"asked"</span>: a turn that ends on a question counts as waiting. It shows an amber word, gets its own alert, and never gets the slab. It's a guess from the last message, so it's labelled "asked", not "needs you".</li>
+<li><span style="color: #ecece8">Group tap opens the lead's chat</span>, and the work item moves behind the chat's work line. Or keep the sheet and add an Open chat button to it.</li>
+<li><span style="color: #ecece8">A bottom bar</span> (Agents, Work, Machines) replacing the header's machines chip and gear.</li>
+</ol>
+</section>
+<p style="margin: 0; font-size: 13px; color: #7d8082">Captures stay on the owner's disk (<code>docs/design/audit-2026-12-17/phone/</code>, not in git, client data). The mockups use made-up work names. Sources: <code>desktop.md</code>, <code>bugs.md</code>, <code>phone/INDEX.md</code> beside this canvas in the repo.</p>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2600}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

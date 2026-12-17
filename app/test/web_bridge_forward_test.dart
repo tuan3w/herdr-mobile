@@ -117,7 +117,11 @@ _Rig _rig({
       final fail = failDial?.call(dials.length);
       if (fail != null) throw fail;
       if (dials.length > 1) await dialWait;
-      return SSHSocket.connect('127.0.0.1', targetPort());
+      final port = targetPort();
+      // Port 1 means nothing listens: refused here, as a closed port on some
+      // hosts (WSL) swallows the connect instead of refusing it, and the test hung.
+      if (port == 1) throw const SocketException('Connection refused');
+      return SSHSocket.connect('127.0.0.1', port);
     },
   );
   addTearDown(host.close);

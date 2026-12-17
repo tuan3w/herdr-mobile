@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat: permission ask</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Martian+Mono:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; position: relative; background: #0b0c0c; color: #ecece8; font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.4">
+<header style="padding: 8px 8px 8px 4px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid #232525"><button aria-label="Back" style="width: 44px; height: 44px; border: 0; background: transparent; color: #a3a6a3; display: grid; place-items: center; padding: 0"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="m15 18-6-6 6-6"/></svg></button><div style="flex: 1; min-width: 0"><div style="font-size: 16px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Schema migrations</div><div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="font: 500 12px 'Martian Mono', ui-monospace, monospace; color: #a3a6a3; font-variant-numeric: tabular-nums">iki · rei</span><span style="font-size: 13px; color: #7d8082"> · </span><span style="font: 400 12px 'Martian Mono', ui-monospace, monospace; color: #f2b13c; font-variant-numeric: tabular-nums">needs you</span></div></div><button aria-label="Terminal" style="width: 44px; height: 44px; border: 0; background: transparent; color: #a3a6a3; display: grid; place-items: center; padding: 0"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="m4 17 6-6-6-6M12 19h8"/></svg></button><button aria-label="More" style="width: 44px; height: 44px; border: 0; background: transparent; color: #a3a6a3; display: grid; place-items: center; padding: 0"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button></header>
+<div style="padding: 20px; height: 300px; overflow: hidden"><p style="margin: 0; font-size: 15px; line-height: 22px; color: #a3a6a3">Migrations are written and tested against a copy. Applying them to the dev database next.</p><div style="display: flex; align-items: baseline; min-height: 28px"><span style="width: 52px; flex: none"><span style="font: 400 12px 'Martian Mono', ui-monospace, monospace; color: #7d8082; font-variant-numeric: tabular-nums">14:20</span></span><span style="font-size: 13px; color: #a3a6a3">Ran pnpm test db · 48 passed</span></div></div>
+<section style="position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 20px 28px; background: #f2b13c; color: #161002">
+<div style="font-size: 13px; font-weight: 600">Bash · run in ~/src/app</div>
+<pre style="margin: 10px 0 12px; padding: 12px; background: #161002; color: #f6dfae; font: 400 14px/20px 'JetBrains Mono', ui-monospace, monospace; white-space: pre-wrap">pnpm prisma migrate deploy</pre>
+<button style="display: flex; width: 100%; align-items: center; gap: 12px; height: 48px; border: 0; border-top: 1px solid rgba(22,16,2,0.2); background: transparent; color: #161002; font-size: 15px; font-weight: 600; text-align: left; padding: 0"><span style="font: 600 12px 'Martian Mono', ui-monospace, monospace; color: #161002; font-variant-numeric: tabular-nums">1</span><span style="flex: 1">Yes</span><span style="font-size: 12px">hold</span></button><button style="display: flex; width: 100%; align-items: center; gap: 12px; height: 48px; border: 0; border-top: 1px solid rgba(22,16,2,0.2); background: transparent; color: #161002; font-size: 15px; font-weight: 500; text-align: left; padding: 0"><span style="font: 600 12px 'Martian Mono', ui-monospace, monospace; color: #161002; font-variant-numeric: tabular-nums">2</span><span style="flex: 1">Yes, and don’t ask again here</span><span style="font-size: 12px">hold</span></button><button style="display: flex; width: 100%; align-items: center; gap: 12px; height: 48px; border: 0; border-top: 1px solid rgba(22,16,2,0.2); background: transparent; color: #161002; font-size: 15px; font-weight: 500; text-align: left; padding: 0"><span style="font: 600 12px 'Martian Mono', ui-monospace, monospace; color: #161002; font-variant-numeric: tabular-nums">3</span><span style="flex: 1">No, tell it what to do instead</span></button>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
