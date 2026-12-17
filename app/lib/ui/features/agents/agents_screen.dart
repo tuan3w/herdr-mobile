@@ -416,7 +416,6 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
               _MachineHealth(
                 online: overview.enabledCount - troubled.length,
                 enabled: overview.enabledCount,
-                worst: troubled.isEmpty ? null : worstLinkState(troubled.map((t) => t.state)),
                 onTap: _showMachines,
               ),
               CircleButton(icon: LucideIcons.plus, tooltip: 'New agent session', onPressed: _newSession),
@@ -1066,7 +1065,6 @@ class _ConnectionStrip extends StatelessWidget {
       final state = worstLinkState(troubled.map((t) => t.state));
       return StatusStrip(
         color: state.color(ds),
-        leading: LinkDot(state: state),
         title: '${countOf(troubled.length, 'machine')} not connected',
         action: Icon(LucideIcons.chevronRight, size: IconSize.row, color: ds.textSecondary),
         onTap: onShowMachines,
@@ -1082,7 +1080,6 @@ class _ConnectionStrip extends StatelessWidget {
     return StatusStrip(
       key: ValueKey(t.machine.profile.id),
       color: t.state.color(ds),
-      leading: LinkDot(state: t.state),
       title: t.label,
       detail: muxDown ? '$mux isn’t running' : t.state.label,
       band: true,
@@ -1131,14 +1128,11 @@ class _FoldAway extends StatelessWidget {
 /// is off. A switched-off machine is neither a problem nor online: it is not
 /// counted.
 class _MachineHealth extends StatelessWidget {
-  const _MachineHealth({required this.online, required this.enabled, required this.worst, required this.onTap});
+  const _MachineHealth({required this.online, required this.enabled, required this.onTap});
 
   final int online;
   final int enabled;
 
-  /// The state that most needs the person among the machines not online;
-  /// null when every one that is on is.
-  final LinkState? worst;
   final VoidCallback onTap;
 
   static const _height = 36.0;
@@ -1146,7 +1140,6 @@ class _MachineHealth extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ds = context.ds;
-    final state = worst ?? (enabled == 0 ? LinkState.disabled : LinkState.online);
     final words = enabled == 0 ? 'off' : '$online/$enabled';
     final spoken = enabled == 0 ? 'All machines off' : '$online of ${countOf(enabled, 'machine')} online';
     return PressBuilder(
@@ -1168,7 +1161,14 @@ class _MachineHealth extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            LinkDot(key: const ValueKey('machine-health-mark'), state: state),
+            // An icon says what the count is; the link state is the strip's
+            // words under the header, not a dot to learn.
+            Icon(
+              LucideIcons.server,
+              key: const ValueKey('machine-health-mark'),
+              size: IconSize.inline,
+              color: ds.textSecondary,
+            ),
             const SizedBox(width: Gap.sm),
             Flexible(
               child: Text(
