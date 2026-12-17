@@ -352,7 +352,7 @@ are `IconSize.row`. Status is news, not decoration: a tool call in a session
 shows its glyph only while it waits, runs, fails or was cancelled, never for a
 plain success.
 
-**Segmented.** A slim `ds.fill` pill, no border, no shadow (owner: borders are
+**Segmented.** A slim square `ds.fill` track (ledger: only `pill` rounds), no border, no shadow (owner: borders are
 noise; a hairline pill, tried first, was), with one `accentWash` capsule under
 the chosen cell: one look for every switch (the tab bar had it too, until it went). The capsule
 slides (`Motion.standard`, a jump under reduced motion) and one number, its

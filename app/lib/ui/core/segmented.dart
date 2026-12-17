@@ -25,7 +25,7 @@ class SegmentOption<T> {
   final String? semanticLabel;
 }
 
-/// The app's one switch: a slim tinted pill (`ds.fill`, no border) and ONE
+/// The app's one switch: a slim square tinted track (`ds.fill`, no border) and ONE
 /// capsule under the chosen cell in `ds.accentWash`, its label in
 /// `ds.accentText`: the app's one selection look. It picks the value of a setting (theme,
 /// how agents open) and switches what a sheet shows (the kinds of what a session made);
@@ -39,7 +39,7 @@ class SegmentOption<T> {
 /// a label warms as the capsule arrives under it and cools as it leaves, in
 /// step (the label weight never changes: it cannot be interpolated, and used to
 /// snap on its own). No press scale, no ripple. Text stops growing at 1.2x: the
-/// pill is a fixed 44 dp and every option is a full-height touch target.
+/// track is a fixed 44 dp and every option is a full-height touch target.
 class Segmented<T> extends StatefulWidget {
   const Segmented({super.key, required this.options, required this.value, required this.onChanged});
 
@@ -159,7 +159,7 @@ class _SegmentedState<T> extends State<Segmented<T>> {
                           decoration: BoxDecoration(
                             // Lighter than the track in both themes: white on the tint, the next rung up on ink.
                             color: ds.accentWash,
-                            borderRadius: BorderRadius.circular(kMinTap / 2),
+                            borderRadius: BorderRadius.circular(Radii.sm),
                           ),
                         ),
                       ),
@@ -185,9 +185,9 @@ class _SegmentedState<T> extends State<Segmented<T>> {
             );
             return Container(
               height: kMinTap,
-              decoration: BoxDecoration(color: ds.fill, borderRadius: BorderRadius.circular(kMinTap / 2)),
+              decoration: BoxDecoration(color: ds.fill, borderRadius: BorderRadius.circular(Radii.sm)),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(kMinTap / 2),
+                borderRadius: BorderRadius.circular(Radii.sm),
                 child: ClipRect(
                   child: bounded
                       ? SingleChildScrollView(

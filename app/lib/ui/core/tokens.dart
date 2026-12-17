@@ -455,6 +455,17 @@ abstract final class Mono {
     fontFeatures: Type.tabular,
   );
 
+  /// The count a status block is about (`3` of 13 tasks): Unslop's Agent,
+  /// tracked in as Martian runs wide.
+  static const count = TextStyle(
+    fontFamily: factFamily,
+    fontSize: 28,
+    height: 32 / 28,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -1.1,
+    fontFeatures: Type.tabular,
+  );
+
   /// A machine's name, the title of its row: a host is a fact, not prose
   /// (Unslop's Machines). Row-sized, tracked in as Martian runs wide.
   static const name = TextStyle(
