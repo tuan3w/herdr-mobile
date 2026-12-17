@@ -639,6 +639,14 @@ Preconnect? warmPane(BuildContext context, AgentRowData agent) {
       );
 }
 
+/// A tap on [agent]'s row (or on its work group's header, for the lead):
+/// marks it seen and opens it, with the [hold] [warmPane] started.
+void openAgentRow(BuildContext context, AgentRowData agent, Preconnect? hold) {
+  Haptics.tick();
+  agent.machine.markReviewed(agent.paneId);
+  openAgent(context, PaneAgent(agent.machine.profile.id, agent.paneId), preconnect: hold);
+}
+
 /// The dense two-line row (the old list), with the same time-in-state label.
 /// In a work group, one line: [name] only, the group's header says the rest.
 class AgentCompactRow extends StatelessWidget {
@@ -707,13 +715,7 @@ class AgentCompactRow extends StatelessWidget {
                       if (agent.stale) 'offline',
                     ].join(', ')
                   : null,
-              onTap: sel.active
-                  ? pick
-                  : () {
-                      Haptics.tick();
-                      agent.machine.markReviewed(agent.paneId);
-                      openAgent(context, PaneAgent(agent.machine.profile.id, agent.paneId), preconnect: take());
-                    },
+              onTap: sel.active ? pick : () => openAgentRow(context, agent, take()),
               onLongPress: () => pick(feedback: false),
             ),
           ),

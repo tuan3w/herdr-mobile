@@ -36,6 +36,7 @@ import 'agent_session_rows.dart';
 import 'agents_grouping.dart';
 import 'batch_action_bar.dart';
 import 'batch_actions_sheet.dart';
+import 'preconnect_tap.dart';
 import 'board_selection.dart';
 import 'close_work_sheet.dart';
 import 'reply_sheet.dart';
@@ -495,11 +496,18 @@ class _AgentsScreenState extends State<AgentsScreen> with RestorationMixin {
                       enabled: false,
                       onReviewed: () => false,
                       onClose: groupClose(context, g.group, picking: _selection.active),
-                      child: WorkGroupHeader(
-                        record: g.group.base,
-                        machine: g.group.machine,
-                        count: g.group.count,
-                        waiting: g.group.lanes.where((l) => l.state == 'waiting').length,
+                      // The header opens its lead's chat, as a row would.
+                      child: PreconnectTap(
+                        enabled: !_selection.active,
+                        start: (context) => warmPane(context, g.group.lead),
+                        builder: (context, take) => WorkGroupHeader(
+                          record: g.group.base,
+                          machine: g.group.machine,
+                          count: g.group.count,
+                          waiting: g.group.lanes.where((l) => l.state == 'waiting').length,
+                          handedOff: g.group.handedOff.length,
+                          onTap: () => openAgentRow(context, g.group.lead, take()),
+                        ),
                       ),
                     ),
                   ),

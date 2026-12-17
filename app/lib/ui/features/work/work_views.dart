@@ -846,7 +846,7 @@ class _WorkRow extends StatelessWidget {
 
 /// The header of the board's rows on one piece of work (a work group): the
 /// work's title, how many sessions are on it, its branch and ticket, and its
-/// work line. A tap shows the work.
+/// work line. A tap opens the lead session ([onTap]), a long press the work.
 class WorkGroupHeader extends StatelessWidget {
   const WorkGroupHeader({
     super.key,
@@ -854,6 +854,8 @@ class WorkGroupHeader extends StatelessWidget {
     required this.machine,
     required this.count,
     this.waiting = 0,
+    this.handedOff = 0,
+    required this.onTap,
   });
 
   final WorkRecord record;
@@ -863,6 +865,12 @@ class WorkGroupHeader extends StatelessWidget {
   /// Lanes no session runs yet. Said in the header, not as rows: a lane row
   /// looked like an agent (owner, redesign 2026-12). Merged lanes are done and quiet.
   final int waiting;
+
+  /// Sessions that handed off and are not listed: said, so nothing is cut silently.
+  final int handedOff;
+
+  /// Opens the group's lead session: the person taps the work to reach its agent.
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -878,11 +886,13 @@ class WorkGroupHeader extends StatelessWidget {
       subtitle: [
         countOf(count, 'session'),
         if (waiting > 0) '${countOf(waiting, 'lane')} queued',
+        if (handedOff > 0) '$handedOff handed off',
         ...record.tickets.take(1),
         if (record.branch.isNotEmpty) record.branch,
       ].join(' · '),
       below: WorkLine(record: record, machine: machine, showNow: false),
-      onTap: () => unawaited(showWorkSheet(context, machine, record.slug)),
+      onTap: onTap,
+      onLongPress: () => unawaited(showWorkSheet(context, machine, record.slug)),
     );
   }
 }

@@ -273,6 +273,13 @@ class WorkRecord {
   bool get pending => _json['pending'] == true;
   String? get handoffFor => _text(_json['handoff_for']);
 
+  /// Agent session ids that handed off to a newer session (`work feed`).
+  List<String> get handedOff => [
+    if (_json['handed_off'] case final List l)
+      for (final c in l)
+        if (_text(c) != null) c as String,
+  ];
+
   /// What the main session is running now (a command's description or text).
   List<String> get running => [
     if (_json['activity'] case {'master': {'commands': final List cs}})

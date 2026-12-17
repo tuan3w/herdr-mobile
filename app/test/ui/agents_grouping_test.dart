@@ -850,6 +850,70 @@ void main() {
       expect([for (final l in e.whereType<AgentLine>()) l.last], [true, true, true, true]);
     });
 
+    test('the header opens the loudest session', () {
+      final layout = boardLayout(
+        [row('i', AgentStatus.idle, work: lane('l1', '1')), row('w', AgentStatus.working, work: lane('l2', '2'))],
+        const [],
+        attention,
+        now: noon,
+        records: {
+          m.profile.id: [base, lane('l1', '1'), lane('l2', '2')],
+        },
+      );
+      expect(boardEntries(layout).whereType<WorkGroupLine>().single.group.lead.key, 'w');
+    });
+
+    test('a tab whose session handed off is not listed, but counted; one that waits stays', () async {
+      // Real panes: the session id comes from the pane (`agent_session`).
+      final snap = snapshotWith([for (var i = 1; i <= 3; i++) _pane(i, 'idle')]);
+      final sessions = ['old.jsonl', 'new', 'asks'];
+      for (final (i, p) in (snap['panes'] as List).indexed) {
+        (p as Map<String, dynamic>)['agent_session'] = {
+          'source': 'hook',
+          'agent': 'claude',
+          'kind': i == 0 ? 'path' : 'id',
+          'value': i == 0 ? '/home/u/.claude/projects/x/${sessions[i]}' : sessions[i],
+        };
+      }
+      final h2 = await UiHarness.create([(profile: _machine('b', 'm-b'), snapshot: snap)]);
+      addTearDown(h2.dispose);
+      await pumpEventQueue(times: 50);
+      final mb = h2.fleet.connections.single;
+      final work = rec(
+        'base',
+        extra: {
+          'handed_off': ['old', 'asks'],
+        },
+      );
+      AgentRowData at(int i, AgentStatus status) => (
+        key: 'b/w1:p$i',
+        machine: mb,
+        paneId: 'w1:p$i',
+        status: status,
+        title: 'pane $i',
+        subtitle: '',
+        meta: '',
+        stale: false,
+        since: StatusTime.exact(noon),
+        quietMinutes: 0,
+        pinned: false,
+        work: work,
+      );
+      final layout = boardLayout(
+        [at(1, AgentStatus.idle), at(2, AgentStatus.working), at(3, AgentStatus.blocked)],
+        const [],
+        attention,
+        now: noon,
+        records: {
+          'b': [work],
+        },
+      );
+      final group = boardEntries(layout).whereType<WorkGroupLine>().single.group;
+      expect(group.handedOff, ['b/w1:p1']);
+      expect(layout.items.map((i) => (i as PaneItem).row.key).toSet(), {'b/w1:p2', 'b/w1:p3'});
+      expect(group.lead.key, 'b/w1:p3', reason: 'the one that waits, handed off or not');
+    });
+
     test('a lone session on its work keeps its own row', () {
       final layout = boardLayout(
         [row('x', AgentStatus.working, work: rec('x'))],

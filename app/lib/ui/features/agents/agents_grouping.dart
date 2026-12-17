@@ -504,7 +504,9 @@ BoardLayout boardLayout(
   // go to the section of its loudest one.
   for (final group in groupByStatus(rows, now: at).values) {
     for (final r in group) {
-      byStatus.putIfAbsent(groups[r.key]?.status ?? r.status, () => []).add(PaneItem(r));
+      final g = groups[r.key];
+      if (g != null && g.handedOff.contains(r.key)) continue;
+      byStatus.putIfAbsent(g?.status ?? r.status, () => []).add(PaneItem(r));
     }
   }
   for (final s in sessions) {
@@ -613,6 +615,8 @@ class WorkGroup {
     required this.machine,
     required this.base,
     required this.members,
+    required this.lead,
+    this.handedOff = const [],
     required this.names,
     required this.lanes,
     required this.status,
@@ -627,6 +631,13 @@ class WorkGroup {
 
   /// The member rows' keys.
   final List<String> members;
+
+  /// The member a tap on the header opens: the first in [status].
+  final AgentRowData lead;
+
+  /// Row keys of tabs whose session handed off to a newer one ([handedOffRow]):
+  /// not listed, as the desktop does not list them; the header counts them.
+  final List<String> handedOff;
 
   /// What each member's row says, by row key: a lane's phase, else its own
   /// record's title, else the pane's, without the words they all share.
@@ -647,8 +658,14 @@ class WorkGroup {
 /// work records, by machine id, for the base record and the lanes.
 Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<WorkRecord>> records) {
   final byKey = <String, List<AgentRowData>>{};
+  final gone = <String, List<String>>{};
   for (final r in rows) {
     final k = workGroupKey(r.work);
+    // Hidden only under a group that lists the newer session; else a row as usual.
+    if (k != null && handedOffRow(r)) {
+      gone.putIfAbsent('${r.machine.profile.id}|$k', () => []).add(r.key);
+      continue;
+    }
     if (k != null) byKey.putIfAbsent('${r.machine.profile.id}|$k', () => []).add(r);
   }
   final out = <String, WorkGroup>{};
@@ -660,7 +677,8 @@ Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<Work
       for (final l in workLanesOf(all, base))
         if (l.record == null || !recs.contains(l.record)) l,
     ];
-    if (members.length < 2 && lanes.isEmpty) continue;
+    final handedOff = gone[key] ?? const <String>[];
+    if (members.length + handedOff.length < 2 && lanes.isEmpty) continue;
     final said = [
       for (final m in members)
         m.work!.laneParent != null && m.work!.laneName.isNotEmpty
@@ -670,20 +688,36 @@ Map<String, WorkGroup> workGroups(List<AgentRowData> rows, Map<String, List<Work
             : m.title,
     ];
     final cut = sharedLead(said);
+    final status = boardOrder.firstWhere((s) => members.any((m) => m.status == s));
     final group = WorkGroup(
       key: key,
       machine: members.first.machine,
       base: base,
       members: [for (final m in members) m.key],
+      lead: members.firstWhere((m) => m.status == status),
+      handedOff: handedOff,
       names: {for (final (i, m) in members.indexed) m.key: withoutLead(said[i], cut)},
       lanes: lanes,
-      status: boardOrder.firstWhere((s) => members.any((m) => m.status == s)),
+      status: status,
     );
-    for (final m in members) {
-      out[m.key] = group;
+    for (final k in [for (final m in members) m.key, ...handedOff]) {
+      out[k] = group;
     }
   }
   return out;
+}
+
+/// Whether [r]'s agent session handed off to a newer session (`work handoff`,
+/// its record's `handed_off`) and its tab is only left open: the desktop does
+/// not list it. One that waits for the person is still listed: attention wins.
+bool handedOffRow(AgentRowData r) {
+  final gone = r.work?.handedOff ?? const <String>[];
+  if (gone.isEmpty || r.status == AgentStatus.blocked) return false;
+  final s = r.machine.paneById(r.paneId)?.session;
+  if (s == null) return false;
+  // A `path` session is the transcript, named after the session id.
+  final id = s.kind == 'path' ? s.value.split('/').last.replaceFirst(RegExp(r'\.jsonl$'), '') : s.value;
+  return gone.contains(id);
 }
 
 /// Whether the person pinned this agent on its machine (herdr-core): pinned
