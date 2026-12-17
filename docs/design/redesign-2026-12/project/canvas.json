@@ -1,0 +1,371 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-17T06:30:00Z"
+ },
+ "title": "herdr mobile redesign",
+ "launch": {
+  "view": "canvas",
+  "page": "current"
+ },
+ "pages": [
+  {
+   "id": "current",
+   "name": "1 \u00b7 Current screens"
+  },
+  {
+   "id": "redesign",
+   "name": "2 \u00b7 Redesign"
+  },
+  {
+   "id": "anti",
+   "name": "3 \u00b7 Antialgorithm"
+  },
+  {
+   "id": "unslop",
+   "name": "4 \u00b7 Unslop"
+  },
+  {
+   "id": "combined",
+   "name": "5 \u00b7 Combined variants"
+  },
+  {
+   "id": "hallmark",
+   "name": "6 \u00b7 Hallmark"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1820,
+   "h": 1780,
+   "title": "Current screens, captured on the phone (client rows blurred)",
+   "page": "current"
+  },
+  "R-Board.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Board",
+   "page": "redesign"
+  },
+  "R-Agent.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Agent",
+   "page": "redesign"
+  },
+  "R-Work.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Work",
+   "page": "redesign"
+  },
+  "R-Machines.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Machines",
+   "page": "redesign"
+  },
+  "A-Board.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Board",
+   "page": "anti"
+  },
+  "A-Agent.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Agent",
+   "page": "anti"
+  },
+  "A-Work.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Work",
+   "page": "anti"
+  },
+  "A-Machines.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Machines",
+   "page": "anti"
+  },
+  "U-Board.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Board",
+   "page": "unslop"
+  },
+  "U-Agent.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Agent",
+   "page": "unslop"
+  },
+  "U-Work.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Work",
+   "page": "unslop"
+  },
+  "U-Machines.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Machines",
+   "page": "unslop"
+  },
+  "V1-Board.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "V1 Board",
+   "page": "combined"
+  },
+  "V1-Agent.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "V1 Agent",
+   "page": "combined"
+  },
+  "V1-Work.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "V1 Work",
+   "page": "combined"
+  },
+  "V2-Board.dc.html": {
+   "x": 0,
+   "y": 1240,
+   "w": 390,
+   "h": 844,
+   "title": "V2 Board",
+   "page": "combined"
+  },
+  "V2-Agent.dc.html": {
+   "x": 470,
+   "y": 1240,
+   "w": 390,
+   "h": 844,
+   "title": "V2 Agent",
+   "page": "combined"
+  },
+  "V2-Work.dc.html": {
+   "x": 940,
+   "y": 1240,
+   "w": 390,
+   "h": 844,
+   "title": "V2 Work",
+   "page": "combined"
+  },
+  "V3-Board.dc.html": {
+   "x": 0,
+   "y": 2480,
+   "w": 390,
+   "h": 844,
+   "title": "V3 Board",
+   "page": "combined"
+  },
+  "V3-Agent.dc.html": {
+   "x": 470,
+   "y": 2480,
+   "w": 390,
+   "h": 844,
+   "title": "V3 Agent",
+   "page": "combined"
+  },
+  "V3-Work.dc.html": {
+   "x": 940,
+   "y": 2480,
+   "w": 390,
+   "h": 844,
+   "title": "V3 Work",
+   "page": "combined"
+  },
+  "H-Board.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Board",
+   "page": "hallmark"
+  },
+  "H-Agent.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Agent",
+   "page": "hallmark"
+  },
+  "H-Work.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Work",
+   "page": "hallmark"
+  },
+  "H-Machines.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Machines",
+   "page": "hallmark"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "R-Board.dc.html",
+  "R-Agent.dc.html",
+  "R-Work.dc.html",
+  "R-Machines.dc.html",
+  "A-Board.dc.html",
+  "A-Agent.dc.html",
+  "A-Work.dc.html",
+  "A-Machines.dc.html",
+  "U-Board.dc.html",
+  "U-Agent.dc.html",
+  "U-Work.dc.html",
+  "U-Machines.dc.html",
+  "V1-Board.dc.html",
+  "V1-Agent.dc.html",
+  "V1-Work.dc.html",
+  "V2-Board.dc.html",
+  "V2-Agent.dc.html",
+  "V2-Work.dc.html",
+  "V3-Board.dc.html",
+  "V3-Agent.dc.html",
+  "V3-Work.dc.html",
+  "H-Board.dc.html",
+  "H-Agent.dc.html",
+  "H-Work.dc.html",
+  "H-Machines.dc.html"
+ ],
+ "notes": {
+  "redesign_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Redesign: answer 'does anything need me?' first",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "redesign"
+  },
+  "anti_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Antialgorithm: the ask docked under the thumb, the title is the nav",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "anti"
+  },
+  "unslop_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Unslop: a duty ledger, square hairlines, mono facts, one amber slab",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "unslop"
+  },
+  "v1_t": {
+   "x": 0,
+   "y": -250,
+   "text": "V1 \u00b7 Ledger: a record you read down",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "combined"
+  },
+  "v1_legend": {
+   "x": 1410,
+   "y": 0,
+   "w": 420,
+   "text": "A. Docked ask slab at the bottom, under the thumb\nB. Mono time/state column with a hairline rail for group members\nC. Ruler progress, one tick per task\nD. Phase strip: six labelled ticks under the ruler\nE. Machine presence line under the title ('silent 2 h')\nF. Bulk bar above the tabs: 'Close 6 merged'",
+   "size": "m",
+   "fill": "gray",
+   "page": "combined"
+  },
+  "v2_t": {
+   "x": 0,
+   "y": 990,
+   "text": "V2 \u00b7 Slab: loud and condensed",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "combined"
+  },
+  "v2_legend": {
+   "x": 1410,
+   "y": 1240,
+   "w": 420,
+   "text": "A. Top ask slab, 40 px 'Run this command?'\nB. Condensed headline outcome on the agent screen\nC. Giant counter '42 of 120' with a thick ruler\nD. Numbered phase list 1\u20136, current in white\nE. Word tab bar, condensed words as nav\nF. Machine footer strip, offline dimmed 'silent'\nG. Outlined 'Close 6 merged' beside In review",
+   "size": "m",
+   "fill": "gray",
+   "page": "combined"
+  },
+  "v3_t": {
+   "x": 0,
+   "y": 2230,
+   "text": "V3 \u00b7 Quiet: one line until it needs you",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "combined"
+  },
+  "v3_legend": {
+   "x": 1410,
+   "y": 2480,
+   "w": 420,
+   "text": "A. Ask card, the only expanded thing on the board\nB. One-line rows, indented members, a machine tag\nC. Inline phase labels (current bold) over a thin bar\nD. Offline pill: one line naming the machines\nE. Pill steer chips and a rounded composer\nF. Text-only 'Close 6 merged' at the end of In review",
+   "size": "m",
+   "fill": "gray",
+   "page": "combined"
+  },
+  "hallmark_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Hallmark (theme Dusk): the ask leads, problems first",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "hallmark"
+  },
+  "hallmark_n": {
+   "x": 1880,
+   "y": 0,
+   "w": 420,
+   "size": "m",
+   "fill": "gray",
+   "page": "hallmark",
+   "text": "Hallmark v2.0.0, theme Dusk (dealt 2 of 3; the only dark one). Genre modern-minimal, tone utilitarian.\nSignature: the full command in a mono box, Deny beside Hold to approve, 'nothing is approved on a timeout'.\nWork: In review is a select mode, 'Close 3 as done' previews first.\nMachines: problems first, each with its reason and one action.\nsloplint: 0 FAIL (no render pass: puppeteer not installed)."
+  }
+ },
+ "designSystems": []
+}

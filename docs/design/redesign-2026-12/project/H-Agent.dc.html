@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent, Hallmark Dusk</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@500;600&amp;family=Wix+Madefor+Text:wght@400;500;600&amp;family=Geist+Mono:wght@400&amp;display=swap">
+<style>
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Dusk (deal 2/3, seed phone-app-supervising-coding-f2d7·0fde3963·2026-12-17·r0)
+ * nav: bottom tab bar, 3 destinations · signature: the command you hold to approve · states: needs you, working, idle, offline, reconnecting, key changed, selecting · dusk: ridge-free/periwinkle-apricot/well-less slate (no photograph, no glass)
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · tone: utilitarian · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V3 · weakest: V, the shell is a standard tab bar by design; the variety is in what leads each screen (the command, the outcome, the review queue, the problem machines) */
+/* Hallmark · answered F3 · screen titles are one short word and cannot wrap */
+:root {
+  color-scheme: dark;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms; --dur-short: 220ms;
+  --color-error: oklch(72% 0.15 27); --color-success: oklch(76% 0.13 150);
+  --color-paper: oklch(17.5% 0.014 268); --color-paper-2: oklch(21% 0.016 268); --color-paper-3: oklch(25% 0.017 268);
+  --color-ink: oklch(96% 0.006 75); --color-ink-2: oklch(85% 0.010 262); --color-muted: oklch(70% 0.016 262);
+  --color-rule: oklch(30% 0.016 266); --color-shade: oklch(10% 0.022 268);
+  --color-accent: oklch(77% 0.10 274); --color-accent-ink: oklch(19% 0.035 274); --color-accent-hi: oklch(84% 0.085 274);
+  --color-accent-deep: oklch(44% 0.13 274); --color-focus: oklch(80% 0.10 274);
+  --color-accent-2: oklch(83% 0.095 62);
+  --color-accent-2-wash: oklch(23% 0.03 62);
+  --font-display: "Wix Madefor Display", ui-sans-serif, system-ui, sans-serif; --font-body: "Wix Madefor Text", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --radius-card: 18px; --radius-inner: 10px; --radius-pill: 999px; --rule-hair: 1px;
+  --tracking-display: -0.022em; --display-weight: 500;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+html { scrollbar-color: var(--color-muted) var(--color-paper); }
+body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); }
+::selection { background: var(--color-accent-deep); color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+svg { display: block; }
+.num { font-variant-numeric: tabular-nums; }
+.b { transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+.b:active { transform: translateY(1px); }
+.b-primary:hover { background: var(--color-accent-hi); }
+.b-ghost:hover, .b-icon:hover, .b-quiet:hover { background: var(--color-paper-3); }
+.b:disabled { opacity: 0.55; cursor: not-allowed; }
+.row:hover { background: var(--color-paper-2); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; position: relative; display: flex; flex-direction: column; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); line-height: 1.4">
+
+<header style="flex: none; display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-md) 0">
+ <button type="button" class="b b-icon" aria-label="Back" style="display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="m15 18-6-6 6-6"/></svg></button>
+ <div style="flex: 1 1 0; min-width: 0"><p style="font-size: var(--text-md); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Docs site search</p><p style="margin-top: 2px; font-size: var(--text-sm); color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Claude Code on studio</p></div>
+ <button type="button" class="b b-icon" aria-label="More" style="display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+</header>
+<div style="flex: 1 1 0; min-height: 0; overflow: hidden; padding: var(--space-lg) var(--space-md) 0">
+ <div style="display: flex; align-items: center; gap: var(--space-xs); color: var(--color-accent)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M21 12a9 9 0 1 1-6.2-8.55"/></svg><span style="font-size: var(--text-sm); font-weight: 600">Working</span><span class="num" style="font-size: var(--text-sm); color: var(--color-muted); font-weight: 500">4 min in</span></div>
+ <h1 style="margin-top: var(--space-xs); font-size: var(--text-xl); line-height: 1.15; max-width: 22ch">38 of 41 search tests pass. Fixing the other 3.</h1>
+ <div style="margin-top: var(--space-lg)">
+  <div style="display: flex; justify-content: space-between; font-size: var(--text-sm); color: var(--color-ink-2); margin-bottom: var(--space-xs)"><span class="num">Step 3 of 5</span><span style="color: var(--color-muted)">Verify</span></div>
+  <div style="display: flex; gap: var(--space-2xs); width: 100%"><span style="flex: 1 1 0; height: 4px; border-radius: var(--radius-pill); background: var(--color-accent-deep)"></span><span style="flex: 1 1 0; height: 4px; border-radius: var(--radius-pill); background: var(--color-accent-deep)"></span><span style="flex: 1 1 0; height: 4px; border-radius: var(--radius-pill); background: var(--color-accent)"></span><span style="flex: 1 1 0; height: 4px; border-radius: var(--radius-pill); background: var(--color-rule)"></span><span style="flex: 1 1 0; height: 4px; border-radius: var(--radius-pill); background: var(--color-rule)"></span></div>
+ </div>
+ <section aria-labelledby="rec" style="margin-top: var(--space-lg)">
+  <h2 id="rec" style="font-family: var(--font-body); font-size: var(--text-sm); font-weight: 600; letter-spacing: 0; color: var(--color-ink-2)">Recent steps</h2>
+  <ol style="list-style: none; margin: var(--space-xs) 0 0; padding: 0; border-top: 1px solid var(--color-rule)"><li style="display: flex; align-items: flex-start; gap: var(--space-sm); padding: var(--space-sm) 0; border-bottom: 1px solid var(--color-rule);"><span style="color: var(--color-accent); padding-top: var(--space-2xs)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M21 12a9 9 0 1 1-6.2-8.55"/></svg></span><span style="min-width: 0; flex: 1 1 0"><span style="display: block; font-size: var(--text-md); font-weight: 600; color: var(--color-ink)">Running the search tests</span><span class="num" style="display: block; margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); font-family: var(--font-mono)">vitest search/</span></span></li><li style="display: flex; align-items: flex-start; gap: var(--space-sm); padding: var(--space-sm) 0; border-bottom: 1px solid var(--color-rule);"><span style="color: var(--color-muted); padding-top: var(--space-2xs)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M20 6 9 17l-5-5"/></svg></span><span style="min-width: 0; flex: 1 1 0"><span style="display: block; font-size: var(--text-md); font-weight: 400; color: var(--color-ink)">Edited the tokenizer</span><span class="num" style="display: block; margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); font-family: var(--font-body)">tokenizer.ts +18 −4</span></span></li><li style="display: flex; align-items: flex-start; gap: var(--space-sm); padding: var(--space-sm) 0; border-bottom: 1px solid var(--color-rule);"><span style="color: var(--color-muted); padding-top: var(--space-2xs)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M20 6 9 17l-5-5"/></svg></span><span style="min-width: 0; flex: 1 1 0"><span style="display: block; font-size: var(--text-md); font-weight: 400; color: var(--color-ink)">Ran the tests: 3 failing</span><span class="num" style="display: block; margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); font-family: var(--font-mono)">vitest, 38 of 41 pass</span></span></li><li style="display: flex; align-items: flex-start; gap: var(--space-sm); padding: var(--space-sm) 0; "><span style="color: var(--color-muted); padding-top: var(--space-2xs)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M20 6 9 17l-5-5"/></svg></span><span style="min-width: 0; flex: 1 1 0"><span style="display: block; font-size: var(--text-md); font-weight: 400; color: var(--color-ink)">Read the search index code</span><span class="num" style="display: block; margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); font-family: var(--font-mono)">search/index.ts</span></span></li></ol>
+  <a href="#output" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: var(--space-2xs); font-size: var(--text-sm); font-weight: 600; color: var(--color-accent); text-decoration: none">Show full output<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="m9 18 6-6-6-6"/></svg></a>
+ </section>
+</div>
+<div style="flex: none; padding: var(--space-sm) var(--space-md) var(--space-xs); border-top: 1px solid var(--color-rule)">
+ <div style="display: flex; gap: var(--space-xs)"><button type="button" class="b b-ghost" style="flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 44px; padding: 0 var(--space-md); border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M8 5v14M16 5v14"/></svg>Pause</button><button type="button" class="b b-ghost" style="flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 44px; padding: 0 var(--space-md); border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 12h12M11 6l6 6-6 6M20 5v14"/></svg>Redirect</button><button type="button" class="b b-ghost" style="flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 44px; padding: 0 var(--space-md); border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; "><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop</button></div>
+ <p style="margin-top: var(--space-xs); font-size: var(--text-xs); color: var(--color-muted)">Hold Stop for one second to end the session.</p>
+ <div style="margin-top: var(--space-xs); display: flex; align-items: center; gap: var(--space-2xs); padding: var(--space-2xs); background: var(--color-paper-2); border: 1px solid var(--color-rule); border-radius: var(--radius-pill)">
+  <button type="button" class="b b-icon" aria-label="Attach" style="display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--color-ink-2)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="m21 11-9 9a5.5 5.5 0 0 1-8-8l9-9a3.7 3.7 0 0 1 5 5l-9 9a1.8 1.8 0 0 1-2.5-2.5l8.5-8.5"/></svg></button>
+  <input type="text" name="message" aria-label="Message Claude Code" placeholder="Message Claude Code…" autocomplete="off" style="flex: 1 1 0; min-width: 0; height: 44px; padding: 0 var(--space-2xs); border: 0; background: transparent; font-size: var(--text-md); color: var(--color-ink)">
+  <button type="button" class="b b-icon" aria-label="Dictate" style="display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--color-paper-3); color: var(--color-ink)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+ </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

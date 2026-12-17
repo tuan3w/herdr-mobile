@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Anti: agent</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8ab4ff}a:hover{color:#b8d0ff}
+button{font:inherit;cursor:pointer}
+
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; position: relative; background: #0e1011; color: #f2f4f5; font-family: Geist, Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.4">
+<header style="display: flex; align-items: center; padding: 6px 8px 0 4px"><a href="A-Board.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: grid; place-items: center; color: #a9b1b6"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="m15 18-6-6 6-6"/></svg></a><div style="flex: 1; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9b1b6">AUDIT LOG EXPORT · IKI · CLAUDE CODE</div><button aria-label="Terminal" style="width: 44px; height: 44px; border: 0; background: transparent; color: #a9b1b6; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="m4 17 6-6-6-6M12 19h8"/></svg></button></header>
+<div style="padding: 14px 20px 0"><div style="font-size: 20px; color: #a9b1b6; font-family: Archivo, 'Arial Narrow', sans-serif; font-stretch: 78%; font-weight: 800; letter-spacing: 0; line-height: 1">build</div>
+<p style="margin: 8px 0 0; font-size: 34px; font-family: Archivo, 'Arial Narrow', sans-serif; font-stretch: 78%; font-weight: 800; letter-spacing: 0; line-height: 1; line-height: 1.05; font-weight: 700">Filter and streaming writer are in. 50k rows export in 1.8 s.</p>
+<p style="margin: 14px 0 0; font-size: 15px; line-height: 1.5; color: #a9b1b6">Two tests in <span style="font-family: 'Geist Mono', monospace; font-size: 13px; color: #f2f4f5">export.spec.ts</span> were flaky before; watching them.</p></div>
+<div style="margin: 24px 20px 0"><div style="display: flex; justify-content: space-between; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9b1b6"><span style="color: #6ea8ff">WORKING 3 MIN</span><span>TESTS 42/120</span></div><div style="margin-top: 8px; height: 3px; background: #2a3034"><div style="width: 35%; height: 3px; background: #6ea8ff"></div></div></div>
+<div style="margin: 22px 20px 0; padding-top: 6px; border-top: 1px solid #262b2f">
+<div style="display: flex; gap: 14px; min-height: 32px; align-items: baseline; font-family: 'Geist Mono', monospace; font-size: 13px; color: #f2f4f5"><span style="color: #7c858b; width: 40px; flex: none">14:02</span><span>pnpm test export</span></div><div style="display: flex; gap: 14px; min-height: 32px; align-items: baseline; font-family: 'Geist Mono', monospace; font-size: 13px; color: #a9b1b6"><span style="color: #7c858b; width: 40px; flex: none">13:58</span><span>pnpm lint</span></div><div style="display: flex; gap: 14px; min-height: 32px; align-items: baseline; font-family: 'Geist Mono', monospace; font-size: 13px; color: #a9b1b6"><span style="color: #7c858b; width: 40px; flex: none">13:51</span><span>edited 4 files +212 -38</span></div><div style="display: flex; gap: 14px; min-height: 32px; align-items: baseline; font-family: 'Geist Mono', monospace; font-size: 13px; color: #a9b1b6"><span style="color: #7c858b; width: 40px; flex: none">13:40</span><span>task 2.3 writer started</span></div><div style="display: flex; gap: 14px; min-height: 32px; align-items: baseline; font-family: 'Geist Mono', monospace; font-size: 13px; color: #a9b1b6"><span style="color: #7c858b; width: 40px; flex: none">13:12</span><span>task 2.2 schema done</span></div><div style="display: flex; gap: 14px; min-height: 32px; align-items: baseline; font-family: 'Geist Mono', monospace; font-size: 13px; color: #a9b1b6"><span style="color: #7c858b; width: 40px; flex: none">12:55</span><span>phase 2 build started</span></div>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 0 0 26px; background: #0e1011; border-top: 1px solid #262b2f">
+<div style="display: flex; padding: 0 8px"><button style="flex: 1; height: 44px; border: 0; background: transparent; color: #ef6b6b; font-size: 15px; font-weight: 600; text-align: left; padding: 0 12px">Hold to stop</button><button style="height: 44px; border: 0; background: transparent; color: #f2f4f5; font-size: 15px; padding: 0 14px">Continue</button><button style="height: 44px; border: 0; background: transparent; color: #f2f4f5; font-size: 15px; padding: 0 14px">Diff</button></div>
+<div style="display: flex; align-items: center; height: 52px; margin: 0 12px; background: #1e2225"><button aria-label="Attach" style="width: 44px; height: 44px; border: 0; background: transparent; color: #a9b1b6; display: grid; place-items: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="m21 11-9 9a5.5 5.5 0 0 1-8-8l9-9a3.7 3.7 0 0 1 5 5l-9 9a1.8 1.8 0 0 1-2.5-2.5l8.5-8.5"/></svg></button><span style="flex: 1; color: #7c858b">Message build</span><button aria-label="Dictate" style="width: 44px; height: 44px; border: 0; background: transparent; color: #f2f4f5; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

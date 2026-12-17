@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unslop: agent</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Martian+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; position: relative; background: #0b0c0c; color: #ecece8; font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.4">
+<header style="padding: 8px 8px 0; display: flex; align-items: center"><button aria-label="Back" style="width: 44px; height: 44px; border: 0; background: transparent; color: #a3a6a3; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="m15 18-6-6 6-6"/></svg></button><div style="flex: 1; min-width: 0; padding-left: 4px"><div style="font-size: 18px; line-height: 24px; font-weight: 500">build</div><div style="font-size: 13px; color: #a3a6a3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Audit log export · iki · Claude Code</div></div><button aria-label="Terminal" style="width: 44px; height: 44px; border: 0; background: transparent; color: #a3a6a3; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="m4 17 6-6-6-6M12 19h8"/></svg></button><button aria-label="More" style="width: 44px; height: 44px; border: 0; background: transparent; color: #a3a6a3; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button></header>
+<div style="margin: 16px 20px 0; padding: 16px 0; border-top: 1px solid #232525; border-bottom: 1px solid #232525">
+<div style="display: flex; align-items: baseline; justify-content: space-between"><span style="font-size: 16px; font-weight: 600">Running tests</span><span style="font: 400 13px 'Martian Mono', ui-monospace, monospace; color: #a3a6a3; font-variant-numeric: tabular-nums">3 min</span></div>
+<div style="display: flex; align-items: baseline; gap: 8px; margin: 4px 0 12px"><span style="font: 500 28px/32px 'Martian Mono', ui-monospace, monospace; letter-spacing: -0.04em">42</span><span style="font: 400 13px 'Martian Mono', ui-monospace, monospace; color: #a3a6a3; font-variant-numeric: tabular-nums">of 120 passed</span></div>
+<div style="display: flex; gap: 2px"><span style="flex: 1; height: 4px; background: #ecece8"></span><span style="flex: 1; height: 4px; background: #ecece8"></span><span style="flex: 1; height: 4px; background: #ecece8"></span><span style="flex: 1; height: 4px; background: #ecece8"></span><span style="flex: 1; height: 4px; background: #ecece8"></span><span style="flex: 1; height: 4px; background: #ecece8"></span><span style="flex: 1; height: 4px; background: #ecece8"></span><span style="flex: 1; height: 4px; background: #ecece8"></span><span style="flex: 1; height: 4px; background: #ecece8"></span><span style="flex: 1; height: 4px; background: #ecece8"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span><span style="flex: 1; height: 4px; background: #232525"></span></div>
+<div style="margin-top: 12px; font-size: 13px; color: #a3a6a3">Phase 2 of 6, Build · PR #12412 CI running</div></div>
+<div style="padding: 20px 20px 0; height: 400px; overflow: hidden">
+<p style="margin: 0 0 12px; font-size: 18px; line-height: 26px">Added the <span style="font: 400 13px 'Martian Mono', ui-monospace, monospace; color: #f2b13c; color: #ecece8">--since</span> filter and the streaming writer. The 50k-row fixture exports in 1.8 s.</p>
+<p style="margin: 0 0 20px; font-size: 15px; line-height: 22px; color: #a3a6a3">Running the full suite. Two tests in <span style="font: 400 13px 'Martian Mono', ui-monospace, monospace">export.spec.ts</span> were flaky before, so I am watching them.</p>
+<div style="display: flex; align-items: baseline; min-height: 28px"><span style="width: 52px; flex: none"><span style="font: 400 12px 'Martian Mono', ui-monospace, monospace; color: #7d8082; font-variant-numeric: tabular-nums">14:02</span></span><span style="font-size: 13px; color: #a3a6a3; ">Edited 4 files, +212 −38</span></div>
+<div style="display: flex; align-items: baseline; min-height: 28px"><span style="width: 52px; flex: none"><span style="font: 400 12px 'Martian Mono', ui-monospace, monospace; color: #7d8082; font-variant-numeric: tabular-nums">14:03</span></span><span style="font-size: 13px; color: #a3a6a3; ">Ran pnpm lint</span></div>
+<div style="display: flex; align-items: baseline; min-height: 28px"><span style="width: 52px; flex: none"><span style="font: 400 12px 'Martian Mono', ui-monospace, monospace; color: #7d8082; font-variant-numeric: tabular-nums">14:05</span></span><span style="font-size: 13px; color: #a3a6a3; ">Running pnpm test export</span></div>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 0 20px 28px; background: #0b0c0c">
+<div style="display: flex; border: 1px solid #232525; margin-bottom: 12px"><button style="flex: 1; height: 44px; border: 0;  background: transparent; color: #ecece8; font-size: 14px">Stop</button><button style="flex: 1; height: 44px; border: 0; border-left: 1px solid #232525; background: transparent; color: #ecece8; font-size: 14px">Continue</button><button style="flex: 1; height: 44px; border: 0; border-left: 1px solid #232525; background: transparent; color: #ecece8; font-size: 14px">Show diff</button></div>
+<div style="display: flex; align-items: center; height: 48px; padding: 0 0 0 4px; background: #1b1c1c"><button aria-label="Attach" style="width: 44px; height: 44px; border: 0; background: transparent; color: #a3a6a3; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="m21 11-9 9a5.5 5.5 0 0 1-8-8l9-9a3.7 3.7 0 0 1 5 5l-9 9a1.8 1.8 0 0 1-2.5-2.5l8.5-8.5"/></svg></button><span style="flex: 1; color: #7d8082">Message build</span><button aria-label="Dictate" style="width: 44px; height: 44px; border: 0; background: transparent; color: #a3a6a3; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
