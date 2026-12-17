@@ -9,6 +9,7 @@ import '../../../data/repositories/fleet_repository.dart';
 import '../../../data/repositories/machine_connection.dart';
 import '../../../data/repositories/machine_repository.dart';
 import '../../../data/words/plural.dart';
+import '../agents/agents_grouping.dart' show worstLinkState;
 import 'approval_button.dart';
 import 'start_mux_button.dart';
 
@@ -98,6 +99,11 @@ class _SectionsState extends State<_Sections> {
       for (final (i, c) in connections.indexed)
         if (!_online[i]) c,
     ];
+    // Switched off is the person's choice, not a fault: Retry all leaves those alone.
+    final stuck = [
+      for (final c in down)
+        if (c.profile.enabled) c,
+    ];
     Widget rows(List<MachineConnection> list) => SliverList.builder(
       itemCount: list.length,
       itemBuilder: (_, i) => _MachineRow(key: ValueKey(list[i].profile.id), machine: list[i]),
@@ -145,6 +151,26 @@ class _SectionsState extends State<_Sections> {
                 ),
               )
             else ...[
+              // One answer for several down at once; each row keeps its own Retry for one.
+              if (stuck.length > 1)
+                SliverToBoxAdapter(
+                  child: StatusStrip(
+                    band: true,
+                    color: worstLinkState(stuck.map((c) => c.state)).color(ds),
+                    leading: LinkDot(state: worstLinkState(stuck.map((c) => c.state))),
+                    title: '${countOf(stuck.length, 'machine')} not connected',
+                    action: AppButton(
+                      label: 'Retry all',
+                      kind: AppButtonKind.secondary,
+                      compact: true,
+                      onPressed: () {
+                        for (final c in stuck) {
+                          c.retry();
+                        }
+                      },
+                    ),
+                  ),
+                ),
               if (up.isNotEmpty) ...[
                 SliverToBoxAdapter(
                   child: SectionLabel(label: 'Online', count: up.length),
