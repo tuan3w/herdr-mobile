@@ -205,10 +205,13 @@ class WorkLine extends StatelessWidget {
   }
 }
 
-/// The agent screen's work chips: `#412 CI running` and `Build 2/4 ▮▮▮▮ 5/9`.
-/// Nothing when the folder has no record.
-class WorkChips extends StatelessWidget {
-  const WorkChips({super.key, required this.machine, required this.cwd});
+/// The agent screen's status block, between hairlines under the bar
+/// (Unslop's Agent): what it is on now, the big task count and the PR's
+/// word, the ruler, and the phase. One line (`Work · active`, the PR) when the
+/// record has no plan. A tap opens the work sheet. Nothing when the folder
+/// has no record.
+class WorkStatus extends StatelessWidget {
+  const WorkStatus({super.key, required this.machine, required this.cwd});
 
   final MachineConnection machine;
   final String? cwd;
@@ -222,39 +225,100 @@ class WorkChips extends StatelessWidget {
       listenable: work,
       builder: (context, _) {
         final r = work.recordFor(machine.profile.id, cwd);
-        if (r == null) return const SizedBox.shrink();
-        final pr = r.pr;
-        final p = r.progress;
-        void open() => unawaited(showWorkSheet(context, machine, r.slug));
-        return Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children:
-              [
-                    if (pr != null)
-                      AppChip(
-                        label: '#${pr.number} ${ciWord(pr)}',
-                        semanticLabel: 'Pull request ${pr.number}, ${ciWord(pr)}',
-                        onTap: open,
-                      ),
-                    if (p != null && p.total > 0)
-                      AppChip(
-                        label:
-                            '${p.phaseTitle.isEmpty ? 'phase' : p.phaseTitle} ${p.phase}/${p.phases} · ${p.done}/${p.total}',
-                        semanticLabel: 'Work: ${phaseWord(p)}, ${p.done} of ${p.total} tasks',
-                        onTap: open,
-                      ),
-                    if (pr == null && (p == null || p.total == 0))
-                      AppChip(label: r.status.isEmpty ? 'Work' : 'Work · ${r.status}', onTap: open),
-                  ]
-                  .map(
-                    (c) => Padding(
-                      padding: const EdgeInsets.only(right: Gap.sm),
-                      child: c,
-                    ),
-                  )
-                  .toList(),
-        );
+        return r == null ? const SizedBox.shrink() : _block(context, r);
       },
+    );
+  }
+
+  Widget _block(BuildContext context, WorkRecord r) {
+    final ds = context.ds;
+    final pr = r.pr;
+    final p = r.progress;
+    final planned = p != null && p.total > 0;
+    final caption = Type.caption.copyWith(color: ds.textSecondary);
+    final now = p?.firstOpen ?? (r.next.isEmpty ? null : r.next);
+    final head = planned && now != null ? now : (r.status.isEmpty ? 'Work' : 'Work · ${r.status}');
+    // On the count row when there is one, so the task gets the whole width at 320 dp and large text.
+    final prWord = Text(
+      pr == null ? 'no PR' : '#${pr.number} ${ciWord(pr)}',
+      style: Mono.fact.copyWith(color: pr == null ? ds.textMuted : ciInk(ds, pr)),
+    );
+    final said = [
+      head,
+      if (pr != null) 'pull request ${pr.number}, ${ciWord(pr)}',
+      if (planned) '${p.done} of ${p.total} tasks, ${phaseWord(p)}',
+    ].join(', ');
+    return Semantics(
+      button: true,
+      label: said,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => unawaited(showWorkSheet(context, machine, r.slug)),
+        child: Container(
+          margin: const EdgeInsets.only(left: Gap.gutter, top: Gap.sm, right: Gap.gutter),
+          padding: const EdgeInsets.symmetric(vertical: Gap.md),
+          decoration: BoxDecoration(
+            border: Border.symmetric(horizontal: BorderSide(color: ds.hairline)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                    child: Text(
+                      head,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Type.row.copyWith(color: ds.text),
+                    ),
+                  ),
+                  if (!planned) ...[const SizedBox(width: Gap.sm), prWord],
+                ],
+              ),
+              if (planned) ...[
+                const SizedBox(height: Gap.xs),
+                // The PR word moves under the count when both do not fit (320 dp, large text), never cut.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  spacing: Gap.sm,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        text: '${p.done}',
+                        style: Mono.count.copyWith(color: ds.text),
+                        children: [
+                          TextSpan(
+                            text: ' of ${p.total} tasks',
+                            style: Mono.fact.copyWith(color: ds.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: Gap.hair),
+                      child: prWord,
+                    ),
+                  ],
+                ),
+                if (p.grid.isNotEmpty) ...[const SizedBox(height: Gap.sm), WorkBar(progress: p)],
+                const SizedBox(height: Gap.sm),
+                Text(
+                  'Phase ${p.phase} of ${p.phases}${p.phaseTitle.isEmpty ? '' : ', ${p.phaseTitle}'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: caption,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -721,9 +785,16 @@ class _WorkRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: Gap.sm),
+              // The state is a fact, in Martian like every fact in the ledger; what is moving is bright.
               Text(
                 r.status,
-                style: Type.captionStrong.copyWith(color: r.status == 'blocked' ? ds.blockedText : ds.textSecondary),
+                style: Mono.fact.copyWith(
+                  color: switch (r.status) {
+                    'blocked' => ds.blockedText,
+                    'active' => ds.text,
+                    _ => ds.textMuted,
+                  },
+                ),
               ),
             ],
           ),
@@ -743,7 +814,7 @@ class _WorkRow extends StatelessWidget {
                 const SizedBox(width: Gap.sm),
                 Text(
                   p.phases > 1 ? '${p.phase}/${p.phases} · ${p.done}/${p.total}' : '${p.done}/${p.total}',
-                  style: Mono.small.copyWith(color: ds.textSecondary),
+                  style: Mono.fact.copyWith(color: ds.textSecondary),
                 ),
               ],
             ],

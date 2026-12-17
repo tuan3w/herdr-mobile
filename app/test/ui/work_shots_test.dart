@@ -314,10 +314,10 @@ void main() {
 
   Widget chips(UiHarness h) => Scaffold(
     body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(Gap.lg),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: Gap.lg),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final cwd in [
               '/home/dev/src/app.export',
@@ -327,9 +327,7 @@ void main() {
             ])
               Padding(
                 padding: const EdgeInsets.only(bottom: Gap.md),
-                child: Wrap(
-                  children: [WorkChips(machine: h.fleet.connection('a')!, cwd: cwd)],
-                ),
+                child: WorkStatus(machine: h.fleet.connection('a')!, cwd: cwd),
               ),
           ],
         ),
