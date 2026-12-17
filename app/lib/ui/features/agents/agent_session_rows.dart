@@ -139,7 +139,7 @@ class AgentSessionRow extends StatelessWidget {
             sessionKey: session.key,
             enabled: !sel.active,
             builder: (context, takePreconnect) => ListRow(
-              leading: StatusGlyph(status: status, size: IconSize.lead),
+              leading: StatusGlyph(status: status, size: IconSize.lead, blankIdle: true),
               title: session.title,
               subtitle: summary ?? meta,
               subtitle2: summary == null ? null : meta,

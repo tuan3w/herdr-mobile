@@ -672,6 +672,18 @@
               }
             ]
           }
+        },
+        {
+          "name": "done",
+          "kind": "call",
+          "class": "interactive",
+          "summary": "mark one work record done (`work set <slug> status=done` in its worktree)",
+          "args": {
+            "slug": "app--feat-x"
+          },
+          "result": {
+            "ok": true
+          }
         }
       ]
     }

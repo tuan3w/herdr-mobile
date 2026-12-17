@@ -720,7 +720,7 @@ class AgentHeader extends AgentEntry {
 /// A row stays in the list while its section is folded so that it can
 /// animate away; it costs one empty box, not a built row.
 class AgentLine extends AgentEntry {
-  const AgentLine(this.agent, {required this.open, required this.last, this.front = false, this.name});
+  const AgentLine(this.agent, {required this.open, required this.last, this.front = false, this.name, this.group});
 
   final AgentRowData agent;
   final bool open;
@@ -728,6 +728,9 @@ class AgentLine extends AgentEntry {
 
   /// In a [WorkGroup]: what its one-line row says ([WorkGroup.names]).
   final String? name;
+
+  /// The group [name] belongs to.
+  final WorkGroup? group;
 
   /// The first row of Needs you: the one decision in front, drawn as a card
   /// with its answers. Every other agent is a row: the other waiting agents
@@ -991,6 +994,7 @@ List<AgentEntry> _sectionLines(
         last: last,
         front: blocked && i == 0 && !row.stale,
         name: group?.names[row.key],
+        group: group,
       ),
       SessionItem(:final session) => SessionLine(
         session,

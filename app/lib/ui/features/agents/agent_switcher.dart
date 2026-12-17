@@ -147,7 +147,7 @@ class _SwitcherSheet extends StatelessWidget {
       key: ValueKey(item.agent),
       title: _titleOf(item),
       subtitle: subtitle,
-      leading: StatusGlyph(status: statusOfItem(item), size: IconSize.lead),
+      leading: StatusGlyph(status: statusOfItem(item), size: IconSize.lead, blankIdle: true),
       dim: stale,
       trailing: here ? Text('Here', style: Type.label.copyWith(color: ds.textMuted)) : null,
       onTap: here ? null : () => _go(context, item.agent),

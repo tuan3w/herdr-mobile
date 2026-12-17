@@ -421,7 +421,7 @@ class _Header extends StatelessWidget {
           width: IconSize.lead,
           height: math.max(titleLine, IconSize.lead),
           child: Center(
-            child: StatusGlyph(status: agent.status, size: IconSize.lead, dim: agent.stale),
+            child: StatusGlyph(status: agent.status, size: IconSize.lead, dim: agent.stale, blankIdle: true),
           ),
         ),
         const SizedBox(width: Gap.md),
@@ -654,11 +654,14 @@ Preconnect? warmPane(BuildContext context, AgentRowData agent) {
 /// The dense two-line row (the old list), with the same time-in-state label.
 /// In a work group, one line: [name] only, the group's header says the rest.
 class AgentCompactRow extends StatelessWidget {
-  const AgentCompactRow({super.key, required this.agent, required this.divider, this.name});
+  const AgentCompactRow({super.key, required this.agent, required this.divider, this.name, this.onClose});
 
   final AgentRowData agent;
   final bool divider;
   final String? name;
+
+  /// The swipe's Close, for a row of a work group that can be closed.
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -675,18 +678,20 @@ class AgentCompactRow extends StatelessWidget {
     final row = SwipeToReview(
       enabled: swipeable,
       onReviewed: review,
+      onClose: onClose,
       inset: Gap.md,
       child: SelectableRowFrame(
         state: sel,
         child: ReviewAction(
           enabled: swipeable,
           onReviewed: review,
+          onClose: onClose,
           child: PreconnectTap(
             enabled: !sel.active,
             start: (context) => warmPane(context, agent),
             builder: (context, take) => ListRow(
               // Staleness dims the row's glyph and softens its words (see ListRow.dim).
-              leading: StatusGlyph(status: agent.status, size: IconSize.lead),
+              leading: StatusGlyph(status: agent.status, size: IconSize.lead, blankIdle: true),
               title: name ?? agent.title,
               subtitle: name != null ? null : agent.subtitle,
               subtitle2: name != null ? null : agent.meta,

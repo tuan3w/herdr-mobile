@@ -73,17 +73,29 @@ extension LinkStateColor on LinkState {
 /// done glyph sends a single faint ring outward. [Motion.settle], then the
 /// ticker stops; a glyph first built with its status never animates.
 class StatusGlyph extends StatefulWidget {
-  const StatusGlyph({super.key, required AgentStatus this.status, this.size = 18, this.dim = false}) : _ended = null;
+  const StatusGlyph({
+    super.key,
+    required AgentStatus this.status,
+    this.size = 18,
+    this.dim = false,
+    this.blankIdle = false,
+  }) : _ended = null;
 
   /// A call, run or plan step that failed: a disc in the danger colour with a
   /// cross, the same grammar as done (disc and check) and needs-you (disc and
   /// bar). Not an agent status: no agent is "failed", so [AgentStatus] and
   /// everything that switches over it stay as they are.
-  const StatusGlyph.failed({super.key, this.size = 18, this.dim = false}) : status = null, _ended = _Ended.failed;
+  const StatusGlyph.failed({super.key, this.size = 18, this.dim = false})
+    : status = null,
+      _ended = _Ended.failed,
+      blankIdle = false;
 
   /// A call, run or plan step that was cancelled: the quiet ring of idle with
   /// a slash through it.
-  const StatusGlyph.cancelled({super.key, this.size = 18, this.dim = false}) : status = null, _ended = _Ended.cancelled;
+  const StatusGlyph.cancelled({super.key, this.size = 18, this.dim = false})
+    : status = null,
+      _ended = _Ended.cancelled,
+      blankIdle = false;
 
   /// The agent status drawn; null for [StatusGlyph.failed] and [StatusGlyph.cancelled].
   final AgentStatus? status;
@@ -92,6 +104,11 @@ class StatusGlyph extends StatefulWidget {
 
   /// Stale data: draw at reduced opacity.
   final bool dim;
+
+  /// An idle agent in a list of agents draws nothing in its (kept) slot: a
+  /// ring on every resting row was noise (owner decision). Plan steps and
+  /// tool calls keep the ring, where it means "not started".
+  final bool blankIdle;
 
   /// What is drawn, for the shape and the words.
   _Shape get _shape => switch (_ended) {
@@ -180,7 +197,13 @@ class _StatusGlyphState extends State<StatusGlyph> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final ds = context.ds;
     final shape = widget._shape;
-    final from = _from;
+    if (widget.blankIdle && shape == _Shape.idle) {
+      return Semantics(
+        label: shape.label,
+        child: SizedBox.square(dimension: widget.size),
+      );
+    }
+    final from = widget.blankIdle && _from == _Shape.idle ? null : _from;
     Widget glyph = CustomPaint(
       size: Size.square(widget.size),
       painter: _GlyphPainter(

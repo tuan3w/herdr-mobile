@@ -58,7 +58,7 @@ class AgentPeekCard extends StatelessWidget {
       child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: align, style: style),
     );
     final children = [
-      StatusGlyph(status: status, size: IconSize.lead, dim: dim),
+      StatusGlyph(status: status, size: IconSize.lead, dim: dim, blankIdle: true),
       const SizedBox(width: Gap.md),
       Expanded(
         // A short content area (a small phone, large text, the keyboard up)

@@ -210,7 +210,7 @@ class _BatchSheetState extends State<BatchSheet> {
                 children: [
                   SectionLabel(label: runHeader, count: n),
                   for (final t in plan.run)
-                    _TargetRow(
+                    BatchTargetRow(
                       target: t,
                       note: sendAnyway && t.status == AgentStatus.blocked && t.kind == BatchKind.terminal
                           ? 'Will be typed into its question'
@@ -233,12 +233,12 @@ class _BatchSheetState extends State<BatchSheet> {
                         ),
                       ),
                     for (final s in waiting)
-                      _TargetRow(target: s.target, note: _sentence(s.reason), noteColor: ds.blockedText),
+                      BatchTargetRow(target: s.target, note: _sentence(s.reason), noteColor: ds.blockedText),
                   ],
                   if (skipped.isNotEmpty) ...[
                     SectionLabel(label: 'Skipped', count: skipped.length),
                     for (final s in skipped)
-                      _TargetRow(
+                      BatchTargetRow(
                         target: s.target,
                         note: _sentence(s.reason),
                         noteColor: s.kind == SkipKind.waiting ? ds.blockedText : ds.textMuted,
@@ -256,10 +256,10 @@ class _BatchSheetState extends State<BatchSheet> {
   static String _sentence(String reason) => '${reason[0].toUpperCase()}${reason.substring(1)}';
 }
 
-/// One target in the sheet: status shape, title, `agent · machine`, the
+/// One target in a batch or close sheet: status shape, title, `agent · machine`, the
 /// status in words, and (skipped) why. Read as one line of speech.
-class _TargetRow extends StatelessWidget {
-  const _TargetRow({required this.target, required this.noteColor, this.note});
+class BatchTargetRow extends StatelessWidget {
+  const BatchTargetRow({super.key, required this.target, required this.noteColor, this.note});
 
   final BatchTarget target;
   final String? note;
@@ -278,7 +278,7 @@ class _TargetRow extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: Gap.hair),
               child: ExcludeSemantics(
-                child: StatusGlyph(status: status, size: IconSize.bar),
+                child: StatusGlyph(status: status, size: IconSize.bar, blankIdle: true),
               ),
             ),
             const SizedBox(width: Gap.md),

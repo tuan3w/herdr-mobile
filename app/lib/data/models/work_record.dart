@@ -187,6 +187,19 @@ class WorkRecord {
 
   /// `active`, `idle`, `blocked`, `review` or `done`.
   String get status => _text(_json['status']) ?? '';
+
+  /// The work is over, the desktop's rule for "close done work": status done
+  /// or review, its PR merged or closed, or every task ticked.
+  bool get finished {
+    final prState = pr?.state.toLowerCase();
+    final p = progress;
+    return status == 'done' ||
+        status == 'review' ||
+        prState == 'merged' ||
+        prState == 'closed' ||
+        (p != null && p.total > 0 && p.done == p.total);
+  }
+
   String get next => _text(_json['next']) ?? '';
   String get repo => _text(_json['repo']) ?? '';
   String get branch => _text(_json['branch']) ?? '';
