@@ -692,7 +692,7 @@ class WorkScreen extends StatelessWidget {
           final review = all.where((r) => r.status == 'review').length;
           return CustomScrollView(
             slivers: [
-              SliverLargeTitle.back(
+              SliverLargeTitle(
                 title: 'Work',
                 subtitle: Text(
                   [
@@ -848,17 +848,25 @@ class _WorkRow extends StatelessWidget {
 /// work's title, how many sessions are on it, its branch and ticket, and its
 /// work line. A tap shows the work.
 class WorkGroupHeader extends StatelessWidget {
-  const WorkGroupHeader({super.key, required this.record, required this.machine, required this.count});
+  const WorkGroupHeader({
+    super.key,
+    required this.record,
+    required this.machine,
+    required this.count,
+    this.waiting = 0,
+  });
 
   final WorkRecord record;
   final MachineConnection machine;
   final int count;
 
+  /// Lanes no session runs yet. Said in the header, not as rows: a lane row
+  /// looked like an agent (owner, redesign 2026-12). Merged lanes are done and quiet.
+  final int waiting;
+
   @override
   Widget build(BuildContext context) {
-    final ds = context.ds;
     return ListRow(
-      leading: Icon(LucideIcons.gitBranch, size: IconSize.lead, color: ds.textSecondary),
       title: record.title,
       // The title is the only name of the work: one line cut it to a stub at
       // 320 dp and large text.
@@ -869,39 +877,11 @@ class WorkGroupHeader extends StatelessWidget {
       // what gets cut, not the ticket.
       subtitle: [
         countOf(count, 'session'),
+        if (waiting > 0) '${countOf(waiting, 'lane')} queued',
         ...record.tickets.take(1),
         if (record.branch.isNotEmpty) record.branch,
       ].join(' · '),
       below: WorkLine(record: record, machine: machine, showNow: false),
-      onTap: () => unawaited(showWorkSheet(context, machine, record.slug)),
-    );
-  }
-}
-
-/// A lane of a work group that no session runs: its phase, `waiting` or
-/// `merged`, dimmed. A tap shows the work.
-class WorkLaneRow extends StatelessWidget {
-  const WorkLaneRow({super.key, required this.lane, required this.record, required this.machine});
-
-  final WorkLane lane;
-
-  /// The group's record, the one the sheet shows.
-  final WorkRecord record;
-  final MachineConnection machine;
-
-  @override
-  Widget build(BuildContext context) {
-    final ds = context.ds;
-    final merged = lane.state == 'merged';
-    return ListRow(
-      // A waiting lane draws no ring, like an idle session: its word says it.
-      leading: merged
-          ? Icon(LucideIcons.gitMerge, size: IconSize.lead, color: ds.done)
-          : const SizedBox.square(dimension: IconSize.lead),
-      title: phaseTitleOf(lane.name),
-      titleMaxLines: 1,
-      trailing: Text(lane.state, style: Type.caption.copyWith(color: ds.textMuted)),
-      dim: !merged,
       onTap: () => unawaited(showWorkSheet(context, machine, record.slug)),
     );
   }
@@ -937,7 +917,6 @@ class WorkFooter extends StatelessWidget {
               if (review > 0) '$review review',
               if (active + review == 0) countOf(all.length, 'record'),
             ].join(' · '),
-            leading: Icon(LucideIcons.listChecks, size: IconSize.lead, color: context.ds.textSecondary),
             onTap: onTap,
           ),
         );

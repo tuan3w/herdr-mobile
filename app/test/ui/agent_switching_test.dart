@@ -194,7 +194,7 @@ Future<void> _swipeRight(WidgetTester tester, {Offset from = _middle}) =>
     _swipe(tester, from: from, by: const Offset(160, 4));
 
 Future<void> _back(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Back'));
+  await tester.binding.handlePopRoute();
   await settle(tester);
 }
 

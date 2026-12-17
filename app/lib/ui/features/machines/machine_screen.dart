@@ -117,11 +117,11 @@ class _MachineViewState extends State<_MachineView> {
             machine.retry();
           }
         },
-        edgeOffset: SliverLargeTitle.extent(context, hasSubtitle: true),
+        edgeOffset: SliverLargeTitle.extent(context),
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverLargeTitle.back(
+            SliverLargeTitle(
               title: machine.profile.label,
               subtitle: subtitle,
               actions: [

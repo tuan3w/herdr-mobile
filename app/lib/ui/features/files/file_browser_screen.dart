@@ -337,12 +337,12 @@ class _BrowserViewState extends State<_BrowserView> {
     final showTools = !vm.loading && failed == null && (vm.totalCount > 0 || vm.searching);
     final list = AppRefresh(
       onRefresh: vm.load,
-      edgeOffset: SliverLargeTitle.extent(context, hasSubtitle: true, bottomHeight: AppChip.height),
+      edgeOffset: SliverLargeTitle.extent(context, bottomHeight: AppChip.height),
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
-          SliverLargeTitle.back(
+          SliverLargeTitle(
             title: vm.name,
             subtitle: Text(
               count,

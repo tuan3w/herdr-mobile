@@ -216,7 +216,7 @@ void main() {
       await paneOf(tester, h, screens, 'w1:p0');
 
       await _duplicatePane(tester);
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await _flush(tester);
 
       expect(find.byType(NewAgentSessionScreen), findsNothing);
@@ -424,7 +424,7 @@ void main() {
       expect(_selected(tester, 'Codex'), isTrue);
       expect(_selected(tester, 'omp'), isFalse);
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await _flush(tester);
       expect(find.byType(NewAgentSessionScreen), findsNothing);
       expect(find.byType(AgentSessionScreen), findsOneWidget);

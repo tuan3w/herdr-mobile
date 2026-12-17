@@ -370,7 +370,7 @@ void main() {
       expect(find.byType(SettingsScreen).hitTestable(), findsOneWidget);
       expect(find.text('Look'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(SettingsScreen), findsNothing);
       expect(find.byType(AgentsScreen).hitTestable(), findsOneWidget);
@@ -408,7 +408,7 @@ void main() {
         );
         expect(screens.takeResume(), isNull, reason: 'once');
 
-        await tester.tap(find.byTooltip('Back'));
+        await tester.binding.handlePopRoute();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         expect(find.byType(PaneScreen), findsNothing);

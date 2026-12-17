@@ -509,31 +509,28 @@ void main() {
       ],
     );
 
-    testWidgets('extent matches the pinned header; chips are not tappable once hidden', (tester) async {
+    testWidgets('extent matches the pinned header; title and chips stay put and tappable', (tester) async {
       final c = ScrollController();
       addTearDown(c.dispose);
       await pumpCore(tester, page(c));
 
       final ctx = tester.element(find.byType(CustomScrollView));
-      final extent = SliverLargeTitle.extent(ctx, hasSubtitle: true, bottomHeight: AppChip.height);
+      final extent = SliverLargeTitle.extent(ctx, bottomHeight: AppChip.height);
       expect(tester.getRect(find.text('item 0')).top, closeTo(extent, 1));
-      expect(find.byType(AppChip).hitTestable(), findsOneWidget);
+      final chip = tester.getRect(find.byType(AppChip));
+      final title = tester.getRect(find.text('Agents'));
 
       c.jumpTo(400);
       await tester.pump();
-      expect(find.byType(AppChip).hitTestable(), findsNothing);
-    });
-
-    testWidgets('chips slide away at full opacity while the title fades', (tester) async {
-      final c = ScrollController();
-      addTearDown(c.dispose);
-      await pumpCore(tester, page(c));
-      c.jumpTo(40);
-      await tester.pump();
-      bool faded(Finder of) =>
-          tester.widgetList<Opacity>(find.ancestor(of: of, matching: find.byType(Opacity))).any((o) => o.opacity < 1);
-      expect(faded(find.byType(AppChip)), isFalse);
-      expect(faded(find.text('Agents').first), isTrue);
+      expect(find.byType(AppChip).hitTestable(), findsOneWidget);
+      expect(tester.getRect(find.byType(AppChip)), chip);
+      expect(tester.getRect(find.text('Agents')), title);
+      expect(
+        tester
+            .widgetList<Opacity>(find.ancestor(of: find.text('Agents'), matching: find.byType(Opacity)))
+            .any((o) => o.opacity < 1),
+        isFalse,
+      );
     });
   });
 

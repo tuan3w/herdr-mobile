@@ -198,14 +198,14 @@ void main() {
         studio.gate!.complete();
         studio.gate = null;
         await rec.hold(t, const Duration(milliseconds: 700));
-        await rec.tap(t, find.byTooltip('Back'), 'Back');
+        await t.binding.handlePopRoute();
         await rec.hold(t, const Duration(milliseconds: 600));
 
         // 2. A terminal you can read.
         rec.chapter(2, 5, 'A terminal you can read');
         await rec.tap(t, find.text('Upgrade Flutter and fix analyzer warnings'), 'Open an agent in a dark terminal');
         await rec.hold(t, const Duration(milliseconds: 2200));
-        await rec.tap(t, find.byTooltip('Back'), 'Back');
+        await t.binding.handlePopRoute();
         await rec.hold(t, step);
       },
     );

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Machines: grouped by host</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Martian+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; position: relative; background: #0b0c0c; color: #ecece8; font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.4">
+<header style="height: 56px; padding: 0 4px 0 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #232525"><h1 style="margin: 0; font-size: 20px; font-weight: 600; flex: 1">Machines</h1><span style="font: 400 12px 'Martian Mono', monospace; color: #a3a6a3">4 of 7 live</span><button aria-label="Add machine" style="width: 44px; height: 44px; border: 0; background: transparent; color: #a3a6a3">+</button></header>
+
+<div style="padding: 20px 20px 6px; display: flex; gap: 8px; align-items: baseline"><span style="font: 500 14px 'Martian Mono', monospace">iki</span><span style="font-size: 13px; color: #a3a6a3; flex: 1">this PC · Tailscale</span><span style="font: 400 12px 'Martian Mono', monospace; color: #7d8082">live</span></div>
+<div style="margin: 0 20px; border-left: 1px solid #232525; padding-left: 12px">
+<div style="display: flex; gap: 8px; padding: 8px 0"><span style="flex: 1"><span style="font: 500 14px 'Martian Mono', monospace">ubuntu</span><span style="display: block; font-size: 13px; color: #a3a6a3">2 agents · port 2224</span></span><span style="font: 400 12px 'Martian Mono', monospace; color: #7d8082">live</span></div>
+<div style="display: flex; gap: 8px; padding: 8px 0"><span style="flex: 1"><span style="font: 500 14px 'Martian Mono', monospace">rei</span><span style="display: block; font-size: 13px; color: #a3a6a3">1 agent · port 2222</span></span><span style="font: 400 12px 'Martian Mono', monospace; color: #7d8082">live</span></div>
+<div style="display: flex; gap: 8px; padding: 8px 0"><span style="flex: 1"><span style="font: 500 14px 'Martian Mono', monospace">ichi</span><span style="display: block; font-size: 13px; color: #a3a6a3">3 agents · port 2223</span></span><span style="font: 400 12px 'Martian Mono', monospace; color: #7d8082">live</span></div>
+</div>
+
+<div style="padding: 24px 20px 6px; display: flex; gap: 8px; align-items: baseline"><span style="font: 500 14px 'Martian Mono', monospace">m1</span><span style="font-size: 13px; color: #a3a6a3; flex: 1">MacBook Pro · Tailscale</span><span style="font: 400 12px 'Martian Mono', monospace; color: #f2b13c">no SSH</span></div>
+<div style="margin: 4px 20px 0; padding: 12px; background: #1d1a12; display: flex; gap: 12px; align-items: center"><span style="flex: 1; font-size: 13px; color: #e6d6b0">The Mac answers on Tailscale but port 22 times out. Turn on Remote Login on the Mac.</span><button style="height: 40px; padding: 0 14px; border: 0; background: #2a261c; color: #ecece8; font-size: 13px; font-weight: 600">Retry 3</button></div>
+<div style="margin: 8px 20px 0; border-left: 1px solid #232525; padding-left: 12px; color: #7d8082">
+<div style="display: flex; padding: 6px 0"><span style="flex: 1; font: 400 14px 'Martian Mono', monospace">m1</span><span style="font-size: 12px">last heard 2h</span></div>
+<div style="display: flex; padding: 6px 0"><span style="flex: 1; font: 400 14px 'Martian Mono', monospace">m1-rei</span><span style="font-size: 12px">last heard 2h</span></div>
+<div style="display: flex; padding: 6px 0"><span style="flex: 1; font: 400 14px 'Martian Mono', monospace">m1-ichi</span><span style="font-size: 12px">last heard 2h</span></div>
+</div>
+
+<div style="padding: 24px 20px 6px; display: flex; gap: 8px; align-items: baseline"><span style="font: 500 14px 'Martian Mono', monospace">niri</span><span style="font-size: 13px; color: #a3a6a3; flex: 1">laptop · Tailscale SSH</span><span style="font: 400 12px 'Martian Mono', monospace; color: #7d8082">live · no agents</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

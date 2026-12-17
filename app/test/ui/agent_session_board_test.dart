@@ -19,6 +19,7 @@ import 'package:herdr_mobile/ui/shell/home_shell.dart';
 import 'package:provider/provider.dart';
 
 import '../support/fake_agent_host.dart';
+import '../support/shot.dart' show loadAppFonts;
 import 'board_support.dart';
 import 'ui_harness.dart';
 
@@ -124,6 +125,8 @@ Future<void> _markAllReviewed(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(loadAppFonts);
+
   group('the sections', () {
     testWidgets('sessions sit in the sections with the terminal agents, as one-line rows', (tester) async {
       final e = await _env(panes: [_pane(1, 'working')]);

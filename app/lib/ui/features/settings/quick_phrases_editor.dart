@@ -22,7 +22,7 @@ class QuickPhrasesPage extends StatelessWidget {
     backgroundColor: context.ds.bg,
     body: CustomScrollView(
       slivers: [
-        const SliverLargeTitle.back(title: 'Quick phrases'),
+        const SliverLargeTitle(title: 'Quick phrases'),
         SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + Gap.lg),

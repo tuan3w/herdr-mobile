@@ -585,7 +585,7 @@ void main() {
 
     testWidgets('back returns null and opens no viewer', (tester) async {
       final results = await open(tester);
-      await tester.tap(find.byIcon(LucideIcons.chevronLeft));
+      await tester.binding.handlePopRoute();
       await settle(tester);
       expect(results, [null]);
     });

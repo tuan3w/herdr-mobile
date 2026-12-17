@@ -63,7 +63,7 @@ AgentRowData _row(String key, AgentStatus status, MachineConnection machine) => 
 
 void main() {
   group('agent rows', () {
-    test('the second line is repo, agent, then machine only when there are several', () async {
+    test('the second line is repo, agent, with the place first only when there are several', () async {
       final one = await _fleet(
         {
           'a': [_pane(1, 'working')],
@@ -85,7 +85,7 @@ void main() {
       final solo = AgentsOverview.of(one.fleet).agents.single;
       expect(solo.subtitle, 'payments-api · Claude Code');
       final multi = AgentsOverview.of(several.fleet).agents.single;
-      expect(multi.subtitle, 'payments-api · Claude Code · m-a');
+      expect(multi.subtitle, 'a › m-a · payments-api · Claude Code');
     });
 
     test('a pane with no title is named after its agent, which the line then omits', () async {
@@ -596,10 +596,10 @@ void main() {
       expect(whereOf(h, 'w2:p2'), 'app · fix/login · omp');
     });
 
-    test('the machine is named only when the board spans several', () async {
+    test('the place is named only when the board spans several', () async {
       final h = await repoFleet({'w1:p1': primary}, machines: ['a', 'b']);
       addTearDown(h.dispose);
-      expect(whereOf(h, 'w1:p1'), 'app · omp · m-a');
+      expect(whereOf(h, 'w1:p1'), 'a › m-a · app · omp');
     });
 
     test('a part the title says, or one said already, is left out; no folder at all leaves the agent', () async {
@@ -820,7 +820,6 @@ void main() {
       AgentHeader(:final status) => 'h:${status.name}',
       WorkGroupLine(:final group) => 'g:${group.base.slug}:${group.count}',
       AgentLine(:final agent, :final name) => name == null ? agent.key : '${agent.key}=$name',
-      WorkLaneLine(:final lane) => 'lane:${lane.id}:${lane.state}',
       _ => '?',
     };
 
@@ -840,21 +839,14 @@ void main() {
         },
       );
       final e = boardEntries(layout);
-      expect(e.map(lineOf), [
-        'h:blocked',
-        'g:base:3',
-        'b=pane b',
-        'w=Unit: l1',
-        'i=Unit: l2',
-        'lane:3:waiting',
-        'h:working',
-        'solo',
-      ]);
+      expect(e.map(lineOf), ['h:blocked', 'g:base:3', 'b=pane b', 'w=Unit: l1', 'i=Unit: l2', 'h:working', 'solo']);
       expect(e.whereType<AgentLine>().first.front, isTrue);
       // Counted per session: one working, one waiting, wherever listed.
       expect(layout.working, 2);
       expect(layout.needsYou.map((i) => (i as PaneItem).row.key), ['b']);
-      // Rows run on inside the group; the lane closes it.
+      // The lane no session runs is not a row: the header counts it.
+      expect([for (final l in e.whereType<WorkGroupLine>().single.group.lanes) '${l.id}:${l.state}'], ['3:waiting']);
+      // Rows run on inside the group; its last row, last in the section, closes both.
       expect([for (final l in e.whereType<AgentLine>()) l.last], [true, true, true, true]);
     });
 

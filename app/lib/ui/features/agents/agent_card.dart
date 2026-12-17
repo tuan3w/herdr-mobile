@@ -678,8 +678,7 @@ class AgentCompactRow extends StatelessWidget {
             enabled: !sel.active,
             start: (context) => warmPane(context, agent),
             builder: (context, take) => ListRow(
-              // Staleness dims the row's glyph and softens its words (see ListRow.dim).
-              leading: StatusGlyph(status: agent.status, size: IconSize.lead, blankIdle: true),
+              // Flush at the gutter: the section says the state, the mono time says how long.
               title: name ?? agent.title,
               subtitle: name != null ? null : agent.subtitle,
               subtitle2: name != null ? null : agent.meta,
@@ -721,14 +720,8 @@ class AgentCompactRow extends StatelessWidget {
         ),
       ),
     );
-    if (!divider) return row;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        row,
-        Hairline(indent: ListRow.textIndent()),
-      ],
-    );
+    // The ledger reads down without rules between rows.
+    return row;
   }
 }
 

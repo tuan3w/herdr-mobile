@@ -60,4 +60,21 @@ void main() {
       expect(back.socketPath, core.socketPath);
     });
   });
+
+  group('where a machine lives', () {
+    MachineProfile at(String host, String label) => MachineProfile(id: label, label: label, host: host, username: 'u');
+
+    test('distros of one computer share it, named by the host\'s first label', () {
+      expect(at('iki', 'rei').place, 'iki › rei');
+      expect(at('iki.tail1234.ts.net', 'ichi').computer, 'iki');
+      expect(at('IKI', 'ubuntu').computer, at('iki', 'rei').computer);
+    });
+
+    test('a machine named after its computer is said once', () => expect(at('m1.local', 'm1').place, 'm1'));
+
+    test('an address names no computer', () {
+      expect(at('100.64.0.3', 'vps').computer, isNull);
+      expect(at('fe80::1', 'box').place, 'box');
+    });
+  });
 }

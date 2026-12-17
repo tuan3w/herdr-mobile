@@ -153,6 +153,13 @@ phone, `./autoresearch-keyboard.sh` measures the keyboard and `./autoresearch-st
 measures streaming; `./autoresearch.sh` needs no phone and measures what watching
 agents costs the radio (virtual time, modelled). Each script's header says how to run it.
 
+**UI work shows on the S23 live:** keep a `flutter attach` session to the
+phone's debug build and hot reload (`r`) after each UI change, so the owner
+sees it as it lands; `adb install -r` a fresh debug APK only when the phone's
+build can't take the reload (native change, no debug build). Never `flutter
+run` (it can uninstall and wipe the saved machines). Why: the owner asked,
+2026-12-17, after waiting on changes that only existed in the tree.
+
 ## Commits
 
 Semantic (Conventional Commits) subjects: `type(scope): summary`, imperative,

@@ -139,7 +139,6 @@ class AgentSessionRow extends StatelessWidget {
             sessionKey: session.key,
             enabled: !sel.active,
             builder: (context, takePreconnect) => ListRow(
-              leading: StatusGlyph(status: status, size: IconSize.lead, blankIdle: true),
               title: session.title,
               subtitle: summary ?? meta,
               subtitle2: summary == null ? null : meta,
@@ -176,14 +175,8 @@ class AgentSessionRow extends StatelessWidget {
         ),
       ),
     );
-    if (!divider) return row;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        row,
-        Hairline(indent: ListRow.textIndent()),
-      ],
-    );
+    // The ledger reads down without rules between rows.
+    return row;
   }
 }
 

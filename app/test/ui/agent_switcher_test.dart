@@ -182,7 +182,7 @@ void main() {
     expect(find.byType(SheetSurface), findsNothing);
     expect(_onScreen(tester), _id(1), reason: 'an idle agent, which the swipe does not reach');
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.binding.handlePopRoute();
     await settle(tester);
     expect(find.byType(PaneScreen), findsNothing);
     expect(find.text('open ${_id(1)}'), findsOneWidget);

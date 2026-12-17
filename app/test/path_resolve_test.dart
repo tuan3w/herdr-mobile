@@ -204,7 +204,7 @@ void main() {
       expect(fs.calls.any((c) => c.startsWith('list ')), isTrue, reason: 'it was in the name search');
       expect(find.text('Looking for LATE_FILE.txt…'), findsOneWidget, reason: 'the skeleton says what the wait is for');
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await _settle(tester, 6); // the route slides off and is disposed
       expect(find.text('go'), findsOneWidget);
       final atBack = fs.calls.length;

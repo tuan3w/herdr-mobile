@@ -201,7 +201,7 @@ void main() {
       expect(find.text('the replayed conversation'), findsOneWidget);
 
       // Back on the list the session is held now: the row opens it.
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await settleHistory(tester, 6);
       expect(find.byType(AgentSessionScreen), findsNothing);
       expect(_inRow('Fix the parser', 'Open'), findsOneWidget);

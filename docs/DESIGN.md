@@ -333,8 +333,8 @@ change. Status: **stable** = a catalog entry, a semantics test and this row.
 | `StatusStrip`, `StatusPanel` | `status_panel.dart` | a state in one line; a state that needs a sentence (tint, no outline) | |
 | `QuestionWash`, `AnswerChip` | `question_wash.dart`, `answer_chip.dart` | what an agent asks; an answer, held when risky, quiet when it declines (no fill: a fill read as another yes; a small leading ✕ in `textSecondary`, so it still reads as an answer to tap) | six washes, five chips |
 | `HoldToConfirm` | `hold_confirm.dart` | the hold guard | |
-| `AppTopBar`, `AppBackButton` | `top_bar.dart` | every top bar | seven bars, twelve Backs |
-| `SliverLargeTitle` | `large_title.dart` | a root or list page's title | |
+| `AppTopBar` | `top_bar.dart` | a detail screen's bar; no Back, Android's back gesture leaves (owner, 2026-12); `AppBackButton` only where leaving is the screen's own (the photo viewer) | seven bars, twelve Backs |
+| `SliverLargeTitle` | `large_title.dart` | a list page's one-line header: title, one quiet summary after it, actions right; pinned, no large title (owner, 2026-12) | |
 | `showAppSheet`, `SheetScaffold`, `SheetTitle`, `SheetGrabber`, `showActionSheet`, `showConfirmSheet` | `sheets.dart` | every app sheet: four kinds (actions, list, message, form); a confirm sheet takes `hold: true` and its danger button is then a `HoldToConfirm` (a tap says how; a screen reader activates twice), for what deletes something outside the app | 23 sheets with their own paddings |
 | `SheetRoute`, `SheetFrame`, `SheetSurface`, `SheetPinned`, `SheetPosition`, `SheetScroll` | `sheet_frame.dart`, `sheet_position.dart` | the one sheet frame and its physics (below), for app sheets and the attach sheet | Material's modal sheet beside a hand-made attach frame |
 | `FloatingBar*`, `BottomStackTransition` | `bottom_stack.dart` | the bottom stack (below) | |

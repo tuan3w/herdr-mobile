@@ -421,7 +421,7 @@ void main() {
       expect(find.byType(TranscriptView, skipOffstage: false), findsNWidgets(2));
       expect(find.byType(TextField), findsNothing, reason: 'no composer');
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(SubagentRunScreen), findsNothing);
       expect(tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels, where);

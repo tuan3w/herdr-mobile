@@ -126,6 +126,24 @@ class MachineProfile {
     backend: backend ?? this.backend,
   );
 
+  /// The computer this machine runs on, by name: [host]'s first DNS label
+  /// (`iki` of `iki.tail1234.ts.net`). Null for an address (`100.64.0.3`,
+  /// `::1`), which names no computer a person knows. Several machines on one
+  /// computer (WSL distros on their own ports) share it.
+  String? get computer {
+    final h = host.trim().toLowerCase();
+    if (h.isEmpty || h.contains(':') || RegExp(r'^[\d.]+$').hasMatch(h)) return null;
+    return h.split('.').first;
+  }
+
+  /// Where a row's agent runs: `iki › rei`, the computer then the machine;
+  /// just the machine's name when it is the computer's or the computer has
+  /// no name ([computer]).
+  String get place {
+    final c = computer;
+    return c == null || c == label.trim().toLowerCase() ? label : '$c › $label';
+  }
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'label': label,

@@ -1295,7 +1295,7 @@ void main() {
       expect(find.byType(AgentSessionScreen), findsOneWidget);
       expect(find.text('Known one'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('board'), findsOneWidget);
     });
@@ -1315,7 +1315,7 @@ void main() {
       unawaited(openAgent(context, const SessionAgent('m/k1'), replace: true));
       await tester.pumpAndSettle();
       expect(find.byType(AgentSessionScreen), findsOneWidget);
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       // The screen took the place of the route that opened it: back has nowhere to go.
       expect(find.byType(AgentSessionScreen), findsOneWidget);

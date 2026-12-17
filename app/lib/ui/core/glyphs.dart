@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../data/models/herdr_models.dart';
@@ -61,8 +59,8 @@ extension LinkStateColor on LinkState {
 }
 
 /// An agent's status as a small shape: the shape says what it is even without
-/// colour (needs you = filled with a bar, working = half-filled ring,
-/// done = check, idle = empty ring, unknown = dashed ring).
+/// colour (needs you = filled square with a bar, working = small solid square,
+/// done = check, idle = empty square, unknown = faint square).
 ///
 /// At rest nothing moves. A turning arc on every working agent kept a timer
 /// and a repaint per glyph alive for as long as the board was open, which is
@@ -247,9 +245,8 @@ class _GlyphPainter extends CustomPainter {
     // One faint ring leaving the glyph, for the states that are news.
     if (from != null && p < 1 && shape.isNews) {
       final c = size.center(Offset.zero);
-      canvas.drawCircle(
-        c,
-        size.width / 2 * (1 + 0.6 * p),
+      canvas.drawRect(
+        Rect.fromCircle(center: c, radius: size.width / 2 * (1 + 0.6 * p)),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = size.width / 14
@@ -282,32 +279,20 @@ class _GlyphPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..color = a(markColor);
 
+    // Square, like the rest of Unslop: no ring reads as a progress spinner.
+    final box = Rect.fromCircle(center: c, radius: r);
+    Rect grown(double t) => Rect.fromCircle(center: c, radius: (r + stroke / 2) * (0.7 + 0.3 * t));
     switch (shape) {
       case _Shape.idle:
-        // An empty ring is drawn round from the top.
-        canvas.drawArc(Rect.fromCircle(center: c, radius: r), -math.pi / 2, 2 * math.pi * draw, false, ring);
+        canvas.drawRect(box, ring..color = a(Ds.fade(color, draw)));
       case _Shape.unknown:
-        const dashes = 10;
-        final sweep = 2 * math.pi / dashes;
-        for (var i = 0; i < dashes; i++) {
-          canvas.drawArc(Rect.fromCircle(center: c, radius: r), i * sweep, sweep * 0.55, false, ring);
-        }
+        canvas.drawRect(box, ring..color = a(Ds.fade(color, 0.5)));
       case _Shape.working:
-        // A quiet track and a half ring from the top, clockwise.
-        canvas.drawCircle(c, r, ring..color = a(Ds.fade(color, 0.32)));
-        canvas.drawArc(
-          Rect.fromCircle(center: c, radius: r),
-          -math.pi / 2,
-          math.pi * draw,
-          false,
-          ring
-            ..color = a(color)
-            ..strokeWidth = stroke * 1.5
-            ..strokeCap = StrokeCap.round,
-        );
+        // A solid square, smaller than the others: steady, not a progress arc.
+        canvas.drawRect(Rect.fromCircle(center: c, radius: r * 0.62 * (0.7 + 0.3 * draw)), fill);
       case _Shape.done:
-        // The disc settles to size, then the check is stroked.
-        canvas.drawCircle(c, (r + stroke / 2) * (0.7 + 0.3 * part(0, 0.5)), fill);
+        // The square settles to size, then the check is stroked.
+        canvas.drawRect(grown(part(0, 0.5)), fill);
         final path = Path()
           ..moveTo(c.dx - r * 0.42, c.dy + r * 0.02)
           ..lineTo(c.dx - r * 0.1, c.dy + r * 0.34)
@@ -321,19 +306,22 @@ class _GlyphPainter extends CustomPainter {
           }
         }
       case _Shape.blocked:
-        // The disc settles to size, the bar is stroked down, the dot lands.
-        canvas.drawCircle(c, (r + stroke / 2) * (0.7 + 0.3 * part(0, 0.5)), fill);
+        // The square settles to size, the bar is stroked down, the dot lands.
+        canvas.drawRect(grown(part(0, 0.5)), fill);
         final top = Offset(c.dx, c.dy - r * 0.46);
         final bottom = Offset(c.dx, c.dy + r * 0.1);
         final bar = part(0.3, 0.8);
         if (bar > 0) canvas.drawLine(top, Offset.lerp(top, bottom, bar)!, mark);
         final dot = part(0.7, 1);
         if (dot > 0) {
-          canvas.drawCircle(Offset(c.dx, c.dy + r * 0.46), stroke * 0.62 * dot, Paint()..color = a(markColor));
+          canvas.drawRect(
+            Rect.fromCircle(center: Offset(c.dx, c.dy + r * 0.46), radius: stroke * 0.62 * dot),
+            Paint()..color = a(markColor),
+          );
         }
       case _Shape.failed:
-        // The disc settles to size, then the two strokes of the cross.
-        canvas.drawCircle(c, (r + stroke / 2) * (0.7 + 0.3 * part(0, 0.5)), fill);
+        // The square settles to size, then the two strokes of the cross.
+        canvas.drawRect(grown(part(0, 0.5)), fill);
         final k = r * 0.34;
         final first = part(0.3, 0.7);
         final second = part(0.55, 1);
@@ -342,15 +330,10 @@ class _GlyphPainter extends CustomPainter {
         if (first > 0) canvas.drawLine(a1, Offset.lerp(a1, b1, first)!, mark);
         if (second > 0) canvas.drawLine(a2, Offset.lerp(a2, b2, second)!, mark);
       case _Shape.cancelled:
-        // The idle ring, then the slash from top left to bottom right.
-        canvas.drawArc(Rect.fromCircle(center: c, radius: r), -math.pi / 2, 2 * math.pi * part(0, 0.7), false, ring);
-        final k = r * math.sqrt1_2;
-        final from = Offset(c.dx - k, c.dy - k);
-        canvas.drawLine(
-          from,
-          Offset.lerp(from, Offset(c.dx + k, c.dy + k), part(0.5, 1))!,
-          ring..strokeCap = StrokeCap.round,
-        );
+        // The idle square, then the slash corner to corner.
+        canvas.drawRect(box, ring);
+        final from = box.topLeft;
+        canvas.drawLine(from, Offset.lerp(from, box.bottomRight, part(0.5, 1))!, ring..strokeCap = StrokeCap.butt);
     }
   }
 
@@ -429,23 +412,23 @@ class _LinkDotPainter extends CustomPainter {
     final fill = Paint()
       ..color = color
       ..isAntiAlias = true;
+    // Square marks, as the status glyphs: a ring read as a progress spinner.
     if (shape == LinkMark.dot) {
-      canvas.drawCircle(c, outer, fill);
+      canvas.drawRect(Rect.fromCircle(center: c, radius: outer), fill);
       return;
     }
     // A quarter of the size reads as a ring at 8 dp (2 dp, the health
     // chip's ring); the target's ring is thinner to leave air round its dot.
     final stroke = size.shortestSide / (shape == LinkMark.ring ? 4 : 5.5);
-    canvas.drawCircle(
-      c,
-      outer - stroke / 2,
+    canvas.drawRect(
+      Rect.fromCircle(center: c, radius: outer - stroke / 2),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke
         ..color = color
         ..isAntiAlias = true,
     );
-    if (shape == LinkMark.target) canvas.drawCircle(c, outer * 0.32, fill);
+    if (shape == LinkMark.target) canvas.drawRect(Rect.fromCircle(center: c, radius: outer * 0.32), fill);
   }
 
   @override

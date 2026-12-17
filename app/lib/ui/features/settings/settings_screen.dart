@@ -67,7 +67,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: CustomScrollView(
         primary: true,
         slivers: [
-          const SliverLargeTitle.back(title: 'Settings'),
+          const SliverLargeTitle(title: 'Settings'),
           // Each group draws its own hairline (it opens in place), so the
           // groups are custom rows that bring their own separation. Built
           // whole, not lazily: five groups, and an opening group measures

@@ -94,6 +94,16 @@ void main() {
       await teardownBoard(tester, h);
     });
 
+    testWidgets('a status line too long for a narrow phone drops the working count before freshness', (tester) async {
+      final h = await BoardHarness.create([
+        _machine('a', [_pane(1, 'blocked'), _pane(2, 'done'), _pane(3, 'working')]),
+      ]);
+      await pumpBoard(tester, h, width: 320, height: _tall, textScale: 1.6);
+
+      expect(_statusLine(tester), '1 needs you · 1 to review · just now', reason: 'Working says the count');
+      await teardownBoard(tester, h);
+    });
+
     testWidgets('with nothing blocked the board says no count: finished work is not a question', (tester) async {
       final semantics = tester.ensureSemantics();
       final h = await BoardHarness.create([

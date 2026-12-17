@@ -365,7 +365,7 @@ void main() {
 
     testWidgets('found while the page is showing doesn’t move it', (tester) async {
       final u = _updater(tester);
-      await _pump(tester, update: u.update, size: const Size(320, 640), textScale: 2);
+      await _pump(tester, update: u.update, size: const Size(320, 560), textScale: 2);
       await openSettingsGroup(tester, 'About');
       await tester.pump(Motion.expand * 2);
       final before = _position(tester).pixels;
@@ -535,7 +535,7 @@ void main() {
       expect(find.text('run the tests'), findsOneWidget);
       expect(find.text('Add a phrase'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(QuickPhrasesPage), findsNothing);
       expect(find.text('Open agents as'), findsOneWidget, reason: 'back where it was');
