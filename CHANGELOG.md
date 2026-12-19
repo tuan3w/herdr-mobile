@@ -4,16 +4,25 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
-## [Unreleased]
+## [0.1.83] - 2026-12-19
 
-- omp's questions show up again. The newest omp asks with a form instead of a
-  list, and the app showed such a question only as the terminal. Now it is
-  a card again: choices, checkboxes, dropdowns and text fields, with what omp
-  wrote above them to read first. Answer it and the app fills in the terminal.
+### omp's questions are a card again
+
+The newest omp (19) asks with a form, and the app showed such a question only
+as the terminal. Now it is a card again: choices, checkboxes, dropdowns and
+text fields, with what omp wrote above them to read first. Answer it and the
+app fills in the terminal.
+
+> [!TIP]
+> Try it: when an omp terminal asks you something, open it as a chat and
+> answer on the card.
+
 - Declining a question works with the newest omp, which needs two keystrokes
   to cancel.
-- A question made of swipe cards stays in the terminal. The app says that the
+- A question made of swipe cards stays in the terminal, and the app says the
   terminal is asking when you try to send a message.
+- Not checked on a phone; the card was driven against a real omp 19.6.1 in a
+  terminal on this computer. There is no picture or clip for this release.
 
 ## [0.1.82] - 2026-12-14
 
