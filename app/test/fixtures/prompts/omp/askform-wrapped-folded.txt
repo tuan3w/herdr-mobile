@@ -1,0 +1,31 @@
+# agent: omp
+# omp: 19.6.1
+# status: blocked
+# captured: 2026-12-19
+# source: tmux capture-pane of omp in a 60x30 pane
+# what: a narrow pane: a folded field cuts its options
+╭─ Ask · 1 of 2 answered ──────────────────────────────────╮
+│ Context paragraph that is fairly long so that it wraps   │
+│ over several rows in a narrow phone-sized terminal       │
+│ window.                                                  │
+│                                                          │
+│ ✓ Which deployment target should the first release use   │
+│   for production traffic?                                │
+│    Kubernetes cluster…   ✓ Plain virtual machi…   Serve… │
+│                                                          │
+│ Features                                                 │
+│ ❯ ☐ Alpha feature with a rather long description         │
+│     attached                                             │
+│   ☐ Beta                                                 │
+│   ☐ Other: type your own                                 │
+│                                                          │
+│   Submit                                                 │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+╰──────────────────────────────────────────────────────────╯
+
+  ⎋ Asking deployment target
+ ❓ 9s > ◒ Sonnet 5.5 > 🗑 hmcap > S0.01 ▶─2%────────┃────1M─
+╰─

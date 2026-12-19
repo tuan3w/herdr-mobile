@@ -130,7 +130,7 @@ class AskScreenRow {
   final String description;
 
   /// The free-text row, always last.
-  bool get isOther => _key(label) == _otherKey;
+  bool get isOther => askKey(label) == _otherKey;
 
   @override
   String toString() => '${cursor ? '❯' : ' '} ${checked ? 'x' : '_'} $label';
@@ -211,7 +211,7 @@ class AskScreenState {
 
 final _ansi = RegExp(r'\x1B\[[0-9;:?<=>]*[ -/]*[@-~]|\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)|\x1B[()][A-Za-z0-9]|\x1B[=>]');
 
-List<String> _screenLines(String screen) => [
+List<String> askScreenLines(String screen) => [
   for (final l in screen.split('\n')) l.replaceAll('\r', '').replaceAll(_ansi, '').trimRight(),
 ];
 
@@ -229,7 +229,7 @@ final _unansweredRe = RegExp(r'^(\d+) unanswered questions?;');
 
 /// The box a cell lives in: its text between the side bars, one space of
 /// padding and the trailing bar removed. Null for a line that is not a box row.
-String? _cell(String line) {
+String? askCell(String line) {
   final t = line.trimLeft();
   if (!t.startsWith('│')) return null;
   var c = t.substring(1);
@@ -239,13 +239,13 @@ String? _cell(String line) {
   return c.trimRight();
 }
 
-final _scrollbar = RegExp(r'\s[█│▐▌┃]$');
+final askScrollbar = RegExp(r'\s[█│▐▌┃]$');
 
 /// Lower-case letters and digits only: what two renderings of the same text
 /// share (markdown marks, quotes, ellipses and spacing are dropped).
-String _key(String s) => s.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}\p{M}]', unicode: true), '');
+String askKey(String s) => s.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}\p{M}]', unicode: true), '');
 
-final _otherKey = _key('Other (type your own)');
+final _otherKey = askKey('Other (type your own)');
 
 /// Whether an ask dialog (or its custom-answer editor) is on [screen].
 bool looksLikeAsk(String screen) => parseAskScreen(screen).kind != AskScreenKind.none;
@@ -253,7 +253,7 @@ bool looksLikeAsk(String screen) => parseAskScreen(screen).kind != AskScreenKind
 /// Reads the ask dialog out of [screen] (plain or ANSI; whole rows of the
 /// pane, at least the dialog's height: 45 rows are safe).
 AskScreenState parseAskScreen(String screen) {
-  final lines = _screenLines(screen);
+  final lines = askScreenLines(screen);
   // The last titled box wins; an earlier one is a finished tool call.
   var top = -1;
   String? title;
@@ -285,7 +285,7 @@ AskScreenState parseAskScreen(String screen) {
       sections.add([]);
       continue;
     }
-    final c = _cell(lines[i]);
+    final c = askCell(lines[i]);
     if (c != null) sections.last.add(c);
   }
   final footer = sections.last.isEmpty ? '' : sections.last.last;
@@ -298,7 +298,7 @@ AskScreenState parseAskScreen(String screen) {
   final seconds = ask![1] == null ? null : int.tryParse(ask[1]!);
   if (sections.length < 3) return const AskScreenState();
   final header = [...sections.first];
-  final body = [for (final c in sections[1]) c.replaceFirst(_scrollbar, '')];
+  final body = [for (final c in sections[1]) c.replaceFirst(askScrollbar, '')];
 
   var tabs = const <String>[];
   if (header.isNotEmpty && header.first.startsWith(' ') && header.first.trimRight().endsWith('Submit')) {
@@ -418,12 +418,12 @@ AskScreenState _parseEditor(String question, List<String> cells, bool draft) {
 /// Whether the title drawn on screen is [question]'s (the screen cuts a long
 /// title with `…`).
 bool _titleMatches(String screenTitle, String question) {
-  final q = _key(question);
+  final q = askKey(question);
   if (screenTitle.endsWith('…')) {
-    final s = _key(screenTitle.substring(0, screenTitle.length - 1));
+    final s = askKey(screenTitle.substring(0, screenTitle.length - 1));
     return s.isNotEmpty && q.startsWith(s);
   }
-  return _key(screenTitle) == q;
+  return askKey(screenTitle) == q;
 }
 
 /// Per visible row: the option index, `-1` for the Other row, null when the
@@ -437,9 +437,9 @@ List<int?> _align(AskQuestion q, List<AskScreenRow> rows) {
       continue;
     }
     int? found;
-    final k = _key(r.label);
+    final k = askKey(r.label);
     for (var i = next; i < q.options.length; i++) {
-      final o = _key(q.options[i].label);
+      final o = askKey(q.options[i].label);
       if (k == o || k == '${o}recommended') {
         found = i;
         break;
@@ -456,12 +456,12 @@ String _inline(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 /// Whether the text drawn under the `Other` row is [custom] (it is cut with
 /// `…` when long).
 bool _previewMatches(String preview, String custom) {
-  final c = _key(_inline(custom));
+  final c = askKey(_inline(custom));
   if (preview.endsWith('…')) {
-    final p = _key(preview.substring(0, preview.length - 1));
+    final p = askKey(preview.substring(0, preview.length - 1));
     return c.startsWith(p);
   }
-  return _key(preview) == c;
+  return askKey(preview) == c;
 }
 
 // -------------------------------------------------------------------- driver
@@ -556,7 +556,7 @@ class OmpAskDriver {
           : const AskSend(keys: ['esc'], why: 'no custom answer wanted');
     }
     _clearing = false;
-    if (_key(s.editorText) == _key(custom)) {
+    if (askKey(s.editorText) == askKey(custom)) {
       return AskSend(keys: const ['enter'], submits: _n == 1 && !q.multi, why: 'submit the custom answer');
     }
     if (s.editorText.isNotEmpty) {
@@ -687,10 +687,10 @@ class OmpAskDriver {
 
   bool _reviewMatches(String shown, String expected) {
     if (shown.endsWith('…')) {
-      final p = _key(shown.substring(0, shown.length - 1));
-      return _key(expected).startsWith(p);
+      final p = askKey(shown.substring(0, shown.length - 1));
+      return askKey(expected).startsWith(p);
     }
-    return _key(shown) == _key(expected);
+    return askKey(shown) == askKey(expected);
   }
 
   AskStep _review(AskScreenState s) {
@@ -857,7 +857,7 @@ final _menuRow = RegExp(r'^\s?([❯>\uf054]|\s) (\S.*)$');
 
 /// Reads a tool approval dialog; null when none is on [screen].
 OmpApprovalScreen? parseOmpApproval(String screen) {
-  final lines = _screenLines(screen);
+  final lines = askScreenLines(screen);
   var top = -1;
   String? title;
   for (var i = lines.length - 1; i >= 0; i--) {
@@ -873,7 +873,7 @@ OmpApprovalScreen? parseOmpApproval(String screen) {
   final cells = <String>[];
   for (var i = top + 1; i < lines.length; i++) {
     if (lines[i].trimLeft().startsWith('╰')) break;
-    final c = _cell(lines[i]);
+    final c = askCell(lines[i]);
     if (c != null) cells.add(c);
   }
   while (cells.isNotEmpty && cells.last.trim().isEmpty) {
@@ -912,14 +912,14 @@ OmpApprovalScreen? parseOmpApproval(String screen) {
 /// and the options (`continue with ◂ smol ▶ default ▸ slow`, then `↳ model
 /// name`); those rows are not options.
 OmpPlanReviewScreen? parseOmpPlanReview(String screen) {
-  final lines = _screenLines(screen);
-  final at = lines.lastIndexWhere((l) => _cell(l)?.trim() == 'Plan mode - next step');
+  final lines = askScreenLines(screen);
+  final at = lines.lastIndexWhere((l) => askCell(l)?.trim() == 'Plan mode - next step');
   if (at < 0) return null;
   final options = <OmpMenuOption>[];
   var i = at + 1;
   for (; i < lines.length; i++) {
     if (lines[i].trimLeft().startsWith('├') || lines[i].trimLeft().startsWith('╰')) break;
-    final c = _cell(lines[i]);
+    final c = askCell(lines[i]);
     if (c == null || c.trim().isEmpty) continue;
     final m = _menuRow.firstMatch(' $c');
     final label = m?[2]!.trim();
@@ -934,7 +934,7 @@ OmpPlanReviewScreen? parseOmpPlanReview(String screen) {
   String? hint;
   for (i++; i < lines.length; i++) {
     if (lines[i].trimLeft().startsWith('╰')) break;
-    final c = _cell(lines[i]);
+    final c = askCell(lines[i]);
     if (c != null && c.trim().isNotEmpty) hint = c;
   }
   return OmpPlanReviewScreen(options, focusOnOptions: hint == null || hint.contains('confirm'));

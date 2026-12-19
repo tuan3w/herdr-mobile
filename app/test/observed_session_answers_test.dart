@@ -17,8 +17,10 @@ import 'package:herdr_mobile/data/services/herdr_api.dart';
 import 'package:herdr_mobile/ui/features/agent_session/permission_subject.dart';
 
 import 'support/fake_log_source.dart';
+import 'support/fake_omp_form.dart';
 import 'support/fake_transport.dart';
 import 'support/omp_ask_fixtures.dart';
+import 'support/omp_form_fixtures.dart';
 
 /// A machine that counts the listeners on it.
 class _CountingMachine extends MachineConnection {
@@ -305,6 +307,108 @@ void main() {
       final again = session.state.pending.single as PendingQuestion;
       expect(again.id, isNot(first.id), reason: 'a new request, so its panel takes taps afresh');
       expect(again.draftId, first.draftId);
+    });
+  });
+
+  // omp 19 asks with an HTML form and draws one card; the phone answers it
+  // by keys, and the tool's result in the log has the last word.
+  group('omp 19 asks with an HTML form', () {
+    final call = toolCallLine('a3', 'ask1', 'ask', {'html': formMixed});
+
+    Future<(ObservedRig, ObservedAgentSession, FakeOmpForm)> asking() async {
+      final fake = FakeOmpForm(askOfHtml(formMixed, id: 'ask1'));
+      final (rig, session) = await _open(_log([call]), status: 'working', screen: '');
+      rig.transport.liveScreen = fake.screen;
+      rig.transport.onInput = (p) {
+        final text = p['text'];
+        if (text is String && text.isNotEmpty) fake.paste(text);
+        for (final k in (p['keys'] as List?) ?? const []) {
+          fake.press('$k');
+        }
+      };
+      await eventually(() => session.state.pending.isNotEmpty, reason: 'the question');
+      return (rig, session, fake);
+    }
+
+    const answer = {
+      'q0': ['0', '2'],
+      'q1': 'web',
+      'q2': '12',
+      'q3': '',
+      'q4': '2',
+    };
+    const recorded = 'User answers:\n{"ex": ["docker", "log"], "nm": "web", "rep": 12, "notes": "", "tier": "team"}';
+
+    test('the card is the form: its words, one field per control', () async {
+      final (_, session, _) = await asking();
+      final q = session.state.pending.single as PendingQuestion;
+      expect(q.request.message, startsWith('Set up the project.'));
+      expect(q.request.schema!.fields, hasLength(6), reason: 'the group has an own answer, a select has none');
+    });
+
+    test('answering drives the card by keys, and the result the log records is the answer given', () async {
+      final (rig, session, fake) = await asking();
+      session.answerQuestion(session.state.pending.single.id, const ElicitationAccept(answer));
+      await eventually(() => fake.submitted != null, reason: 'the form was answered by keys');
+      expect(fake.submitted!.map((a) => a.selected), [
+        [0, 2],
+        <int>[],
+        <int>[],
+        <int>[],
+        [2],
+      ]);
+      expect(fake.textOf(1), 'web');
+
+      rig.source.push([toolResultLine('r1', 'ask1', 'ask', recorded)]);
+      await eventually(() => session.state.pending.isEmpty, reason: 'the question is answered');
+      expect(session.error, isNull, reason: 'the result omp recorded is what was answered');
+    });
+
+    test('a different result is said, not hidden', () async {
+      final (rig, session, fake) = await asking();
+      session.answerQuestion(session.state.pending.single.id, const ElicitationAccept(answer));
+      await eventually(() => fake.submitted != null, reason: 'the form was answered by keys');
+
+      rig.source.push([toolResultLine('r1', 'ask1', 'ask', recorded.replaceFirst('"team"', '"pro"'))]);
+      await eventually(() => session.error != null, reason: 'the person is told');
+      expect(session.error, contains('different answer'));
+    });
+
+    test('declining is esc twice: the first only hands the keys to the composer', () async {
+      final (rig, session, fake) = await asking();
+      session.answerQuestion(session.state.pending.single.id, const ElicitationDecline());
+      await eventually(() => fake.cancelled, reason: 'the call was cancelled');
+      expect(rig.sent('pane.send_keys').map((k) => k['keys']), [
+        ['esc'],
+        ['esc'],
+      ]);
+    });
+
+    test('a second esc is not sent when the first already ended the dialog', () async {
+      final (rig, session, fake) = await asking();
+      fake.press('esc'); // the person already handed the keys over: one esc cancels
+      session.answerQuestion(session.state.pending.single.id, const ElicitationDecline());
+      await eventually(() => fake.cancelled, reason: 'the call was cancelled');
+      expect(rig.sent('pane.send_keys').map((k) => k['keys']), [
+        ['esc'],
+      ]);
+    });
+
+    test('a form of swipe cards is no card, and the terminal’s question still blocks a typed message', () async {
+      final (rig, session) = await _open(
+        _log([
+          toolCallLine('a3', 'ask1', 'ask', {
+            'html': '<form><booldeck><card name="a"><p>Fix it?</p></card></booldeck></form>',
+          }),
+        ]),
+        status: 'working',
+        screen: fixtureScreen('askform-swipe'),
+      );
+      await eventually(() => session.state.toolCall('ask1') != null, reason: 'the call is in the chat');
+      expect(session.state.pending, isEmpty);
+      expect(await session.sendBlocks([const TextBlock('hello')]), isFalse);
+      expect(session.error, contains('terminal is asking'));
+      expect(rig.sent('pane.send_input'), isEmpty);
     });
   });
 

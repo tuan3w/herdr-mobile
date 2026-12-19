@@ -1,0 +1,33 @@
+# agent: omp
+# omp: 19.6.1
+# status: blocked
+# captured: 2026-12-19
+# source: tmux capture-pane of omp in a 100x50 pane
+# what: checkboxes open, a number, a textarea and a select folded
+╭─ Ask · 3 of 5 answered ──────────────────────────────────────────────────────────────────────────╮
+│ Set up the project.                                                                              │
+│                                                                                                  │
+│ Extras to include                                                                                │
+│   ☐ Docker image                                                                                 │
+│ ❯ ☑ CI workflow                                                                                  │
+│   ☐ Changelog                                                                                    │
+│   ☐ Other: type your own                                                                         │
+│                                                                                                  │
+│ ○ Project name                                                                                   │
+│   my-app                                                                                         │
+│                                                                                                  │
+│ ✓ Replicas                                                                                       │
+│   3                                                                                              │
+│                                                                                                  │
+│ ○ Notes                                                                                          │
+│   type your answer                                                                               │
+│                                                                                                  │
+│ ✓ Tier                                                                                           │
+│    ✓ Free   Pro plan   Team                                                                      │
+│                                                                                                  │
+│   Submit                                                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  ⎋ Asking project setup options
+ ❓ 4s > ◒ Sonnet 5.5 > 🗑 hmcap > S0.02 ▶─2%──────────────────────────────────╎─┃────────────────1M─
+╰─

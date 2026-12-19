@@ -1,0 +1,19 @@
+# agent: omp
+# omp: 19.6.1
+# status: blocked
+# captured: 2026-12-19
+# source: tmux capture-pane of omp in a 100x50 pane
+# what: one radio group, nothing else: title is just Ask
+╭─ Ask ────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Storage engine                                                                                   │
+│ ❯ ◉ SQLite: one file, no service                                                                 │
+│   ○ Postgres: concurrent writers                                                                 │
+│   ○ DuckDB                                                                                       │
+│   ○ Other: type your own                                                                         │
+│                                                                                                  │
+│   Submit                                                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  ⎋ Asking storage engine choice
+ ❓ 4s > ◒ Sonnet 5.5 > 🗑 hmcap > S0.00 ▶─2%──────────────────────────────────╎─┃────────────────1M─
+╰─

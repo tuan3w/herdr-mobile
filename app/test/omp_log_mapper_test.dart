@@ -10,6 +10,7 @@ import 'package:herdr_mobile/data/observed/omp_log_mapper.dart';
 import 'package:herdr_mobile/data/acp/turns/tool_summary.dart' show toolSkipped;
 import 'package:herdr_mobile/data/acp/turns/turns.dart' show turnsOf;
 
+import 'support/omp_form_fixtures.dart';
 import 'support/transcript_fingerprint.dart';
 
 const _dir = 'test/fixtures/omp_logs';
@@ -502,6 +503,35 @@ void main() {
       expect(row.status, ToolStatus.completed);
       expect(row.rawOutput, contains('lang: Dart'));
       expect(_texts(s, MessageRole.agent), ['Setting up my-project in Dart.']);
+    });
+
+    test('omp 19 asks with an HTML form: one question per field, the form’s words as context', () {
+      final m = OmpLogMapper();
+      m.map(
+        _assistant('a1', [
+          _call('c1', 'ask', {'html': formShowcase}),
+        ]),
+      );
+      final ask = m.pendingAsk!;
+      expect(ask.form, isTrue);
+      expect(ask.toolCallId, 'c1');
+      expect([for (final q in ask.questions) q.id], ['next', 'license']);
+      expect(ask.questions.first.recommended, 0);
+      expect(ask.context, contains('What should I build first for the open-source showcase?'));
+      expect(m.openToolCalls, {'c1'});
+      m.map(_result('r1', 'c1', 'ask', 'User answers:\n{\n  "next": "gpt_stack",\n  "license": "apache2"\n}'));
+      expect(m.pendingAsk, isNull);
+    });
+
+    test('a form with swipe cards is asked in the terminal: no card, the call stays open', () {
+      final m = OmpLogMapper();
+      m.map(
+        _assistant('a1', [
+          _call('c1', 'ask', {'html': '<form><booldeck><card name="a"><p>Fix it?</p></card></booldeck></form>'}),
+        ]),
+      );
+      expect(m.pendingAsk, isNull);
+      expect(m.openToolCalls, {'c1'});
     });
 
     test('a failed result (cancelled dialog) clears it too', () {

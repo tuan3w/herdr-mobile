@@ -5,6 +5,7 @@ import '../acp/background/background_work.dart';
 import 'log_mapping.dart';
 import 'log_picture.dart';
 import 'observed_contracts.dart';
+import 'omp_ask_form.dart';
 
 /// Maps the lines of an `omp` session log (`~/.omp/agent/sessions/.../*.jsonl`)
 /// to the updates `AgentSessionState.apply` understands, so that an omp turn
@@ -1023,6 +1024,11 @@ class OmpLogMapper implements SessionLogMapper {
     final command = str('command');
     if (kind == ToolKind.execute && command != null) return cutText(firstLine(command.trim()), _titleChars);
     if (name == 'ask') {
+      final html = args?['html'];
+      if (html is String) {
+        final first = askQuestionsOfHtml(html)?.firstOrNull;
+        if (first != null) return cutText(firstLine(first.question), _titleChars);
+      }
       final qs = args?['questions'];
       if (qs is List && qs.isNotEmpty && qs.first is Map && (qs.first as Map)['question'] is String) {
         return cutText(firstLine(((qs.first as Map)['question'] as String).trim()), _titleChars);
@@ -1192,6 +1198,15 @@ class OmpLogMapper implements SessionLogMapper {
   // -- the question tool -----------------------------------------------------
 
   static PendingAsk? _parseAsk(String id, Json? args) {
+    final html = args?['html'];
+    if (html is String) {
+      // omp 19: one HTML form. A form the phone cannot answer stays unasked
+      // here, and its dialog is answered in the terminal.
+      final form = parseAskHtml(html);
+      return form == null
+          ? null
+          : PendingAsk(toolCallId: id, questions: form.questions, form: true, context: form.context);
+    }
     final qs = args?['questions'];
     if (qs is! List) return null;
     final out = <AskQuestion>[];

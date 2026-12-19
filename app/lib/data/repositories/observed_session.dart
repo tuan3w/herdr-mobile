@@ -146,7 +146,8 @@ class ObservedAgentSession extends ChangeNotifier implements AgentSessionView, S
     this.problemHold = const Duration(seconds: 12),
     this.subagentPoll = const Duration(seconds: 4),
     this.subagentActive = const Duration(seconds: 8),
-    this.maxAskSteps = 25,
+    this.maxAskSteps = 100,
+    this.escapePoll = const Duration(milliseconds: 150),
     this.onIdle,
   }) : assert((parent == null) == (subagentName == null), 'a subagent names its parent'),
        _parentLog = parent?.logPath,
@@ -232,6 +233,10 @@ class ObservedAgentSession extends ChangeNotifier implements AgentSessionView, S
   /// A subagent whose log moved this recently is running.
   final Duration subagentActive;
   final int maxAskSteps;
+
+  /// How long the cancel of a question waits for the dialog to hand the keys
+  /// over before it looks again (see [ObservedAsk.awaitsSecondEscape]).
+  final Duration escapePoll;
 
   /// Told when no screen has held the session for [idleAfter].
   final void Function(ObservedAgentSession session)? onIdle;
@@ -2305,14 +2310,30 @@ class ObservedAgentSession extends ChangeNotifier implements AgentSessionView, S
   }
 
   /// Declines or cancels the question with `esc`, which cancels the whole tool
-  /// call: sent only while the ask dialog is on the screen, because an `esc`
-  /// that finds the agent working interrupts its turn.
+  /// call (omp 19: two of them, see [ObservedAsk.awaitsSecondEscape]): sent only
+  /// while the ask dialog is on the screen, because an `esc` that finds the
+  /// agent working interrupts its turn.
   Future<void> _cancelAsk(PendingQuestion p) async {
     _busy = true;
     try {
       final read = await machine.api.readPane(paneId, lines: 60);
       if (!kind.ask!.looksLikeAsk(read.text)) return _refuse(p, _screenMoved);
       await machine.api.sendKeys(paneId, const ['esc']);
+      final again = kind.ask!.awaitsSecondEscape;
+      if (again != null) {
+        // omp 19: the first `esc` only hands the keys to the composer. The
+        // second one cancels, and is sent only while the dialog still waits,
+        // since an `esc` that finds the agent working interrupts its turn.
+        for (var look = 0; look < 6; look++) {
+          if (look > 0) await Future<void>.delayed(escapePoll);
+          final now = await machine.api.readPane(paneId, lines: 60);
+          if (!kind.ask!.looksLikeAsk(now.text)) break;
+          if (again(now.text)) {
+            await machine.api.sendKeys(paneId, const ['esc']);
+            break;
+          }
+        }
+      }
       _suppress(p);
     } on HerdrApiException catch (e) {
       _refuse(p, e.toString());

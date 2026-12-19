@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../acp/acp_models.dart';
 import '../models/pane_preview.dart';
 import '../observed/observed_contracts.dart';
@@ -16,23 +18,37 @@ String askFieldName(int index) => 'q$index';
 String askOtherFieldName(int index) => 'q${index}_other';
 
 /// The form the person fills in for the agent's question tool call: one field
-/// per question (a single choice or several), the choices' descriptions in
-/// their titles, "Other" as the last choice with a text field after it.
+/// per question (a single choice, several, a `<select>` or a text), the
+/// choices' descriptions in their titles, "Other" as the last choice with a text
+/// field after it where the agent's dialog offers one. What the agent wrote
+/// around its questions leads the message.
 ElicitationRequest askRequest(PendingAsk ask, {required String sessionId, required String agentLabel}) {
   final fields = <ElicitationField>[];
   final many = ask.questions.length > 1;
   for (final (i, q) in ask.questions.indexed) {
+    if (q.control == AskControl.text) {
+      fields.add(
+        StringField(
+          name: askFieldName(i),
+          title: many ? q.question : 'Your answer',
+          description: q.placeholder.isEmpty ? null : q.placeholder,
+          maxLength: 4000,
+          defaultValue: q.initial.isEmpty ? null : q.initial,
+        ),
+      );
+      continue;
+    }
     final choices = [
       for (final (j, o) in q.options.indexed)
         EnumChoice(
           '$j',
           [
             o.label,
-            if (q.recommended == j) '(recommended)',
+            if (q.recommended == j && !ask.form) '(recommended)',
             if (o.description.isNotEmpty) '— ${o.description}',
           ].join(' '),
         ),
-      const EnumChoice(askOtherValue, 'Other (type your own)'),
+      if (q.other) const EnumChoice(askOtherValue, 'Other (type your own)'),
     ];
     final title = many ? q.question : (q.multi ? 'Choose any' : 'Choose one');
     fields.add(
@@ -41,23 +57,24 @@ ElicitationRequest askRequest(PendingAsk ask, {required String sessionId, requir
               name: askFieldName(i),
               title: title,
               options: choices,
-              defaultValues: [if (q.recommended != null) '${q.recommended}'],
+              defaultValues: [for (final j in q.defaults) '$j'],
             )
           : EnumField(
               name: askFieldName(i),
               title: title,
               required: true,
               options: choices,
-              defaultValue: q.recommended == null ? null : '${q.recommended}',
+              defaultValue: q.defaults.isEmpty ? null : '${q.defaults.first}',
             ),
     );
-    fields.add(StringField(name: askOtherFieldName(i), title: 'Your own answer', maxLength: 4000));
+    if (q.other) fields.add(StringField(name: askOtherFieldName(i), title: 'Your own answer', maxLength: 4000));
   }
+  final lead = many
+      ? '${countOf(ask.questions.length, 'question')} from $agentLabel'
+      : (ask.questions.isEmpty ? 'A question from $agentLabel' : ask.questions.first.question);
   return ElicitationRequest(
     mode: 'form',
-    message: many
-        ? '${countOf(ask.questions.length, 'question')} from $agentLabel'
-        : (ask.questions.isEmpty ? 'A question from $agentLabel' : ask.questions.first.question),
+    message: [if (ask.context.trim().isNotEmpty) ask.context.trim(), lead].join('\n\n'),
     sessionId: sessionId,
     toolCallId: ask.toolCallId,
     schema: ElicitationSchema(fields: fields),
@@ -79,19 +96,30 @@ class AskAnswers {
 /// with no text, is a [AskAnswers.problem].
 AskAnswers askAnswers(PendingAsk ask, Map<String, Object?> content) {
   final out = <AskAnswer>[];
+  // The text is typed into the agent's dialog: a line break would submit it
+  // and put the rest in the next field or the agent's prompt.
+  final control = RegExp(r'[\u0000-\u001f\u007f]');
   for (final (i, q) in ask.questions.indexed) {
     final raw = content[askFieldName(i)];
-    final text = content[askOtherFieldName(i)];
+    if (q.control == AskControl.text) {
+      final text = raw is String ? raw : '';
+      if (text.contains(control)) {
+        return AskAnswers.problem(
+          'The answer to “${_short(q.question)}” must be one line, with no control characters.',
+        );
+      }
+      out.add(AskAnswer(custom: text));
+      continue;
+    }
+    final text = q.other ? content[askOtherFieldName(i)] : null;
     final own = text is String && text.trim().isNotEmpty ? text.trim() : null;
-    // The text is typed into the agent's dialog: a line break would submit it
-    // and put the rest in the next field or the agent's prompt.
-    if (own != null && own.contains(RegExp(r'[\u0000-\u001f\u007f]'))) {
+    if (own != null && own.contains(control)) {
       return AskAnswers.problem(
         'Your own answer to “${_short(q.question)}” must be one line, with no control characters.',
       );
     }
     final chosen = raw is List ? [for (final v in raw) '$v'] : [if (raw != null) '$raw'];
-    final wantsOther = chosen.contains(askOtherValue);
+    final wantsOther = q.other && chosen.contains(askOtherValue);
     final picked = <int>[];
     for (final v in chosen) {
       final n = int.tryParse(v);
@@ -118,6 +146,7 @@ String _short(String s) => s.length <= 60 ? s : '${s.substring(0, 59).trimRight(
 /// answer wins over the options). Options are compared by label.
 bool askResultMatches(String? output, PendingAsk ask, List<AskAnswer> answers) {
   if (output == null || answers.length != ask.questions.length || answers.isEmpty) return false;
+  if (ask.form) return _formResultMatches(output, ask, answers);
   final lines = output.split('\n');
   List<String> labelsOf(int i) => [
     for (final j in answers[i].selected)
@@ -168,6 +197,57 @@ bool askResultMatches(String? output, PendingAsk ask, List<AskAnswer> answers) {
   return true;
 }
 
+/// The HTML form's result (omp 19): `User answers:` and then the form's data
+/// as JSON, by field name, then optional `Option notes:`. A radio group or a
+/// `<select>` gives its option's value (or the typed own answer), a checkbox
+/// group an array of values (then the own answer), a text field its text (a
+/// number for `type="number"`).
+bool _formResultMatches(String output, PendingAsk ask, List<AskAnswer> answers) {
+  final lines = output.split('\n');
+  if (lines.isEmpty || lines.first.trim() != 'User answers:') return false;
+  final json = <String>[];
+  for (final l in lines.skip(1)) {
+    if (l == 'Option notes:') break;
+    json.add(l);
+  }
+  final Object? data;
+  try {
+    data = jsonDecode(json.join('\n'));
+  } on FormatException {
+    return false;
+  }
+  if (data is! Map) return false;
+  for (final (i, q) in ask.questions.indexed) {
+    final got = data[q.id];
+    final a = answers[i];
+    if (q.control == AskControl.text) {
+      final text = a.custom ?? '';
+      final number = q.type == 'number' || q.type == 'range' ? num.tryParse(text) : null;
+      if (text.trim().isNotEmpty && number != null) {
+        if (got is! num || got != number) return false;
+      } else if (got != text) {
+        return false;
+      }
+      continue;
+    }
+    String valueOf(int j) => q.options[j].value ?? q.options[j].label;
+    final values = [
+      for (final j in {...a.selected}.toList()..sort())
+        if (j >= 0 && j < q.options.length) valueOf(j),
+    ];
+    final own = q.other ? a.custom?.trim() : null;
+    if (q.answersWithList) {
+      if (got is! List) return false;
+      final want = [...values, if (own != null && own.isNotEmpty) own];
+      if (got.length != want.length || !got.every((v) => want.contains(v))) return false;
+    } else {
+      final want = own != null && own.isNotEmpty ? own : (values.isEmpty ? null : values.first);
+      if (got != want) return false;
+    }
+  }
+  return true;
+}
+
 final _trailingNote = RegExp(r'\s*\((?:auto-selected after timeout|note:[^)]*)\)\s*$');
 
 String _stripNotes(String s) {
@@ -182,7 +262,16 @@ String _stripNotes(String s) {
 /// questions do.
 String askSignature(PendingAsk ask) => [
   ask.toolCallId,
-  for (final q in ask.questions) ...[q.id, q.question, q.multi, for (final o in q.options) o.label],
+  ask.context,
+  for (final q in ask.questions) ...[
+    q.id,
+    q.question,
+    q.multi,
+    q.control.name,
+    q.other,
+    q.initial,
+    for (final o in q.options) o.label,
+  ],
 ].join('\u0001');
 
 /// The permission request for a dialog [prompt] understood on the pane. The

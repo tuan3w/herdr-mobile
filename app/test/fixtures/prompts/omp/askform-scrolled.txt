@@ -1,0 +1,26 @@
+# agent: omp
+# omp: 19.6.1
+# status: blocked
+# captured: 2026-12-19
+# source: tmux capture-pane of omp in a 60x24 pane
+# what: a card taller than the pane shows only the open group, no Submit row
+╭─ Ask · 0 of 3 answered ──────────────────────────────────╮
+│ Second question                                        │ │
+│ ❯ ○ B one                                              │ │
+│   ○ B two                                              │ │
+│   ○ B three                                            █ │
+│   ○ B four                                             █ │
+│   ○ B five                                             █ │
+│   ○ B six                                              █ │
+│   ○ B seven                                            █ │
+│   ○ B eight                                            █ │
+│   ○ B nine                                             █ │
+│   ○ B ten                                              █ │
+│   ○ B eleven                                           │ │
+│   ○ B twelve                                           │ │
+│   ○ Other: type your own                               │ │
+╰──────────────────────────────────────────────────────────╯
+
+  ⎋ Asking form questions
+ ❓ 6s > ◒ Sonnet 5.5 > 🗑 hmcap > S0.01 ▶─2%────────┃────1M─
+╰─

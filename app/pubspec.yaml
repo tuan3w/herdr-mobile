@@ -67,6 +67,10 @@ dependencies:
   # Nothing outside ui/render/mermaid/ imports either.
   mermaid_core: 0.3.2
   mermaid_flutter: 0.3.2
+  # Reads the HTML form of omp's question tool (data/observed/omp_ask_form.dart)
+  # the way omp does, so the phone can ask the same questions. Nothing outside
+  # that file imports it. Already in the tree (a transitive dependency).
+  html: ^0.15.7
   # Grapheme-cluster boundaries for the reveal pacer
   # (data/streaming/reveal_pacer.dart); already in the SDK's tree.
   characters: ^1.4.1

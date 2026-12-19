@@ -6,6 +6,7 @@ import '../repositories/observed_requests.dart' show askResultMatches;
 import 'observed_contracts.dart';
 import 'observed_kind.dart';
 import 'omp_ask_driver.dart';
+import 'omp_form_driver.dart';
 import 'omp_log_mapper.dart';
 import 'session_log_locator.dart';
 
@@ -16,13 +17,23 @@ const ompKind = ObservedKind(
   label: 'omp',
   newMapper: OmpLogMapper.new,
   locator: OmpLocator(),
-  ask: ObservedAsk(stepper: _ompStepper, looksLikeAsk: looksLikeAsk, resultMatches: askResultMatches),
+  ask: ObservedAsk(
+    stepper: _ompStepper,
+    looksLikeAsk: _looksLikeOmpAsk,
+    resultMatches: askResultMatches,
+    awaitsSecondEscape: formAwaitsSecondEscape,
+  ),
   stopMessage: stopMessageForOmp,
   menuPrompt: ompMenuPrompt,
   subagents: OmpSubagentLogs(),
 );
 
-AskStepper _ompStepper(PendingAsk ask, List<AskAnswer> answers) => OmpAskDriver(ask, answers).next;
+/// omp 18 asked with tabs and its own `Ask` box; omp 19 asks with one HTML form
+/// (`PendingAsk.form`) drawn as one card. Either dialog may be on the screen.
+bool _looksLikeOmpAsk(String screen) => looksLikeAsk(screen) || looksLikeFormAsk(screen);
+
+AskStepper _ompStepper(PendingAsk ask, List<AskAnswer> answers) =>
+    ask.form ? OmpFormDriver(ask, answers).next : OmpAskDriver(ask, answers).next;
 
 /// Whether omp's screen shows the plan review. herdr does not call that pane
 /// blocked (see `ScreenWaits`), so the phone reads the screen to know.

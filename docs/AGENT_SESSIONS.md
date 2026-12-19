@@ -1700,6 +1700,22 @@ path. Data side only; the attach sheet is another piece (`docs/screens/attach.md
   consent screen that shows the full URL (spec requires it). Forms must not be
   used for secrets; Codex marks them `isSecret` in `_meta.codex`: show a
   warning, do not hide the field.
+- **omp 19 asks with an HTML form, drawn as one card.** `ask` takes `{html: "<form>"}`
+  (omp 18 took `{questions: [...]}`, which the mapper still reads) and the TUI shows
+  every field in one card with `Submit` last, not tabs (`omp_ask_form.dart` reads
+  the form, `omp_form_driver.dart` drives the card; the key table and a picture of
+  the card are at the top of the driver). Facts:
+  the first `esc` only hands the keys to the composer (a second one cancels the
+  call, and `up` takes the keys back), so a cancel is two `esc`, the second only
+  while the screen says "answer the questions above"; a card taller than 70% of
+  the pane shows the open group alone, with no `Submit` row; a folded field cuts
+  its options to 20 columns, so only the OPEN field is read back (the result in the
+  log, `User answers:` and JSON by field name, is checked after the submit);
+  a `<booldeck>`, a nameless control, a table of controls, a `<select multiple>` and
+  a disabled option are left to the terminal (no card, and a typed message is
+  refused while the dialog is up). The fake dialog (`test/support/fake_omp_form.dart`)
+  draws seven real captures row for row (`test/fixtures/prompts/omp/askform-*`);
+  the driver was also run against a real omp 19.6.1 in a tmux pane. Not run: a phone.
 - **Permissions feed risk.** A `PermissionRequest` carries `toolCall.kind`,
   `title` and `rawInput`. For `execute` the command is `rawInput.command` (omp,
   Claude, Codex shapes differ: take `command` when it is a string, else

@@ -68,10 +68,27 @@ abstract interface class SessionLogSource {
 
 /// One option of a question the agent asked.
 class AskOption {
-  const AskOption({required this.label, this.description = ''});
+  const AskOption({required this.label, this.description = '', this.value});
 
   final String label;
   final String description;
+
+  /// What the agent's form submits when this option is chosen (`value="..."`),
+  /// when that is not the [label]. The tool's result names answers by it.
+  final String? value;
+}
+
+/// What kind of control a question is.
+enum AskControl {
+  /// A radio group or checkbox group: rows, with an `Other` row when the
+  /// dialog adds one ([AskQuestion.other]).
+  choice,
+
+  /// A `<select>`: one value, stepped through with the arrow keys.
+  select,
+
+  /// A text, number, date or textarea field: the answer is [AskAnswer.custom].
+  text,
 }
 
 /// One question of the agent's question tool.
@@ -82,8 +99,16 @@ class AskQuestion {
     required this.options,
     this.multi = false,
     this.recommended,
+    this.preselected,
+    this.control = AskControl.choice,
+    this.other = true,
+    this.heading = '',
+    this.type = 'text',
+    this.placeholder = '',
+    this.initial = '',
   });
 
+  /// The name the answer is submitted under.
   final String id;
   final String question;
   final List<AskOption> options;
@@ -93,14 +118,49 @@ class AskQuestion {
 
   /// Zero-based index of the option the agent recommends, if it named one.
   final int? recommended;
+
+  /// Zero-based indexes the form has chosen from the start (`checked`,
+  /// `selected`); null: just [recommended].
+  final List<int>? preselected;
+
+  final AskControl control;
+
+  /// The dialog offers a free-text `Other` answer after the options.
+  final bool other;
+
+  /// The `<fieldset>`'s legend, when the dialog draws it as the question's
+  /// title and that is not [question].
+  final String heading;
+
+  /// A text field's `type` (`text`, `number`, `url`, `textarea`...).
+  final String type;
+  final String placeholder;
+
+  /// What a text field holds before the person types.
+  final String initial;
+
+  /// The indexes chosen before the person answers.
+  List<int> get defaults => preselected ?? [?recommended];
+
+  /// A value the tool's result carries as an array rather than one value (a
+  /// checkbox group of two or more options, as `choiceValue` says).
+  bool get answersWithList => multi && options.length > 1;
 }
 
 /// A question tool call that has no result yet.
 class PendingAsk {
-  const PendingAsk({required this.toolCallId, required this.questions});
+  const PendingAsk({required this.toolCallId, required this.questions, this.form = false, this.context = ''});
 
   final String toolCallId;
   final List<AskQuestion> questions;
+
+  /// What the agent wrote around the questions for the person to read first
+  /// (paragraphs, lists, code of the form); empty for the older question list.
+  final String context;
+
+  /// The agent asked with an HTML form (omp 19): its dialog is one scrolling
+  /// card, not tabs, and its result is the form's data as JSON.
+  final bool form;
 }
 
 /// A plan the agent submitted for approval.

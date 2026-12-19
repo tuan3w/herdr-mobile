@@ -11,7 +11,12 @@ typedef AskStepper = AskStep Function(String screen);
 /// How an agent's question tool is answered from the phone: its dialog is
 /// driven by keys, one screen at a time, and the log has the last word.
 class ObservedAsk {
-  const ObservedAsk({required this.stepper, required this.looksLikeAsk, required this.resultMatches});
+  const ObservedAsk({
+    required this.stepper,
+    required this.looksLikeAsk,
+    required this.resultMatches,
+    this.awaitsSecondEscape,
+  });
 
   /// The planner for one answer (one per answer: it remembers what scrolled out
   /// of view).
@@ -23,6 +28,11 @@ class ObservedAsk {
   /// Whether the tool result the agent recorded ([output]) says what the person
   /// answered.
   final bool Function(String? output, PendingAsk ask, List<AskAnswer> answers) resultMatches;
+
+  /// Whether the dialog on [screen] needs one more `esc` to cancel the call:
+  /// omp 19's first `esc` only hands the keys to the composer. Null: one `esc`
+  /// cancels.
+  final bool Function(String screen)? awaitsSecondEscape;
 }
 
 /// Where the transcripts of an agent's subagents are and whether they still

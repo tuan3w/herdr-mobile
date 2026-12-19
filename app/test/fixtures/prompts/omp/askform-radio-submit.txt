@@ -1,0 +1,19 @@
+# agent: omp
+# omp: 19.6.1
+# status: blocked
+# captured: 2026-12-19
+# source: tmux capture-pane of omp in a 100x50 pane
+# what: the Submit row has the focus: every field folded
+╭─ Ask ────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ✓ Storage engine                                                                                 │
+│    SQLite: one file, n…   Postgres: concurren…   DuckDB   ✓ Other: my own                        │
+│                                                                                                  │
+│ ❯ Submit                                                                                         │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  ⎋ Asking storage engine choice
+ ❓ 12s > ◒ Sonnet 5.5 > 🗑 hmcap > S0.00 ▶─2%─────────────────────────────────╎─┃────────────────1M─
+╰─

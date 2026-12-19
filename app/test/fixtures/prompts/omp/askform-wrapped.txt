@@ -1,0 +1,31 @@
+# agent: omp
+# omp: 19.6.1
+# status: blocked
+# captured: 2026-12-19
+# source: tmux capture-pane of omp in a 60x30 pane
+# what: a narrow pane: wrapped legend and labels
+╭─ Ask · 1 of 2 answered ──────────────────────────────────╮
+│ Context paragraph that is fairly long so that it wraps   │
+│ over several rows in a narrow phone-sized terminal       │
+│ window.                                                  │
+│                                                          │
+│ Which deployment target should the first release use for │
+│ production traffic?                                      │
+│   ○ Kubernetes cluster with autoscaling and a long label │
+│     that wraps                                           │
+│ ❯ ◉ Plain virtual machine                                │
+│   ○ Serverless functions                                 │
+│   ○ Raspberry Pi under the desk                          │
+│   ○ Something else entirely different                    │
+│   ○ Yet another option                                   │
+│   ○ Other: type your own                                 │
+│                                                          │
+│ ○ Features                                               │
+│    Alpha feature with…   Beta                            │
+│                                                          │
+│   Submit                                                 │
+╰──────────────────────────────────────────────────────────╯
+
+  ⎋ Asking deployment target
+ ❓ 4s > ◒ Sonnet 5.5 > 🗑 hmcap > S0.01 ▶─2%────────┃────1M─
+╰─
