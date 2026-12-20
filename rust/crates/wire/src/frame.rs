@@ -169,6 +169,23 @@ pub enum FrameError {
     Inflate(String),
 }
 
+// `io::Error` is not `PartialEq`, so compare by kind; the rest by value.
+impl PartialEq for FrameError {
+    fn eq(&self, other: &Self) -> bool {
+        use FrameError::*;
+        match (self, other) {
+            (Io(a), Io(b)) => a.kind() == b.kind(),
+            (Truncated, Truncated) => true,
+            (BadLength(a), BadLength(b)) => a == b,
+            (TooLarge(a), TooLarge(b)) => a == b,
+            (UnknownKind(a), UnknownKind(b)) => a == b,
+            (BadFlags { kind: a }, BadFlags { kind: b }) => a == b,
+            (Inflate(a), Inflate(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
 impl FrameError {
     /// The name vectors use.
     #[must_use]

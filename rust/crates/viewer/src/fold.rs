@@ -396,7 +396,10 @@ mod tests {
         );
         let keys = focusable(t.items(), &HashSet::new());
         assert_eq!(keys.len(), 2, "{keys:?}");
-        assert_eq!(keys[0], key(blocks(t.items(), &HashSet::new())[0], t.items()));
+        assert_eq!(
+            keys[0],
+            key(blocks(t.items(), &HashSet::new())[0], t.items())
+        );
         assert_eq!(keys[1], t.items()[4].id);
     }
 

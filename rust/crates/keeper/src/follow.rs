@@ -1030,15 +1030,24 @@ mod surrogate_tests {
         assert_eq!(cut_str("abcdefghi", 4), "abcd... [5 bytes cut]");
         assert_eq!(cut_str("abcde", 0), "... [5 bytes cut]");
         // Two-byte characters: the cut backs off to the boundary.
-        assert_eq!(cut_str("\u{e9}\u{e9}\u{e9}\u{e9}", 5), "\u{e9}\u{e9}... [4 bytes cut]");
+        assert_eq!(
+            cut_str("\u{e9}\u{e9}\u{e9}\u{e9}", 5),
+            "\u{e9}\u{e9}... [4 bytes cut]"
+        );
         // Four-byte characters.
-        assert_eq!(cut_str("\u{1f600}\u{1f600}", 5), "\u{1f600}... [4 bytes cut]");
+        assert_eq!(
+            cut_str("\u{1f600}\u{1f600}", 5),
+            "\u{1f600}... [4 bytes cut]"
+        );
     }
 
     #[test]
     fn binary_payload_drops_data_uris_and_long_binary_values() {
         let uri = format!("data:image/png;base64,{}", "A".repeat(300));
-        assert_eq!(binary_payload(false, "anything", &uri), Some("A".repeat(300)));
+        assert_eq!(
+            binary_payload(false, "anything", &uri),
+            Some("A".repeat(300))
+        );
         // Exactly 256 bytes is not over the bar.
         let short_uri = format!("data:image/png;base64,{}", "A".repeat(234));
         assert_eq!(short_uri.len(), 256);
@@ -1048,12 +1057,25 @@ mod surrogate_tests {
         let late_comma = format!("{late_comma},{}", "A".repeat(100));
         assert_eq!(binary_payload(false, "anything", &late_comma), None);
         // A binary-typed value over 256 bytes drops whatever it is.
-        assert_eq!(binary_payload(true, "k", &"!".repeat(257)), Some("!".repeat(257)));
+        assert_eq!(
+            binary_payload(true, "k", &"!".repeat(257)),
+            Some("!".repeat(257))
+        );
         assert_eq!(binary_payload(true, "k", &"!".repeat(256)), None);
         // A named binary key drops only over 1024 bytes of base64 shape.
-        assert_eq!(binary_payload(false, "b64_json", &"A".repeat(1025)), Some("A".repeat(1025)));
+        assert_eq!(
+            binary_payload(false, "b64_json", &"A".repeat(1025)),
+            Some("A".repeat(1025))
+        );
         assert_eq!(binary_payload(false, "b64_json", &"A".repeat(1024)), None);
-        assert_eq!(binary_payload(false, "b64_json", &format!("{}*{}", "A".repeat(10), "A".repeat(1014))), None);
+        assert_eq!(
+            binary_payload(
+                false,
+                "b64_json",
+                &format!("{}*{}", "A".repeat(10), "A".repeat(1014))
+            ),
+            None
+        );
         assert_eq!(binary_payload(false, "other", &"A".repeat(2000)), None);
     }
 }

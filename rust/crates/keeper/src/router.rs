@@ -1723,28 +1723,52 @@ mod tests {
     #[test]
     fn cursor_plan_result_accepts_only_an_explicit_choice() {
         let sel = |id: &str| json!({"outcome": {"outcome": "selected", "optionId": id}});
-        assert_eq!(cursor_plan_result(&sel("accept")), json!({"outcome": {"outcome": "accepted"}}));
-        assert_eq!(cursor_plan_result(&sel("reject")), json!({"outcome": {"outcome": "rejected"}}));
-        assert_eq!(cursor_plan_result(&sel("other")), json!({"outcome": {"outcome": "cancelled"}}));
-        assert_eq!(cursor_plan_result(&json!({"outcome": {"outcome": "cancelled"}})), json!({"outcome": {"outcome": "cancelled"}}));
-        assert_eq!(cursor_plan_result(&Value::Null), json!({"outcome": {"outcome": "cancelled"}}));
+        assert_eq!(
+            cursor_plan_result(&sel("accept")),
+            json!({"outcome": {"outcome": "accepted"}})
+        );
+        assert_eq!(
+            cursor_plan_result(&sel("reject")),
+            json!({"outcome": {"outcome": "rejected"}})
+        );
+        assert_eq!(
+            cursor_plan_result(&sel("other")),
+            json!({"outcome": {"outcome": "cancelled"}})
+        );
+        assert_eq!(
+            cursor_plan_result(&json!({"outcome": {"outcome": "cancelled"}})),
+            json!({"outcome": {"outcome": "cancelled"}})
+        );
+        assert_eq!(
+            cursor_plan_result(&Value::Null),
+            json!({"outcome": {"outcome": "cancelled"}})
+        );
     }
 
     #[test]
     fn cursor_plan_to_permission_builds_the_approval_request() {
         assert!(cursor_plan_to_permission(&json!({}), Some("s1")).is_none());
         assert!(cursor_plan_to_permission(&json!({"plan": "   "}), Some("s1")).is_none());
-        let plain = cursor_plan_to_permission(&json!({"plan": "do it", "toolCallId": "t1"}), Some("s1")).expect("plan");
+        let plain =
+            cursor_plan_to_permission(&json!({"plan": "do it", "toolCallId": "t1"}), Some("s1"))
+                .expect("plan");
         assert_eq!(plain["sessionId"], json!("s1"));
         assert_eq!(plain["toolCall"]["title"], json!("Approve plan: plan"));
-        assert_eq!(plain["toolCall"]["content"][0]["content"]["text"], json!("do it"));
+        assert_eq!(
+            plain["toolCall"]["content"][0]["content"]["text"],
+            json!("do it")
+        );
         let named = cursor_plan_to_permission(
             &json!({"plan": "do it", "name": "Refactor", "overview": "Why", "toolCallId": "t2"}),
             None,
-        ).expect("plan");
+        )
+        .expect("plan");
         assert_eq!(named["sessionId"], Value::Null);
         assert_eq!(named["toolCall"]["title"], json!("Approve plan: Refactor"));
-        assert_eq!(named["toolCall"]["content"][0]["content"]["text"], json!("Why\n\ndo it"));
+        assert_eq!(
+            named["toolCall"]["content"][0]["content"]["text"],
+            json!("Why\n\ndo it")
+        );
         assert_eq!(named["options"][0]["optionId"], json!("accept"));
         assert_eq!(named["options"][1]["optionId"], json!("reject"));
     }
@@ -1754,7 +1778,15 @@ mod tests {
         let mut r = Router::new("abc".into(), "omp".into(), "/w".into(), "ep".into());
         let mut out = Out::default();
         let todo = |id: &str, content: &str, status: &str| json!({"id": id, "content": content, "status": status});
-        r.cursor_plan_update(&json!([todo("1", "one", "pending"), todo("2", "two", "in_progress"), todo("3", "three", "bogus")]), false, &mut out);
+        r.cursor_plan_update(
+            &json!([
+                todo("1", "one", "pending"),
+                todo("2", "two", "in_progress"),
+                todo("3", "three", "bogus")
+            ]),
+            false,
+            &mut out,
+        );
         assert_eq!(r.cursor_todos.len(), 3);
         assert_eq!(r.cursor_todos[2].1["status"], json!("pending"));
         // Merge keeps the rest; a changed status upserts in place.

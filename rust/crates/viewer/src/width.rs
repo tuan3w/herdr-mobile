@@ -75,7 +75,10 @@ mod tests {
             assert!(is_joiner(c.chars().next().unwrap()), "{c:?} is a joiner");
         }
         for c in ["a", "⚠", "❤", "\u{200b}", "\u{301}"] {
-            assert!(!is_joiner(c.chars().next().unwrap()), "{c:?} is not a joiner");
+            assert!(
+                !is_joiner(c.chars().next().unwrap()),
+                "{c:?} is not a joiner"
+            );
         }
     }
 }
