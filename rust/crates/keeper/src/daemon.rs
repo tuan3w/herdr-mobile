@@ -51,16 +51,18 @@ fn never_active(conns: &[Conn], now: Instant, limit: Duration) -> Vec<u64> {
         .collect()
 }
 
-/// The session log's last-modified time, as an [`Instant`], when it can be
-/// read: the agent writes its transcript directly (independent of the ACP
-/// channel), so a growing file is a sign of life. `None` when the path does
-/// not exist, cannot be read, or its time is in the future — the daemon then
-/// watches the ACP channel alone for that tick.
+/// How long ago the session log was last modified, when it can be read: the
+/// agent writes its transcript directly (independent of the ACP channel), so
+/// a growing file is a sign of life. `None` when the path does not exist,
+/// cannot be read, or its time is in the future — the daemon then watches the
+/// ACP channel alone for that tick. Kept as a [`Duration`] from `SystemTime`
+/// and never converted into an [`Instant`]: the two clocks have different
+/// origins, and fabricating an `Instant` from an epoch duration lands ~56
+/// years in the past, making every log look ancient.
 #[must_use]
-fn log_mtime(path: &Path) -> Option<Instant> {
-    let st = std::fs::metadata(path).ok()?.modified().ok()?;
-    let d = st.duration_since(std::time::UNIX_EPOCH).ok()?;
-    Instant::now().checked_sub(d)
+fn log_age(path: &Path) -> Option<Duration> {
+    let modified = std::fs::metadata(path).ok()?.modified().ok()?;
+    std::time::SystemTime::now().duration_since(modified).ok()
 }
 
 /// The stall condition, pure over the instants (testable without a real timer):
@@ -74,14 +76,10 @@ fn stalled(
     turn_active: bool,
     now: Instant,
     last_acp: Instant,
-    last_log: Option<Instant>,
+    log_age: Option<Duration>,
     limit: Duration,
 ) -> bool {
-    turn_active
-        && now.duration_since(last_acp) > limit
-        && last_log
-            .map(|l| now.duration_since(l) > limit)
-            .unwrap_or(true)
+    turn_active && now.duration_since(last_acp) > limit && log_age.is_none_or(|age| age > limit)
 }
 
 /// What the daemon runs beside the agent: the alert hook, the herdr pane, and
@@ -428,6 +426,7 @@ pub fn run() -> i32 {
         // first event early, so it is kept (`first_event`), not dropped. The
         // rest drain non-blocking (`try_recv`), so the loop never stalls on a
         // live channel.
+        let was_turn_active = agent.info.turn_active;
         let mut out = Out::default();
         let mut agent_gone = false;
         let mut gone: Vec<u64> = Vec::new();
@@ -487,6 +486,13 @@ pub fn run() -> i32 {
                 eprintln!("herdr-host: the record cannot be written: {e}");
             }
         }
+        // A prompt that just began a turn starts a fresh silence window.
+        // Without this, the stall check below measures against the last ACP
+        // line of the *previous* turn, so a message sent after an idle gap
+        // longer than the limit is killed before the agent can answer it.
+        if !was_turn_active && agent.info.turn_active {
+            last_acp = Instant::now();
+        }
 
         // A `kill` (SIGTERM/SIGINT) ends the daemon cleanly.
         if sig.load(std::sync::atomic::Ordering::Relaxed) {
@@ -520,15 +526,16 @@ pub fn run() -> i32 {
                         log = spawn::session_path_of(dir, agent.session_id());
                     }
                 }
-                // The log's mtime is the "still working" oracle: the agent writes
-                // its transcript directly, independent of the ACP channel. `None`
-                // (no log found) means the daemon watches the ACP channel alone.
-                let mtime = log.as_ref().and_then(|p| log_mtime(p));
+                // The log's age is the "still working" oracle: the agent writes
+                // its transcript directly, independent of the ACP channel.
+                // `None` (no log found) means the daemon watches the ACP
+                // channel alone.
+                let age = log.as_ref().and_then(|p| log_age(p));
                 stalled(
                     agent.info.turn_active,
                     Instant::now(),
                     last_acp,
-                    mtime,
+                    age,
                     stall_limit,
                 )
             } else {
@@ -1007,21 +1014,19 @@ mod tests {
             limit
         ));
         // Active, ACP quiet, but the log grew recently: live.
-        let fresh_log = t0 + limit + Duration::from_secs(1) - Duration::from_secs(10);
         assert!(!stalled(
             true,
             t0 + limit + Duration::from_secs(1),
             last_acp,
-            Some(fresh_log),
+            Some(Duration::from_secs(10)),
             limit
         ));
         // Active, ACP quiet, log also old: stalled.
-        let old_log = t0;
         assert!(stalled(
             true,
             t0 + limit + Duration::from_secs(1),
             last_acp,
-            Some(old_log),
+            Some(limit + Duration::from_secs(1)),
             limit
         ));
         // Active, ACP fresh, log old: the channel is alive, so not stalled.
@@ -1030,9 +1035,25 @@ mod tests {
             true,
             t0 + limit + Duration::from_secs(1),
             fresh_acp,
-            Some(old_log),
+            Some(limit + Duration::from_secs(1)),
             limit
         ));
+    }
+
+    #[test]
+    fn log_age_is_the_files_real_age_not_an_epoch_instant() {
+        // Regression: log_mtime built `Instant::now() - (mtime - EPOCH)`, an
+        // Instant ~56 years in the past, so every log looked ancient and
+        // the growth oracle could never save a live turn.
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let path = dir.path().join("session.jsonl");
+        std::fs::write(&path, b"{}\n").expect("write the log");
+        let age = log_age(&path).expect("a fresh log has an age");
+        assert!(
+            age < Duration::from_secs(60),
+            "a file just written should be young, got {age:?}"
+        );
+        assert_eq!(log_age(&dir.path().join("missing.jsonl")), None);
     }
 
     fn settled(events: Vec<Ev>, done: bool, deadline: Instant) -> Vec<String> {

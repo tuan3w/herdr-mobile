@@ -4,6 +4,13 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
+## [Unreleased]
+
+- A message sent after more than 5 minutes away from a session no longer
+  ends the session before the agent answers. The session was being ended
+  as if the agent had gone silent, even though the agent had not yet
+  been given the message.
+
 ## [0.1.83] - 2026-12-19
 
 ### omp's questions are a card again
