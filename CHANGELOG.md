@@ -4,12 +4,23 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
-## [Unreleased]
+## [0.1.84] - 2026-12-20
+
+### A session survives a quiet spell
+
+A session left alone for more than 5 minutes no longer ends when you
+next write to it. The host helper is updated by the app when it next
+connects.
+
+**Fixed**
 
 - A message sent after more than 5 minutes away from a session no longer
   ends the session before the agent answers. The session was being ended
   as if the agent had gone silent, even though the agent had not yet
   been given the message.
+- Not checked on a phone; the fix was tested against the keeper's stall
+  rules on this computer, and the running host helper still needs to
+  update before it is seen.
 
 ## [0.1.83] - 2026-12-19
 
