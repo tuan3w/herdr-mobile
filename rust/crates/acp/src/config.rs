@@ -168,6 +168,9 @@ mod tests {
         let v = json!([{"id": "m", "type": "select", "currentValue": "a",
             "options": [{"options": [{"value": "a", "name": "A"}, {"value": "b", "name": "B"}]}]}]);
         let got = parse_config_options(&v);
-        assert_eq!(got[0].choices, [("a".into(), "A".into()), ("b".into(), "B".into())]);
+        assert_eq!(
+            got[0].choices,
+            [("a".into(), "A".into()), ("b".into(), "B".into())]
+        );
     }
 }

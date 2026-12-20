@@ -138,7 +138,13 @@ mod tests {
                 self.inner.read(buf)
             }
         }
-        let mut lines = Lines::new(InterruptOnce { inner: b"one\ntwo\n", done: false }, 1024);
+        let mut lines = Lines::new(
+            InterruptOnce {
+                inner: b"one\ntwo\n",
+                done: false,
+            },
+            1024,
+        );
         assert_eq!(lines.next().map(|r| r.unwrap()), Some("one".to_owned()));
         assert_eq!(lines.next().map(|r| r.unwrap()), Some("two".to_owned()));
         assert!(lines.next().is_none());
@@ -169,7 +175,13 @@ mod tests {
                 self.inner.read(buf)
             }
         }
-        let mut lines = Lines::new(FailOnce { inner: b"one\n", done: false }, 1024);
+        let mut lines = Lines::new(
+            FailOnce {
+                inner: b"one\n",
+                done: false,
+            },
+            1024,
+        );
         assert!(matches!(lines.next(), Some(Err(_))));
     }
 }

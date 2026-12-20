@@ -332,9 +332,15 @@ mod tests {
         std::fs::write(&default, "#!/bin/sh\n").unwrap();
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&default, std::fs::Permissions::from_mode(0o755)).unwrap();
-        assert_eq!(Hooks::hook_path(&home, Some(OsStr::new(""))), Some(default.clone()));
+        assert_eq!(
+            Hooks::hook_path(&home, Some(OsStr::new(""))),
+            Some(default.clone())
+        );
         assert_eq!(Hooks::hook_path(&home, None), Some(default.clone()));
-        assert_eq!(Hooks::hook_path(&home, Some(OsStr::new("/no/such/hook"))), None);
+        assert_eq!(
+            Hooks::hook_path(&home, Some(OsStr::new("/no/such/hook"))),
+            None
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 }

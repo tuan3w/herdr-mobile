@@ -511,7 +511,11 @@ mod tests {
             "my_token=hunter2",
             "TOKEN hunter2",
         ] {
-            assert!(!redact_line(line).contains("hunter2"), "{line} -> {}", redact_line(line));
+            assert!(
+                !redact_line(line).contains("hunter2"),
+                "{line} -> {}",
+                redact_line(line)
+            );
         }
     }
 
@@ -524,7 +528,10 @@ mod tests {
 
     #[test]
     fn long_word_needs_twenty_eight_characters_and_both_classes() {
-        assert_eq!(redact_line("id abcdefghij0123456789abcdefg"), "id abcdefghij0123456789abcdefg"); // 27
+        assert_eq!(
+            redact_line("id abcdefghij0123456789abcdefg"),
+            "id abcdefghij0123456789abcdefg"
+        ); // 27
         assert_eq!(redact_line("id abcdefghij0123456789abcdefgh"), "id ***"); // 28
         let digits = "0123456789".repeat(3);
         assert_eq!(redact_line(&digits), digits);
@@ -574,7 +581,11 @@ mod tests {
             "my apikey=hunter2",
             "my credential=hunter2",
         ] {
-            assert!(!redact_line(line).contains("hunter2"), "{line} -> {}", redact_line(line));
+            assert!(
+                !redact_line(line).contains("hunter2"),
+                "{line} -> {}",
+                redact_line(line)
+            );
         }
         // Near misses must not mask.
         assert_eq!(redact_line("passworx=hunter2"), "passworx=hunter2");
@@ -583,8 +594,14 @@ mod tests {
 
     #[test]
     fn known_token_checks_need_the_full_prefix() {
-        assert_eq!(redact_line("s12345678901234567890"), "s12345678901234567890");
-        assert_eq!(redact_line("g12345678901234567890"), "g12345678901234567890");
+        assert_eq!(
+            redact_line("s12345678901234567890"),
+            "s12345678901234567890"
+        );
+        assert_eq!(
+            redact_line("g12345678901234567890"),
+            "g12345678901234567890"
+        );
         assert_eq!(redact_line("x123456789012345"), "x123456789012345");
         assert_eq!(redact_line("x AKIAABCDEFGHIJKLMNOP"), "x ***");
         assert_eq!(redact_line("token=  x"), "token= ***");
@@ -592,7 +609,10 @@ mod tests {
 
     #[test]
     fn last_prefix_condition_alone_does_not_mask() {
-        assert_eq!(redact_line("ak-12345678901234567890"), "ak-12345678901234567890");
+        assert_eq!(
+            redact_line("ak-12345678901234567890"),
+            "ak-12345678901234567890"
+        );
         assert_eq!(redact_line("xhp_1234567890123456"), "xhp_1234567890123456");
         assert_eq!(redact_line("yoxb-1234567890"), "yoxb-1234567890");
         assert_eq!(redact_line("my auth=hunter2"), "my auth=***");

@@ -421,7 +421,9 @@ mod tests {
     fn write_frame_actually_writes_the_frame() {
         let mut bytes = Vec::new();
         write_frame(&mut bytes, &Frame::new(Kind::Msg, 3, b"hello".to_vec())).expect("writes");
-        let decoded = read_frame(&mut bytes.as_slice()).expect("decodes").expect("one frame");
+        let decoded = read_frame(&mut bytes.as_slice())
+            .expect("decodes")
+            .expect("one frame");
         assert_eq!(decoded.payload, b"hello");
         assert_eq!(decoded.kind, Kind::Msg);
         assert_eq!(decoded.stream, 3);
@@ -444,9 +446,12 @@ mod tests {
         }
         let mut bytes = Vec::new();
         encode_frame(&Frame::new(Kind::Msg, 1, b"retry".to_vec()), &mut bytes);
-        let decoded = read_frame(&mut InterruptOnce { inner: &bytes, interrupted: false })
-            .expect("retries EINTR")
-            .expect("one frame");
+        let decoded = read_frame(&mut InterruptOnce {
+            inner: &bytes,
+            interrupted: false,
+        })
+        .expect("retries EINTR")
+        .expect("one frame");
         assert_eq!(decoded.payload, b"retry");
     }
 
@@ -464,8 +469,13 @@ mod tests {
     #[test]
     fn exactly_max_payload_is_accepted() {
         let mut bytes = Vec::new();
-        encode_frame(&Frame::new(Kind::Msg, 1, vec![7u8; MAX_PAYLOAD]), &mut bytes);
-        let decoded = read_frame(&mut bytes.as_slice()).expect("decodes").expect("one frame");
+        encode_frame(
+            &Frame::new(Kind::Msg, 1, vec![7u8; MAX_PAYLOAD]),
+            &mut bytes,
+        );
+        let decoded = read_frame(&mut bytes.as_slice())
+            .expect("decodes")
+            .expect("one frame");
         assert_eq!(decoded.payload.len(), MAX_PAYLOAD);
         assert!(decoded.payload.iter().all(|&b| b == 7));
     }

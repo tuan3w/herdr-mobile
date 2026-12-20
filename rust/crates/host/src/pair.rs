@@ -470,7 +470,11 @@ fn keyscan(port: u16) -> String {
 /// strongest colour the terminal advertises, so no theme can grey it out.
 /// The 8-colour white (`47`) is theme-defined — many themes render it as
 /// grey, and a grey QR does not scan until the text is selected.
-fn ground_for(colorterm: Option<&str>, term: Option<&str>, term_program: Option<&str>) -> &'static str {
+fn ground_for(
+    colorterm: Option<&str>,
+    term: Option<&str>,
+    term_program: Option<&str>,
+) -> &'static str {
     const TRUECOLOR: &str = "\x1b[38;2;0;0;0;48;2;255;255;255m";
     const COLOR256: &str = "\x1b[38;5;16;48;5;231m";
     const EIGHT: &str = "\x1b[30;47m";
@@ -506,7 +510,10 @@ fn draw_with(text: &str, ground: &str) -> Result<String, String> {
     let code = qrcode::QrCode::with_error_correction_level(text, qrcode::EcLevel::L)
         .map_err(|e| format!("the QR does not fit: {e}"))?;
     let art = code.render::<Dense1x2>().quiet_zone(true).build();
-    Ok(art.lines().map(|l| format!("{ground}{l}\x1b[0m\n")).collect())
+    Ok(art
+        .lines()
+        .map(|l| format!("{ground}{l}\x1b[0m\n"))
+        .collect())
 }
 
 fn run_pair(mut hosts: Vec<String>, port: u16, ttl: u64) -> Result<i32, String> {
@@ -808,7 +815,10 @@ mod tests {
         // Every row sits on the ground it was given, and resets after it.
         let art = draw_with(&text, ground_for(Some("truecolor"), None, None)).unwrap();
         for row in art.lines() {
-            assert!(row.starts_with("\x1b[38;2;0;0;0;48;2;255;255;255m"), "{row:?}");
+            assert!(
+                row.starts_with("\x1b[38;2;0;0;0;48;2;255;255;255m"),
+                "{row:?}"
+            );
             assert!(row.ends_with("\x1b[0m"), "{row:?}");
         }
     }
@@ -818,12 +828,21 @@ mod tests {
         let truecolor = "\x1b[38;2;0;0;0;48;2;255;255;255m";
         let color256 = "\x1b[38;5;16;48;5;231m";
         let eight = "\x1b[30;47m";
-        assert_eq!(ground_for(Some("truecolor"), Some("xterm"), None), truecolor);
+        assert_eq!(
+            ground_for(Some("truecolor"), Some("xterm"), None),
+            truecolor
+        );
         assert_eq!(ground_for(Some("24bit"), None, None), truecolor);
-        assert_eq!(ground_for(None, Some("xterm"), Some("iTerm.app")), truecolor);
+        assert_eq!(
+            ground_for(None, Some("xterm"), Some("iTerm.app")),
+            truecolor
+        );
         assert_eq!(ground_for(None, Some("xterm"), Some("WezTerm")), truecolor);
         assert_eq!(ground_for(None, Some("xterm"), Some("ghostty")), truecolor);
-        assert_eq!(ground_for(None, Some("apple_Terminal"), Some("Apple_Terminal")), color256);
+        assert_eq!(
+            ground_for(None, Some("apple_Terminal"), Some("Apple_Terminal")),
+            color256
+        );
         assert_eq!(ground_for(None, Some("xterm-256color"), None), color256);
         assert_eq!(ground_for(None, Some("xterm"), None), eight);
         assert_eq!(ground_for(None, None, None), eight);

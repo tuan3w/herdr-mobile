@@ -91,7 +91,8 @@ mod tests {
 
     #[test]
     fn an_empty_option_name_falls_back_to_the_id() {
-        let p = json!({"toolCall": {"toolCallId": "1"}, "options": [{"optionId": "x", "name": ""}]});
+        let p =
+            json!({"toolCall": {"toolCallId": "1"}, "options": [{"optionId": "x", "name": ""}]});
         let r = PermissionRequest::from_params(&p);
         assert_eq!(r.options[0].name, "x");
     }
