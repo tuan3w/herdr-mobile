@@ -92,8 +92,12 @@ void main() {
       final bad = await h.run(keeperInstallCommand(), environment: {'HERDR_HOST_BASE_URL': 'file://${release.path}'});
       expect(bad.code, isNot(0));
       expect(bad.err, contains('checksum mismatch'));
+      // The successful install left only its stable `herdr-host` link; the
+      // refused download added no versioned binary of its own.
       final binDir = Directory('${h.home.path}/.herdr-mobile/bin');
-      expect(binDir.existsSync() ? binDir.listSync() : [], isEmpty);
+      final left = binDir.existsSync() ? binDir.listSync().map((e) => e.path.split('/').last).toList() : <String>[];
+      expect(left, ['herdr-host']);
+      expect(FileSystemEntity.isLinkSync('${binDir.path}/herdr-host'), isTrue);
     });
 
     test('a host without the helper exits 65 until it is installed', () async {
