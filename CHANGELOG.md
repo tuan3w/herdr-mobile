@@ -4,6 +4,30 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
+## [0.1.85] - 2026-12-20
+
+### Add a machine by scanning a QR
+
+Run one command on the computer and scan the QR it shows. The address, user
+and host key come from the code, and the phone makes its own key and puts it
+on the machine: nothing to type, copy or compare.
+
+**Try it:** On a computer with the phone nearby, run
+`curl -fsSL https://github.com/tuan3w/herdr-mobile/releases/latest/download/pair.sh | sh`.
+In the app, open "Machines", tap "Add machine", then "Scan QR code", and scan
+the QR. No camera? "Paste code" takes the same code from the clipboard.
+
+- Adding a machine no longer needs the SSH setup by hand: no key to copy
+  into `authorized_keys`, no host key to compare by eye. The QR carries a
+  one-time code that only works for a few minutes, and the phone shows the
+  machine it is about to pair with before anything is added.
+- The phone makes a new key for each machine it pairs with, so a machine
+  added this way is the phone's own, and the computer prints which key was
+  added.
+- Not checked on a phone: the camera scan and the pairing over a real SSH
+  link were tested on this computer against a throwaway `sshd`, not on a
+  device.
+
 ## [0.1.84] - 2026-12-20
 
 ### A session survives a quiet spell
