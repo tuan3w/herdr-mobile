@@ -28,6 +28,11 @@
          to confirm. Android also needs "Install unknown apps" allowed for
          herdr; the app sends the person there on the first install. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- Scan QR code on Add machine (mobile_scanner): the camera, asked at run
+         time when that screen opens, never earlier. The plugin merges this in
+         too; it is here so the list of what the app may do is in one place. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
         android:label="herdr"
         android:name="${applicationName}"

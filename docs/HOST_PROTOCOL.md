@@ -27,6 +27,17 @@ the app.
   port and installs nothing resident. When stdin ends it exits; it never signals a
   keeper. Per-session keeper daemons are the only background processes, as before
   (`docs/AGENT_SESSIONS.md`).
+- **A name to type.** Each `serve` (and `pair`) points `~/.herdr-mobile/bin/herdr-host`
+  at the newest build that has started on the machine, never back to an older
+  one, and, when `~/.local/bin` exists, makes `~/.local/bin/herdr-host` point at
+  that, unless a file of that name is already there that is not ours
+  (`install.rs`, `link_current`). The app still execs the versioned file; the
+  name is for a person typing `herdr-host pair`.
+- `pair` and `pair-accept` are command-line subcommands of the same binary, not
+  hostwire services: they run before the phone has any login, so there is no
+  channel to carry them. `pair` is run by a person on the machine, and sshd runs
+  `pair-accept` as the forced command of a one-time key
+  (`docs/ARCHITECTURE.md`, "Pairing by QR code").
 - The app starts it with a fixed command (`hostServeCommand()`,
   `app/lib/data/services/keeper_command.dart`) that execs
   `~/.herdr-mobile/bin/herdr-host-<app version>` and exits 65 when that file is

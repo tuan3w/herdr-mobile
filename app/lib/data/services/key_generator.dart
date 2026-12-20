@@ -63,6 +63,14 @@ abstract final class KeyGenerator {
     return GeneratedKey(privateKeyPem: pair.toPem(), publicKeyLine: publicKeyLine(pair));
   }
 
+  /// The Ed25519 key whose 32-byte [seed] is given, with [comment]. The seed
+  /// of a pairing code (`herdr-host pair`) is turned into the throwaway key it
+  /// stands for this way.
+  static SSHKeyPair fromSeed(Uint8List seed, {String comment = ''}) {
+    final signing = SigningKey.fromSeed(seed);
+    return OpenSSHEd25519KeyPair(Uint8List.fromList(signing.verifyKey), Uint8List.fromList(signing), comment);
+  }
+
   /// The public key of [pem] as an `authorized_keys` line. A protected key
   /// needs its [passphrase]; an unprotected one ignores it, because dartssh2
   /// rejects a passphrase for a key that has none.

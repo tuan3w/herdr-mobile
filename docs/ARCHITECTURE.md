@@ -910,6 +910,8 @@ Android permissions (`app/android/app/src/main/AndroidManifest.xml`):
 - `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`, for the Watching
   notice.
 - `WRITE_EXTERNAL_STORAGE`, on Android 9 and below only, for saving a photo.
+- `CAMERA`, for scanning a pairing QR. It is asked for only when that screen
+  opens.
 - `READ_MEDIA_IMAGES` and `READ_MEDIA_VISUAL_USER_SELECTED`, for the attach
   sheet's gallery. They are asked for only when you open that tab.
 
@@ -933,6 +935,10 @@ dartssh2 reports the host key as an OpenSSH-style `SHA256:` fingerprint.
   `machine_repository.dart`, `host_key_pin_test.dart`). Why: the worker used to
   get the profile captured when the connection was built, so a machine saved
   without a test trusted its host again on first use.
+- **Pinned from a pairing code.** A machine added by scanning
+  (`herdr-host pair`, `app/lib/data/services/pairing.dart`) arrives with the
+  fingerprint of its host key in the code, so nothing is trusted on first use:
+  the phone refuses any other key before it sends anything.
 - **Changing the pin.** Changing the host or port in the form drops the pin
   (`machine_form_view_model.dart:242-247`). Otherwise, remove the machine and
   add it again.
@@ -955,6 +961,40 @@ dartssh2 reports the host key as an OpenSSH-style `SHA256:` fingerprint.
   comment `herdr-mobile@<label>`, with the label reduced to characters that
   are safe to paste into a shell. The object's `toString` never prints the
   private half (`app/lib/data/services/key_generator.dart:40-64`, `141`).
+
+### Pairing by QR code
+
+`herdr-host pair` on the machine adds a throwaway Ed25519 key to
+`~/.ssh/authorized_keys` as `restrict,command="…herdr-host pair-accept <id>
+<expiry>"`, so that key can run that one command and nothing else, and prints a
+QR holding the machine's addresses, user, host-key fingerprint and the key's
+32-byte seed (`rust/crates/host/src/pair.rs`; the text is
+`herdr-pair:1:name|user|port|addresses|fingerprints|id|seed|expiry`). The
+phone connects with the seed's key, checks the host key against the code,
+makes a new Ed25519 key (`KeyGenerator`) and sends only its public half;
+`pair-accept` swaps the throwaway line for it and `pair` prints the key it
+added. It reuses sshd,
+opens no port and speaks no hostwire: `serve` runs over a login that needs a
+key the phone does not have yet.
+
+- **The code is a bearer secret** (the seed), valid once and for 5 minutes by
+  default. The design assumes the person shows the QR only to themselves:
+  whoever scans it first, within the time, is paired. The phone's own scan then
+  fails with "already used", and `pair` printed the key it added, so a stranger
+  shows up. There is deliberately no second check at the machine's keyboard.
+- **The line cannot outlive its time.** `pair-accept` checks the expiry and its
+  own presence in the file before it asks and again after the answer, under a
+  lock; `pair` and `pair-accept` remove dead lines. A `pair` killed with Ctrl-C
+  leaves its line, inert after the expiry.
+- **What the phone sends is rebuilt**, never copied: only an `ssh-ed25519` key
+  of the right shape, with a `herdr-mobile@<label>` comment of safe characters;
+  options, extra words and newlines are refused.
+- **Pairing only trusts what the code says**, so a code shown on a shared
+  screen or scanned from an unknown source points the phone at someone else's
+  machine. The confirm sheet shows the user, address and host key before
+  anything is sent.
+- Algorithms: Ed25519 for both keys, SHA-256 for host-key fingerprints; the
+  connection itself uses the app's usual SSH ciphers and key exchange.
 
 ### Nothing is approved automatically
 

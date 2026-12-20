@@ -26,6 +26,10 @@ rustix = { version = "0.38", default-features = false, features = ["std", "proce
 sha1 = "0.10"
 similar = { version = "2", default-features = false }
 sha2 = "0.10"
+# `pair`: the QR (no image or SVG backends), the throwaway key, base64.
+qrcode = { version = "0.14", default-features = false }
+ed25519-compact = { version = "2", default-features = false }
+base64 = "0.22"
 unicode-properties = { version = "0.1", default-features = false, features = ["general-category"] }
 # `fs.thumb`: pure-Rust decoders (no C, so the static musl builds stay static) and one JPEG encoder.
 jpeg-decoder = { version = "0.3", default-features = false }

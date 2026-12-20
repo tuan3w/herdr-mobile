@@ -236,6 +236,7 @@ jobs:
           (cd dist && sha256sum herdr-tui-* > herdr-tui-SHA256SUMS)
           (cd dist && sha256sum herdr-host-* > herdr-host-SHA256SUMS)
           cp tool/install-host.sh dist/install-host.sh
+          cp tool/pair.sh dist/pair.sh
           cat dist/herdr-tui-SHA256SUMS dist/herdr-host-SHA256SUMS
       - name: Attach to the draft release
         env:
@@ -262,7 +263,7 @@ jobs:
           have="$(gh release view "$GITHUB_REF_NAME" --json assets -q '.assets[].name')"
           for want in "herdr-mobile-$v.apk" SHA256SUMS "herdr-mobile-$v-symbols.zip" \
             herdr-host-linux-x86_64 herdr-host-linux-aarch64 herdr-host-macos-arm64 herdr-host-macos-x86_64 \
-            herdr-host-SHA256SUMS install-host.sh; do
+            herdr-host-SHA256SUMS install-host.sh pair.sh; do
             printf '%s\n' "$have" | grep -qxF "$want" || { echo "::error::the release has no $want"; exit 1; }
           done
       - name: Publish the release

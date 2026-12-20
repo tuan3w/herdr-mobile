@@ -264,6 +264,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "ed25519-compact"
+version = "2.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9547879431a90e352a35863a54416d92898a787b9af09e6ae2e09a96bd78be80"
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -400,6 +406,8 @@ name = "host"
 version = "0.1.0"
 dependencies = [
  "acp",
+ "base64",
+ "ed25519-compact",
  "flate2",
  "gif",
  "image-webp",
@@ -407,6 +415,7 @@ dependencies = [
  "jpeg-encoder",
  "keeper",
  "png",
+ "qrcode",
  "rustix 0.38.44",
  "serde",
  "serde_json",
@@ -782,6 +791,12 @@ dependencies = [
  "memchr",
  "unicase",
 ]
+
+[[package]]
+name = "qrcode"
+version = "0.14.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
 
 [[package]]
 name = "quick-error"

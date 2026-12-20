@@ -3,6 +3,7 @@
 //! newest few and removes the rest. A running keeper keeps its own copy open,
 //! so removing a file never stops one.
 
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -16,6 +17,65 @@ pub const KEEP: usize = 3;
 pub fn prune_old_versions(home: &Path) {
     let me = std::env::current_exe().ok();
     prune_dir(&home.join(".herdr-mobile/bin"), me.as_deref(), KEEP);
+}
+
+/// `1.2.3` of `herdr-host-1.2.3`, as numbers to compare.
+fn version_of(path: &Path) -> Option<Vec<u64>> {
+    let name = path.file_name()?.to_str()?;
+    name.strip_prefix("herdr-host-")?
+        .split('.')
+        .map(|part| part.parse().ok())
+        .collect()
+}
+
+/// Replaces the link at `at` with one to `target`, in one step, so a reader
+/// never finds it missing.
+fn relink(at: &Path, target: &Path) -> std::io::Result<()> {
+    let tmp = at.with_extension(format!("tmp{}", std::process::id()));
+    let _ = std::fs::remove_file(&tmp);
+    symlink(target, &tmp)?;
+    std::fs::rename(&tmp, at).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })
+}
+
+/// Makes `herdr-host` a name a person can type for the build in `running`
+/// (`<home>/.herdr-mobile/bin/herdr-host-<version>`): `bin/herdr-host` always
+/// points at the newest version that has started here (an older app never moves
+/// it back), and, when `~/.local/bin` exists, `~/.local/bin/herdr-host` points
+/// at that, so `herdr-host pair` works from any shell. A file of that name that
+/// is not ours is left alone. Best effort, like the pruning.
+pub fn link_current(home: &Path, running: &Path) {
+    let bin = home.join(".herdr-mobile/bin");
+    let Some(version) = version_of(running) else {
+        return;
+    };
+    let stable = bin.join("herdr-host");
+    // A link to a build that is gone, or to an older one, is replaced.
+    let current = std::fs::read_link(&stable)
+        .ok()
+        .filter(|target| target.exists());
+    let newer = current
+        .as_deref()
+        .and_then(version_of)
+        .is_none_or(|have| have <= version);
+    if newer && current.as_deref() != Some(running) {
+        if std::fs::symlink_metadata(&stable).is_ok_and(|m| !m.is_symlink()) {
+            return;
+        }
+        if relink(&stable, running).is_err() {
+            return;
+        }
+    }
+    let local = home.join(".local/bin");
+    let on_path = local.join("herdr-host");
+    let ours = match std::fs::read_link(&on_path) {
+        Ok(target) => target == stable,
+        Err(_) => std::fs::symlink_metadata(&on_path).is_err(),
+    };
+    if local.is_dir() && ours {
+        let _ = relink(&on_path, &stable);
+    }
 }
 
 pub(crate) fn prune_dir(dir: &Path, running: Option<&Path>, keep: usize) {
@@ -129,6 +189,71 @@ mod tests {
         prune_dir(&fake, Some(&running), 3);
         assert!(running.exists(), "the running binary was removed");
         assert!(real.join("herdr-host-0.1.4").exists());
+    }
+
+    fn bin_with(home: &Path, versions: &[&str]) -> PathBuf {
+        let bin = home.join(".herdr-mobile/bin");
+        std::fs::create_dir_all(&bin).expect("bin");
+        for v in versions {
+            touch(&bin, &format!("herdr-host-{v}"), 10);
+        }
+        bin
+    }
+
+    #[test]
+    fn the_short_name_follows_the_newest_build_and_never_goes_back() {
+        let home = tempfile::tempdir().expect("home");
+        let bin = bin_with(home.path(), &["0.1.9", "0.1.10"]);
+        link_current(home.path(), &bin.join("herdr-host-0.1.9"));
+        assert_eq!(
+            std::fs::read_link(bin.join("herdr-host")).expect("link"),
+            bin.join("herdr-host-0.1.9")
+        );
+        // 0.1.10 is newer than 0.1.9 by number, though not by text.
+        link_current(home.path(), &bin.join("herdr-host-0.1.10"));
+        assert_eq!(
+            std::fs::read_link(bin.join("herdr-host")).expect("link"),
+            bin.join("herdr-host-0.1.10")
+        );
+        // A phone with an older app connects: the name stays on the newer build.
+        link_current(home.path(), &bin.join("herdr-host-0.1.9"));
+        assert_eq!(
+            std::fs::read_link(bin.join("herdr-host")).expect("link"),
+            bin.join("herdr-host-0.1.10")
+        );
+        // The newer build is pruned away: the older one takes the name.
+        std::fs::remove_file(bin.join("herdr-host-0.1.10")).expect("remove");
+        link_current(home.path(), &bin.join("herdr-host-0.1.9"));
+        assert_eq!(
+            std::fs::read_link(bin.join("herdr-host")).expect("link"),
+            bin.join("herdr-host-0.1.9")
+        );
+    }
+
+    #[test]
+    fn the_name_on_the_path_is_made_only_where_it_is_free_or_ours() {
+        let home = tempfile::tempdir().expect("home");
+        let bin = bin_with(home.path(), &["0.1.9"]);
+        let running = bin.join("herdr-host-0.1.9");
+        // No ~/.local/bin: nothing is created there.
+        link_current(home.path(), &running);
+        assert!(!home.path().join(".local").exists());
+        // With one, the name appears and reaches the build.
+        let local = home.path().join(".local/bin");
+        std::fs::create_dir_all(&local).expect("local");
+        link_current(home.path(), &running);
+        assert_eq!(
+            std::fs::canonicalize(local.join("herdr-host")).expect("resolves"),
+            running.canonicalize().expect("canonical")
+        );
+        // Someone else's file of that name is never replaced.
+        std::fs::remove_file(local.join("herdr-host")).expect("remove");
+        std::fs::write(local.join("herdr-host"), "mine").expect("write");
+        link_current(home.path(), &running);
+        assert_eq!(
+            std::fs::read_to_string(local.join("herdr-host")).expect("read"),
+            "mine"
+        );
     }
 
     #[test]

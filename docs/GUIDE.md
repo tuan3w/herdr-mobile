@@ -98,6 +98,24 @@ On first start the board shows `Add your first machine`. Later, tap the
 machines count at the top left of the board (`3 of 3 machines`) to open
 Machines, and use its `+` (`Add machine`).
 
+**Quickest: scan a QR code.** On the machine, run
+
+```sh
+curl -fsSL https://github.com/tuan3w/herdr-mobile/releases/latest/download/pair.sh | sh
+```
+
+(it installs `herdr-host` if needed and needs the machine's SSH server to be
+on; once the helper has run there, `herdr-host pair` is enough, as the app's
+`Already installed` tab shows). It shows a QR. In the app tap `Add machine`, then `Scan QR code` (or copy
+the code the command prints and tap `Paste code`), and confirm the machine.
+The phone makes a new key and puts it on the machine, which prints
+`Paired: …` with the key it added; the machine is saved with its host key
+already pinned. Show the QR only to yourself: it works once and expires after 5
+minutes, but whoever scans it first is paired; `--host ADDRESS` and `--port N` change what goes into it. To revoke
+the phone, delete its `herdr-mobile@…` line from `~/.ssh/authorized_keys`.
+
+Or add it by hand:
+
 1. Under `Machine`, fill in:
    - `Name`: what the app calls it (for example `Build server`). Blank uses
      the host.

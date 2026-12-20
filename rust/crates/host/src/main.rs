@@ -9,13 +9,15 @@ use keeper::daemon;
 use std::process::ExitCode;
 
 const USAGE: &str =
-    "usage: herdr-host <serve|api|start|attach|kill|probe|list|follow|blob|history …>";
+    "usage: herdr-host <serve|pair|api|start|attach|kill|probe|list|follow|blob|history …>";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let code = match args.first().map(String::as_str) {
         Some("keeper-daemon") => daemon::run(),
         Some("serve") => host::serve::run(),
+        Some("pair") => host::pair::cmd_pair(&args[1..]),
+        Some("pair-accept") => host::pair::cmd_accept(&args[1..]),
         Some("api") => cmd_api(),
         Some("probe") => cmd_probe(),
         Some("list") => cmd_list(),

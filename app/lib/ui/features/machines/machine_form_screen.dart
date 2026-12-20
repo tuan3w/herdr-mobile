@@ -14,6 +14,7 @@ import 'approval_button.dart';
 import 'package:herdr_mobile/ui/core/kit.dart';
 
 import 'machine_form_view_model.dart';
+import 'pair_screen.dart';
 
 final _sessionName = RegExp(r'^[A-Za-z0-9._-]+$');
 
@@ -266,6 +267,13 @@ class _FormState extends State<_Form> with RestorationMixin {
   }
 
   void _copy(String text, String done) => copyText(context, text, what: done);
+
+  /// Pairing adds the machine by itself: when it did, this form is done.
+  Future<void> _scan() async {
+    final navigator = Navigator.of(context);
+    final saved = await navigator.push<bool>(MaterialPageRoute<bool>(builder: (_) => const PairScreen()));
+    if (saved == true && mounted) navigator.pop();
+  }
 
   /// Validates every field. Fields inside a collapsed "Advanced" are not built,
   /// so a bad session name there would slip through: open the section and
@@ -541,6 +549,16 @@ class _FormState extends State<_Form> with RestorationMixin {
                                 style: Type.compact.copyWith(color: ds.textSecondary),
                               ),
                             ),
+                            if (!_editing)
+                              Padding(
+                                padding: const EdgeInsets.only(left: Gap.gutter, right: Gap.gutter, top: Gap.md),
+                                child: AppButton(
+                                  label: 'Scan QR code',
+                                  icon: LucideIcons.qrCode,
+                                  expand: true,
+                                  onPressed: _scan,
+                                ),
+                              ),
                             FormSection(
                               label: 'Machine',
                               children: [

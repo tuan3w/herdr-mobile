@@ -5,6 +5,7 @@
 pub mod backend;
 pub mod install;
 pub mod mux;
+pub mod pair;
 pub mod serve;
 pub mod service;
 pub mod session;

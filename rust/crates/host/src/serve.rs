@@ -54,6 +54,9 @@ pub fn run() -> i32 {
         }
     };
     crate::install::prune_old_versions(&home);
+    if let Ok(me) = std::env::current_exe() {
+        crate::install::link_current(&home, &me);
+    }
     let options = SessionOptions {
         host: host_info(&home),
         home,
