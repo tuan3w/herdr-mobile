@@ -1709,4 +1709,77 @@ mod tests {
             "A sent the prompt: it gets only the request"
         );
     }
+
+    #[test]
+    fn target_id_distinguishes_string_and_number_ids() {
+        assert_eq!(target_id(&json!("abc")), Id::Str("abc".to_string()));
+        assert_eq!(target_id(&json!(42)), Id::Num(42));
+        assert_eq!(target_id(&json!(-7)), Id::Num(-7));
+        assert_eq!(target_id(&json!(1.5)), Id::Num(0));
+        assert_eq!(target_id(&Value::Null), Id::Num(0));
+        assert_eq!(target_id(&json!({"id": 1})), Id::Num(0));
+    }
+
+    #[test]
+    fn cursor_plan_result_accepts_only_an_explicit_choice() {
+        let sel = |id: &str| json!({"outcome": {"outcome": "selected", "optionId": id}});
+        assert_eq!(cursor_plan_result(&sel("accept")), json!({"outcome": {"outcome": "accepted"}}));
+        assert_eq!(cursor_plan_result(&sel("reject")), json!({"outcome": {"outcome": "rejected"}}));
+        assert_eq!(cursor_plan_result(&sel("other")), json!({"outcome": {"outcome": "cancelled"}}));
+        assert_eq!(cursor_plan_result(&json!({"outcome": {"outcome": "cancelled"}})), json!({"outcome": {"outcome": "cancelled"}}));
+        assert_eq!(cursor_plan_result(&Value::Null), json!({"outcome": {"outcome": "cancelled"}}));
+    }
+
+    #[test]
+    fn cursor_plan_to_permission_builds_the_approval_request() {
+        assert!(cursor_plan_to_permission(&json!({}), Some("s1")).is_none());
+        assert!(cursor_plan_to_permission(&json!({"plan": "   "}), Some("s1")).is_none());
+        let plain = cursor_plan_to_permission(&json!({"plan": "do it", "toolCallId": "t1"}), Some("s1")).expect("plan");
+        assert_eq!(plain["sessionId"], json!("s1"));
+        assert_eq!(plain["toolCall"]["title"], json!("Approve plan: plan"));
+        assert_eq!(plain["toolCall"]["content"][0]["content"]["text"], json!("do it"));
+        let named = cursor_plan_to_permission(
+            &json!({"plan": "do it", "name": "Refactor", "overview": "Why", "toolCallId": "t2"}),
+            None,
+        ).expect("plan");
+        assert_eq!(named["sessionId"], Value::Null);
+        assert_eq!(named["toolCall"]["title"], json!("Approve plan: Refactor"));
+        assert_eq!(named["toolCall"]["content"][0]["content"]["text"], json!("Why\n\ndo it"));
+        assert_eq!(named["options"][0]["optionId"], json!("accept"));
+        assert_eq!(named["options"][1]["optionId"], json!("reject"));
+    }
+
+    #[test]
+    fn cursor_plan_update_merges_upserts_and_cancels() {
+        let mut r = Router::new("abc".into(), "omp".into(), "/w".into(), "ep".into());
+        let mut out = Out::default();
+        let todo = |id: &str, content: &str, status: &str| json!({"id": id, "content": content, "status": status});
+        r.cursor_plan_update(&json!([todo("1", "one", "pending"), todo("2", "two", "in_progress"), todo("3", "three", "bogus")]), false, &mut out);
+        assert_eq!(r.cursor_todos.len(), 3);
+        assert_eq!(r.cursor_todos[2].1["status"], json!("pending"));
+        // Merge keeps the rest; a changed status upserts in place.
+        r.cursor_plan_update(&json!([todo("1", "one", "completed")]), true, &mut out);
+        assert_eq!(r.cursor_todos.len(), 3);
+        assert_eq!(r.cursor_todos[0].1["status"], json!("completed"));
+        // A cancelled entry is dropped; a fresh (non-merge) list replaces all.
+        r.cursor_plan_update(&json!([todo("2", "two", "cancelled")]), true, &mut out);
+        assert_eq!(r.cursor_todos.len(), 2);
+        r.cursor_plan_update(&json!([todo("9", "nine", "pending")]), false, &mut out);
+        assert_eq!(r.cursor_todos.len(), 1);
+        assert_eq!(r.cursor_todos[0].0, "9");
+        // Entries without an id or content are skipped.
+        r.cursor_plan_update(&json!([{"content": "x"}, {"id": "5"}]), false, &mut out);
+        assert!(r.cursor_todos.is_empty());
+    }
+
+    #[test]
+    fn session_id_and_title_default_before_the_agent_names_them() {
+        let mut r = Router::new("abc".into(), "omp".into(), "/w".into(), "ep".into());
+        assert_eq!(r.session_id(), None);
+        assert_eq!(r.title(), "");
+        r.session_id = Some("sess-1".to_string());
+        r.info.extra.insert("title".into(), json!("My session"));
+        assert_eq!(r.session_id(), Some("sess-1"));
+        assert_eq!(r.title(), "My session");
+    }
 }
