@@ -469,4 +469,19 @@ mod tests {
         assert_eq!(decoded.payload.len(), MAX_PAYLOAD);
         assert!(decoded.payload.iter().all(|&b| b == 7));
     }
+
+    #[test]
+    fn unknown_kind_carries_the_raw_kind_byte() {
+        let mut bytes = vec![5, 0, 0, 0, 0x2A, 0, 0, 0, 0];
+        assert_eq!(
+            read_frame(&mut bytes.as_slice()).expect_err("unknown"),
+            FrameError::UnknownKind(0x2A)
+        );
+        // The flag bits do not leak into the reported kind.
+        bytes[4] = 0xAA;
+        assert_eq!(
+            read_frame(&mut bytes.as_slice()).expect_err("unknown"),
+            FrameError::UnknownKind(0x2A)
+        );
+    }
 }
