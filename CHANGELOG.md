@@ -4,6 +4,25 @@ What changed for the person using herdr mobile, newest first. Versions follow
 `0.1.x` patch releases; each section is the release notes of its GitHub
 release.
 
+## [0.1.86] - 2026-12-20
+
+### The pairing QR scans on any terminal
+
+The QR `herdr-host pair` shows now draws in pure black on pure white in
+whatever colour the terminal supports, so a dark or light theme no longer
+washes it grey.
+
+**Fixed**
+
+- The QR from `herdr-host pair` could not be scanned on terminals whose
+  "white" is grey; it only scanned once the text was selected. It now uses
+  true colour, 256 colours or the basic palette, whichever the terminal
+  advertises.
+- When `herdr-host pair` cannot write `~/.ssh/authorized_keys` it now says
+  why: whether the file or its folder belongs to another user (usually root)
+  or is read-only, and the one `chown` or `chmod` that fixes it, instead of
+  a bare "Permission denied".
+
 ## [0.1.85] - 2026-12-20
 
 [![Watch what's new · 1 change · 0:10 · 2.7 MB](https://github.com/tuan3w/herdr-mobile/releases/download/v0.1.85/0.1.85-whats-new.jpg)](https://github.com/tuan3w/herdr-mobile/releases/download/v0.1.85/0.1.85-whats-new.mp4)
