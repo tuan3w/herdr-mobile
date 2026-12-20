@@ -928,6 +928,9 @@ mod tests {
         fs::create_dir(&state).expect("state");
         fs::set_permissions(&state, fs::Permissions::from_mode(0o755)).expect("chmod");
         fs::create_dir(state.join("keepers")).expect("keepers");
+        // Explicit, like `state` above: a plain create_dir inherits the
+        // process umask, which is 0002 here and would make this 0o775.
+        fs::set_permissions(state.join("keepers"), fs::Permissions::from_mode(0o755)).expect("chmod");
         reserve_path(home.path(), "s", "x", at_now()).expect("reserve");
         let folder = state.join("inbox").join(session_folder("s"));
         assert_eq!(mode_of(&state.join("inbox")), 0o700);
