@@ -6,6 +6,8 @@ release.
 
 ## [0.1.85] - 2026-12-20
 
+[![Watch what's new · 1 change · 0:10 · 2.7 MB](https://github.com/tuan3w/herdr-mobile/releases/download/v0.1.85/0.1.85-whats-new.jpg)](https://github.com/tuan3w/herdr-mobile/releases/download/v0.1.85/0.1.85-whats-new.mp4)
+
 ### Add a machine by scanning a QR
 
 Run one command on the computer and scan the QR it shows. The address, user
@@ -27,6 +29,8 @@ the QR. No camera? "Paste code" takes the same code from the clipboard.
 - Not checked on a phone: the camera scan and the pairing over a real SSH
   link were tested on this computer against a throwaway `sshd`, not on a
   device.
+
+![The Scan QR code screen: the camera view, First time and Already installed, the command to run on the computer, and Paste code](https://github.com/tuan3w/herdr-mobile/releases/download/v0.1.85/0.1.85-scan-qr.png)
 
 ## [0.1.84] - 2026-12-20
 
