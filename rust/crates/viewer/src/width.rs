@@ -40,6 +40,7 @@ pub fn cluster_indices(s: &str) -> impl Iterator<Item = (usize, &str, usize)> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
