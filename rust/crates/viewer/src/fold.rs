@@ -349,4 +349,78 @@ mod tests {
         navigate(Nav::CloseAll, 10, &keys, &mut open);
         assert!(open.is_empty());
     }
+
+    #[test]
+    fn a_short_run_after_other_items_does_not_fold() {
+        let mut t = Transcript::default();
+        say(&mut t, "first");
+        say(&mut t, "second");
+        tool(&mut t, "a", "completed");
+        tool(&mut t, "b", "completed");
+        say(&mut t, "done");
+        assert_eq!(
+            kinds(&blocks(t.items(), &HashSet::new())),
+            ["one", "one", "one", "one", "one"]
+        );
+    }
+
+    #[test]
+    fn revision_folds_a_run_with_the_fnv_prime_and_xor() {
+        let mut t = Transcript::default();
+        for id in ["a", "b", "c"] {
+            tool(&mut t, id, "completed");
+        }
+        say(&mut t, "done");
+        // Each update bumps its call to rev 1.
+        for id in ["a", "b", "c"] {
+            t.apply(
+                SessionUpdate::from_value(&json!({"sessionUpdate": "tool_call_update", "toolCallId": id, "title": format!("Read {id}"), "status": "completed"})).expect("update"),
+            );
+        }
+        assert_eq!(t.items()[0].rev, 1);
+        let run = blocks(t.items(), &HashSet::new())[0];
+        assert_eq!(revision(run, t.items()), 955_475_604_726_135);
+        let one = Block::One(0);
+        assert_eq!(revision(one, t.items()), t.items()[0].rev);
+    }
+
+    #[test]
+    fn focusable_lists_runs_and_thoughts_not_plain_messages() {
+        let mut t = Transcript::default();
+        for id in ["a", "b", "c"] {
+            tool(&mut t, id, "completed");
+        }
+        say(&mut t, "done");
+        t.apply(
+            SessionUpdate::from_value(&json!({"sessionUpdate": "agent_thought_chunk", "messageId": "think", "content": {"type": "text", "text": "hmm"}})).expect("update"),
+        );
+        let keys = focusable(t.items(), &HashSet::new());
+        assert_eq!(keys.len(), 2, "{keys:?}");
+        assert_eq!(keys[0], key(blocks(t.items(), &HashSet::new())[0], t.items()));
+        assert_eq!(keys[1], t.items()[4].id);
+    }
+
+    #[test]
+    fn a_diff_is_foldable_only_past_the_folded_row_count() {
+        let mut six = Tool {
+            id: "t".into(),
+            title: "t".into(),
+            kind: None,
+            status: acp::ToolStatus::Completed,
+            subject: None,
+            output: Output::default(),
+            diffs: Vec::new(),
+        };
+        six.diffs.push(Diff {
+            path: "f".into(),
+            old: Some("a\nb\nc".into()),
+            new: "A\nB\nC".into(),
+        });
+        assert_eq!(crate::diff::hunk(&six.diffs[0]).rows.len(), 6);
+        assert!(!tool_foldable(&six));
+        let mut seven = six.clone();
+        seven.diffs[0].new = "A\nB\nC\nD".into();
+        assert_eq!(crate::diff::hunk(&seven.diffs[0]).rows.len(), 7);
+        assert!(tool_foldable(&seven));
+    }
 }

@@ -68,4 +68,14 @@ mod tests {
             "the selector's three bytes stay with its symbol"
         );
     }
+
+    #[test]
+    fn joiners_are_the_variation_selectors_and_the_zero_width_joiner() {
+        for c in ["\u{fe0e}", "\u{fe0f}", "\u{200d}"] {
+            assert!(is_joiner(c.chars().next().unwrap()), "{c:?} is a joiner");
+        }
+        for c in ["a", "⚠", "❤", "\u{200b}", "\u{301}"] {
+            assert!(!is_joiner(c.chars().next().unwrap()), "{c:?} is not a joiner");
+        }
+    }
 }
