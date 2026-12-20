@@ -322,4 +322,19 @@ mod tests {
         ));
         assert_eq!(hooks.running(), 0);
     }
+
+    #[test]
+    fn hook_path_falls_back_to_the_home_default_on_an_empty_config() {
+        let dir = std::env::temp_dir().join(format!("herdr-hook-test-{}", std::process::id()));
+        let home = dir.join("home");
+        let default = home.join(".herdr-mobile").join("on-blocked");
+        std::fs::create_dir_all(default.parent().unwrap()).unwrap();
+        std::fs::write(&default, "#!/bin/sh\n").unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&default, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(Hooks::hook_path(&home, Some(OsStr::new(""))), Some(default.clone()));
+        assert_eq!(Hooks::hook_path(&home, None), Some(default.clone()));
+        assert_eq!(Hooks::hook_path(&home, Some(OsStr::new("/no/such/hook"))), None);
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

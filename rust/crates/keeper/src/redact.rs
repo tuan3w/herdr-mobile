@@ -472,4 +472,132 @@ mod tests {
             assert_eq!(redact_line(a), redact_line(b));
         }
     }
+
+    #[test]
+    fn bearer_needs_six_token_characters_and_at_most_three_spaces() {
+        assert_eq!(redact_line("Bearer abcde"), "Bearer abcde");
+        assert_eq!(redact_line("Bearer abcdef"), "Bearer ***");
+        // Four spaces: the token must begin right after at most three, so
+        // the rule does not fire; whitespace collapse still runs.
+        assert_eq!(redact_line("Bearer    abcdef"), "Bearer abcdef");
+        assert_eq!(redact_line("Basic abcdef"), "Basic ***");
+    }
+
+    #[test]
+    fn known_tokens_mask_only_at_their_minimum_lengths() {
+        assert_eq!(redact_line("sk-abcdefghijk"), "sk-abcdefghijk"); // 11
+        assert_eq!(redact_line("sk-abcdefghijkl"), "***"); // 12
+        assert_eq!(redact_line("ghp_0123456789abcde"), "ghp_0123456789abcde"); // 15
+        assert_eq!(redact_line("ghp_0123456789abcdef"), "***"); // 16
+        assert_eq!(redact_line("xoxb-123456789"), "xoxb-123456789"); // 9
+        assert_eq!(redact_line("xoxb-1234567890"), "***"); // 10
+        assert_eq!(redact_line("AKIAABCDEFGHIJKLMNO"), "AKIAABCDEFGHIJKLMNO"); // 15
+        assert_eq!(redact_line("AKIAABCDEFGHIJKLMNOP"), "***"); // 16
+    }
+
+    #[test]
+    fn secret_word_forms_and_prefixes_all_mask() {
+        for line in [
+            "password=hunter2",
+            "passwd=hunter2",
+            "apikey=hunter2",
+            "api-key=hunter2",
+            "api_key=hunter2",
+            "privatekey=hunter2",
+            "private-key=hunter2",
+            "private_key=hunter2",
+            "credential=hunter2",
+            "credentials=hunter2",
+            "my_token=hunter2",
+            "TOKEN hunter2",
+        ] {
+            assert!(!redact_line(line).contains("hunter2"), "{line} -> {}", redact_line(line));
+        }
+    }
+
+    #[test]
+    fn userinfo_password_may_contain_colons_and_must_not_be_empty() {
+        assert_eq!(redact_line("https://u:p:a:s@h/x"), "https://***@h/x");
+        assert_eq!(redact_line("https://u:@h/x"), "https://u:@h/x");
+        assert_eq!(redact_line("https://:pw@h/x"), "https://:pw@h/x");
+    }
+
+    #[test]
+    fn long_word_needs_twenty_eight_characters_and_both_classes() {
+        assert_eq!(redact_line("id abcdefghij0123456789abcdefg"), "id abcdefghij0123456789abcdefg"); // 27
+        assert_eq!(redact_line("id abcdefghij0123456789abcdefgh"), "id ***"); // 28
+        let digits = "0123456789".repeat(3);
+        assert_eq!(redact_line(&digits), digits);
+        let letters = "abcdefghij".repeat(3);
+        assert_eq!(redact_line(&letters), letters);
+    }
+
+    #[test]
+    fn tokens_are_masked_only_at_a_word_boundary() {
+        assert_eq!(redact_line("ask-abcdefghijkl"), "ask-abcdefghijkl");
+        assert_eq!(redact_line("xBearer abcdef"), "xBearer abcdef");
+        // "xhttps" is itself a valid scheme, so this masks from the start.
+        assert_eq!(redact_line("xhttps://u:p@h"), "xhttps://***@h");
+        assert_eq!(redact_line("1://u:p@h"), "1://u:p@h");
+    }
+
+    #[test]
+    fn known_token_prefixes_must_match_whole() {
+        // Long runs that merely start with one prefix letter are not tokens.
+        assert_eq!(redact_line("g1234567890123456"), "g1234567890123456");
+        assert_eq!(redact_line("h1234567890123456"), "h1234567890123456");
+        assert_eq!(redact_line("x1234567890"), "x1234567890");
+        assert_eq!(redact_line("AKIAabcdefghijklmnop"), "AKIAabcdefghijklmnop");
+        assert_eq!(redact_line("AKIAABCDEFGHIJKLMNO1"), "***");
+    }
+
+    #[test]
+    fn bearer_keeps_what_follows_the_token() {
+        assert_eq!(redact_line("Bearer abcdef next"), "Bearer *** next");
+        assert_eq!(redact_line("Bearer abcdef."), "Bearer ***");
+    }
+
+    #[test]
+    fn a_secret_key_without_a_value_is_not_masked() {
+        assert_eq!(redact_line("token="), "token=");
+        // The separator may be "=" then whitespace: "next" is the value.
+        assert_eq!(redact_line("token= next"), "token= ***");
+        assert_eq!(redact_line("token= x"), "token= ***");
+    }
+
+    #[test]
+    fn secret_words_match_at_any_position_not_only_line_start() {
+        for line in [
+            "my password=hunter2",
+            "my passwd=hunter2",
+            "my api_key=hunter2",
+            "my apikey=hunter2",
+            "my credential=hunter2",
+        ] {
+            assert!(!redact_line(line).contains("hunter2"), "{line} -> {}", redact_line(line));
+        }
+        // Near misses must not mask.
+        assert_eq!(redact_line("passworx=hunter2"), "passworx=hunter2");
+        assert_eq!(redact_line("apiXkey=hunter2"), "apiXkey=hunter2");
+    }
+
+    #[test]
+    fn known_token_checks_need_the_full_prefix() {
+        assert_eq!(redact_line("s12345678901234567890"), "s12345678901234567890");
+        assert_eq!(redact_line("g12345678901234567890"), "g12345678901234567890");
+        assert_eq!(redact_line("x123456789012345"), "x123456789012345");
+        assert_eq!(redact_line("x AKIAABCDEFGHIJKLMNOP"), "x ***");
+        assert_eq!(redact_line("token=  x"), "token= ***");
+    }
+
+    #[test]
+    fn last_prefix_condition_alone_does_not_mask() {
+        assert_eq!(redact_line("ak-12345678901234567890"), "ak-12345678901234567890");
+        assert_eq!(redact_line("xhp_1234567890123456"), "xhp_1234567890123456");
+        assert_eq!(redact_line("yoxb-1234567890"), "yoxb-1234567890");
+        assert_eq!(redact_line("my auth=hunter2"), "my auth=***");
+        assert_eq!(redact_line("token = hunter2"), "token = ***");
+        assert_eq!(redact_line("sk-abcdefghijkl next"), "*** next");
+        assert_eq!(redact_line("xoxb-1234567890 next"), "*** next");
+    }
 }

@@ -95,4 +95,15 @@ mod tests {
         }
         assert_eq!(out, a.iter().chain(b.iter()).copied().collect::<Vec<_>>());
     }
+
+    #[test]
+    fn a_batch_at_the_minimum_is_zipped_but_one_below_is_not() {
+        let z = new_stream();
+        let below = vec![b'a'; ATTACH_ZIP_MIN - 1];
+        assert_eq!(zipped_batch(&z, &below), below);
+        let at = vec![b'a'; ATTACH_ZIP_MIN];
+        let out = zipped_batch(&z, &at);
+        assert!(out.starts_with(b"Z"), "at-minimum batch was not zipped");
+        assert_eq!(out.last(), Some(&b'\n'));
+    }
 }

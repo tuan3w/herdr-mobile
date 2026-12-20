@@ -121,4 +121,55 @@ mod tests {
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[1], "next");
     }
+
+    #[test]
+    fn interrupted_reads_are_retried() {
+        use std::io;
+        struct InterruptOnce<'a> {
+            inner: &'a [u8],
+            done: bool,
+        }
+        impl<'a> Read for InterruptOnce<'a> {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                if !self.done {
+                    self.done = true;
+                    return Err(io::Error::from(io::ErrorKind::Interrupted));
+                }
+                self.inner.read(buf)
+            }
+        }
+        let mut lines = Lines::new(InterruptOnce { inner: b"one\ntwo\n", done: false }, 1024);
+        assert_eq!(lines.next().map(|r| r.unwrap()), Some("one".to_owned()));
+        assert_eq!(lines.next().map(|r| r.unwrap()), Some("two".to_owned()));
+        assert!(lines.next().is_none());
+    }
+
+    #[test]
+    fn a_line_exactly_at_the_cap_is_kept() {
+        let buf = b"12345\n678\n".to_vec();
+        let lines: Vec<String> = Lines::new(buf.as_slice(), 6)
+            .map_while(Result::ok)
+            .collect();
+        assert_eq!(lines, vec!["12345", "678"]);
+    }
+
+    #[test]
+    fn non_interrupted_errors_are_returned_not_retried() {
+        use std::io;
+        struct FailOnce<'a> {
+            inner: &'a [u8],
+            done: bool,
+        }
+        impl<'a> Read for FailOnce<'a> {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                if !self.done {
+                    self.done = true;
+                    return Err(io::Error::from(io::ErrorKind::Other));
+                }
+                self.inner.read(buf)
+            }
+        }
+        let mut lines = Lines::new(FailOnce { inner: b"one\n", done: false }, 1024);
+        assert!(matches!(lines.next(), Some(Err(_))));
+    }
 }
