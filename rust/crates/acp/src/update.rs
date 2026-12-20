@@ -597,4 +597,43 @@ mod tests {
         assert_eq!(shell_quote("it's"), r#"'it'"'"'s'"#);
         assert_eq!(shell_quote(""), "''");
     }
+
+    #[test]
+    fn state_and_tool_status_strings_map_to_their_variants() {
+        for (wire, want) in [("running", AgentState::Running), ("idle", AgentState::Idle), ("other", AgentState::Other)] {
+            let u = json!({"sessionUpdate": "state_update", "state": wire});
+            match SessionUpdate::from_value(&u).expect("state") {
+                SessionUpdate::State { state, .. } => assert_eq!(state, want, "{wire}"),
+                other => panic!("{wire}: {other:?}"),
+            }
+        }
+        for (wire, want) in [("failed", ToolStatus::Failed), ("in_progress", ToolStatus::InProgress), ("completed", ToolStatus::Completed), ("pending", ToolStatus::Pending)] {
+            let u = json!({"toolCallId": "1", "status": wire});
+            assert_eq!(ToolCall::from_value(&u).expect("tool").status, Some(want), "{wire}");
+        }
+    }
+
+    #[test]
+    fn empty_titles_are_absent_not_empty() {
+        let u = json!({"sessionUpdate": "session_info_update", "title": "   "});
+        assert!(matches!(SessionUpdate::from_value(&u).expect("info"), SessionUpdate::SessionInfo { title: Some(None), .. }));
+        let u = json!({"toolCallId": "1", "title": ""});
+        assert_eq!(ToolCall::from_value(&u).expect("tool").title, None);
+    }
+
+    #[test]
+    fn command_text_guards_empty_and_shell_forms() {
+        assert_eq!(command_text(&json!([])), None);
+        assert_eq!(command_text(&json!("  ")), None);
+        assert_eq!(command_text(&json!(["sh", "-c", "ls -la"])).as_deref(), Some("ls -la"));
+        assert_eq!(command_text(&json!(["bash", "-lc", "echo hi"])).as_deref(), Some("echo hi"));
+        assert_eq!(command_text(&json!(["ls", "-la"])).as_deref(), Some("ls -la"));
+    }
+
+    #[test]
+    fn command_text_keeps_a_three_word_non_shell_command_whole() {
+        // Only `X -c/-lc Y` collapses to Y; a plain three-word command is
+        // joined, not truncated to its last word.
+        assert_eq!(command_text(&json!(["git", "log", "HEAD"])).as_deref(), Some("git log HEAD"));
+    }
 }

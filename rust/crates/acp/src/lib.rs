@@ -44,3 +44,12 @@ pub mod code {
     /// A prompt arrived while the session is already working on one.
     pub const SESSION_BUSY: i64 = -32003;
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn json_rpc_error_codes_are_the_standard_negative_values() {
+        assert_eq!(crate::code::METHOD_NOT_FOUND, -32_601);
+        assert_eq!(crate::code::SESSION_BUSY, -32_003);
+    }
+}

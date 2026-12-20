@@ -416,4 +416,57 @@ mod tests {
         let mut out = Vec::new();
         encode_frame(&Frame::new(Kind::Data, 1, vec![0; MAX_DATA + 1]), &mut out);
     }
+
+    #[test]
+    fn write_frame_actually_writes_the_frame() {
+        let mut bytes = Vec::new();
+        write_frame(&mut bytes, &Frame::new(Kind::Msg, 3, b"hello".to_vec())).expect("writes");
+        let decoded = read_frame(&mut bytes.as_slice()).expect("decodes").expect("one frame");
+        assert_eq!(decoded.payload, b"hello");
+        assert_eq!(decoded.kind, Kind::Msg);
+        assert_eq!(decoded.stream, 3);
+    }
+
+    #[test]
+    fn read_frame_retries_interrupted_reads() {
+        struct InterruptOnce<'a> {
+            inner: &'a [u8],
+            interrupted: bool,
+        }
+        impl Read for InterruptOnce<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                if !self.interrupted {
+                    self.interrupted = true;
+                    return Err(io::Error::from(io::ErrorKind::Interrupted));
+                }
+                self.inner.read(buf)
+            }
+        }
+        let mut bytes = Vec::new();
+        encode_frame(&Frame::new(Kind::Msg, 1, b"retry".to_vec()), &mut bytes);
+        let decoded = read_frame(&mut InterruptOnce { inner: &bytes, interrupted: false })
+            .expect("retries EINTR")
+            .expect("one frame");
+        assert_eq!(decoded.payload, b"retry");
+    }
+
+    #[test]
+    fn a_non_interrupted_error_is_not_retried() {
+        struct AlwaysBroken;
+        impl Read for AlwaysBroken {
+            fn read(&mut self, _buf: &mut [u8]) -> io::Result<usize> {
+                Err(io::Error::from(io::ErrorKind::ConnectionReset))
+            }
+        }
+        assert!(read_frame(&mut AlwaysBroken).is_err());
+    }
+
+    #[test]
+    fn exactly_max_payload_is_accepted() {
+        let mut bytes = Vec::new();
+        encode_frame(&Frame::new(Kind::Msg, 1, vec![7u8; MAX_PAYLOAD]), &mut bytes);
+        let decoded = read_frame(&mut bytes.as_slice()).expect("decodes").expect("one frame");
+        assert_eq!(decoded.payload.len(), MAX_PAYLOAD);
+        assert!(decoded.payload.iter().all(|&b| b == 7));
+    }
 }

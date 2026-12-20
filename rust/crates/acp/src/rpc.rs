@@ -294,4 +294,13 @@ mod tests {
             })
         );
     }
+
+    #[test]
+    fn float_ids_at_the_range_limit_are_rejected() {
+        // The bound is strict: exactly 9e15 is out of range.
+        let too_big: Result<Id, _> = serde_json::from_str("9000000000000000.0");
+        assert!(too_big.is_err());
+        let in_range: Result<Id, _> = serde_json::from_str("8999999999999998.0");
+        assert_eq!(in_range.unwrap(), Id::Num(8_999_999_999_999_998));
+    }
 }

@@ -198,4 +198,28 @@ mod tests {
         let packed = deflate(&sample(5, 10_000));
         assert!(Inflater::once(&packed[..packed.len() / 2]).is_ok_and(|v| v.len() < 10_000));
     }
+
+    #[test]
+    fn deflate_if_smaller_tries_at_exactly_min() {
+        // `data.len() < min` is the gate: exactly `min` bytes is attempted.
+        assert!(deflate_if_smaller(&sample(1, 512), 512).is_some());
+    }
+
+    #[test]
+    fn incompressible_data_round_trips_through_many_compress_calls() {
+        // Forces compress_vec to consume input in pieces (the `||` mutant in
+        // compress_into's break condition truncated exactly this case).
+        let noise: Vec<u8> = (0..1_000_000u32)
+            .map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8)
+            .collect();
+        assert_eq!(Inflater::once(&deflate(&noise)).expect("inflates"), noise);
+    }
+
+    #[test]
+    fn exactly_max_inflated_is_accepted_and_one_more_is_refused() {
+        let exact = vec![0u8; MAX_INFLATED];
+        assert_eq!(Inflater::once(&deflate(&exact)).expect("inflates"), exact);
+        let over = vec![0u8; MAX_INFLATED + 1];
+        assert!(Inflater::once(&deflate(&over)).is_err());
+    }
 }

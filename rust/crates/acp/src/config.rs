@@ -152,4 +152,22 @@ mod tests {
         assert!(parse_config_options(&json!("x")).is_empty());
         assert!(parse_config_options(&json!([{"type": "select"}])).is_empty());
     }
+
+    #[test]
+    fn is_matches_by_category_when_the_id_differs() {
+        let v = json!([{"id": "mode_select", "category": "mode", "type": "select", "currentValue": "a",
+            "options": [{"value": "a", "name": "A"}]}]);
+        let got = parse_config_options(&v);
+        assert!(got[0].is("mode_select"), "by id");
+        assert!(got[0].is("mode"), "by category alone");
+        assert!(!got[0].is("model"));
+    }
+
+    #[test]
+    fn options_without_a_group_key_are_still_flattened() {
+        let v = json!([{"id": "m", "type": "select", "currentValue": "a",
+            "options": [{"options": [{"value": "a", "name": "A"}, {"value": "b", "name": "B"}]}]}]);
+        let got = parse_config_options(&v);
+        assert_eq!(got[0].choices, [("a".into(), "A".into()), ("b".into(), "B".into())]);
+    }
 }
