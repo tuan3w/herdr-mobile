@@ -21,7 +21,7 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, Read, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -306,6 +306,37 @@ impl Machine {
     }
 }
 
+/// What to run when `authorized_keys` (or its folder) refuses a write: on a
+/// Mac the usual cause is a file or folder owned by root (an earlier `sudo
+/// ssh-copy-id`), or a read-only file. Names what it found, so the fix is
+/// one command, not a guess; `chmod 755` only makes sshd ignore the file.
+fn permission_hint(machine: &Machine) -> String {
+    let me = rustix::process::getuid().as_raw();
+    let problem = |path: &PathBuf, shown: &str| -> Option<String> {
+        let m = fs::metadata(path).ok()?;
+        if m.uid() != me {
+            Some(format!(
+                "{shown} is owned by uid {owner}, not you (uid {me}) — run `sudo chown $USER {shown}`",
+                owner = m.uid()
+            ))
+        } else if m.permissions().mode() & 0o200 == 0 {
+            Some(format!(
+                "{shown} is read-only (mode {:04o}) — run `chmod u+w {shown}`",
+                m.permissions().mode() & 0o777
+            ))
+        } else {
+            None
+        }
+    };
+    problem(&machine.auth_path(), "~/.ssh/authorized_keys")
+        .or_else(|| problem(&machine.home.join(".ssh"), "~/.ssh"))
+        .unwrap_or_else(|| {
+            "check ownership and permissions of ~/.ssh and ~/.ssh/authorized_keys \
+             (e.g. `sudo chown $USER ~/.ssh ~/.ssh/authorized_keys; chmod 700 ~/.ssh; chmod 600 ~/.ssh/authorized_keys`)"
+                .to_string()
+        })
+}
+
 fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -435,16 +466,47 @@ fn keyscan(port: u16) -> String {
         .unwrap_or_default()
 }
 
-/// One block-drawing QR on a white ground, so it scans on a dark theme too.
+/// The QR ground for the terminal in use: pure black on pure white, in the
+/// strongest colour the terminal advertises, so no theme can grey it out.
+/// The 8-colour white (`47`) is theme-defined — many themes render it as
+/// grey, and a grey QR does not scan until the text is selected.
+fn ground_for(colorterm: Option<&str>, term: Option<&str>, term_program: Option<&str>) -> &'static str {
+    const TRUECOLOR: &str = "\x1b[38;2;0;0;0;48;2;255;255;255m";
+    const COLOR256: &str = "\x1b[38;5;16;48;5;231m";
+    const EIGHT: &str = "\x1b[30;47m";
+    if matches!(colorterm, Some("truecolor") | Some("24bit")) {
+        return TRUECOLOR;
+    }
+    match term_program {
+        Some("iTerm.app") | Some("WezTerm") | Some("ghostty") | Some("vscode") | Some("Hyper") => {
+            return TRUECOLOR;
+        }
+        // Terminal.app does 256 colours, not truecolour.
+        Some("Apple_Terminal") => return COLOR256,
+        _ => {}
+    }
+    if term.is_some_and(|t| t.contains("256color")) {
+        return COLOR256;
+    }
+    EIGHT
+}
+
 fn draw(text: &str) -> Result<String, String> {
+    let ground = ground_for(
+        std::env::var("COLORTERM").ok().as_deref(),
+        std::env::var("TERM").ok().as_deref(),
+        std::env::var("TERM_PROGRAM").ok().as_deref(),
+    );
+    draw_with(text, ground)
+}
+
+/// One block-drawing QR on `ground` (see `ground_for`).
+fn draw_with(text: &str, ground: &str) -> Result<String, String> {
     use qrcode::render::unicode::Dense1x2;
     let code = qrcode::QrCode::with_error_correction_level(text, qrcode::EcLevel::L)
         .map_err(|e| format!("the QR does not fit: {e}"))?;
     let art = code.render::<Dense1x2>().quiet_zone(true).build();
-    Ok(art
-        .lines()
-        .map(|l| format!("\x1b[30;47m{l}\x1b[0m\n"))
-        .collect())
+    Ok(art.lines().map(|l| format!("{ground}{l}\x1b[0m\n")).collect())
 }
 
 fn run_pair(mut hosts: Vec<String>, port: u16, ttl: u64) -> Result<i32, String> {
@@ -503,14 +565,21 @@ fn run_pair(mut hosts: Vec<String>, port: u16, ttl: u64) -> Result<i32, String> 
     let qr = draw(&text)?;
 
     let machine = Machine { home };
-    let before = machine
-        .locked(|| {
-            let text = machine.read_keys()?;
-            let before = without_expired(&text, now());
-            machine.write_keys(&with_pair_line(&text, &line, now()))?;
-            Ok(before)
-        })
-        .map_err(|e| format!("cannot write ~/.ssh/authorized_keys: {e}"))?;
+    let before = match machine.locked(|| {
+        let text = machine.read_keys()?;
+        let before = without_expired(&text, now());
+        machine.write_keys(&with_pair_line(&text, &line, now()))?;
+        Ok(before)
+    }) {
+        Ok(before) => before,
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
+            return Err(format!(
+                "cannot write ~/.ssh/authorized_keys: permission denied — {}",
+                permission_hint(&machine)
+            ));
+        }
+        Err(e) => return Err(format!("cannot write ~/.ssh/authorized_keys: {e}")),
+    };
 
     for p in machine.loose_permissions() {
         say(&format!(
@@ -736,6 +805,42 @@ mod tests {
         );
         assert_eq!(text.split('|').count(), 8);
         assert!(text.len() < 260, "{}", text.len());
-        draw(&text).unwrap();
+        // Every row sits on the ground it was given, and resets after it.
+        let art = draw_with(&text, ground_for(Some("truecolor"), None, None)).unwrap();
+        for row in art.lines() {
+            assert!(row.starts_with("\x1b[38;2;0;0;0;48;2;255;255;255m"), "{row:?}");
+            assert!(row.ends_with("\x1b[0m"), "{row:?}");
+        }
+    }
+
+    #[test]
+    fn the_ground_uses_the_strongest_colour_the_terminal_advertises() {
+        let truecolor = "\x1b[38;2;0;0;0;48;2;255;255;255m";
+        let color256 = "\x1b[38;5;16;48;5;231m";
+        let eight = "\x1b[30;47m";
+        assert_eq!(ground_for(Some("truecolor"), Some("xterm"), None), truecolor);
+        assert_eq!(ground_for(Some("24bit"), None, None), truecolor);
+        assert_eq!(ground_for(None, Some("xterm"), Some("iTerm.app")), truecolor);
+        assert_eq!(ground_for(None, Some("xterm"), Some("WezTerm")), truecolor);
+        assert_eq!(ground_for(None, Some("xterm"), Some("ghostty")), truecolor);
+        assert_eq!(ground_for(None, Some("apple_Terminal"), Some("Apple_Terminal")), color256);
+        assert_eq!(ground_for(None, Some("xterm-256color"), None), color256);
+        assert_eq!(ground_for(None, Some("xterm"), None), eight);
+        assert_eq!(ground_for(None, None, None), eight);
+    }
+
+    #[test]
+    fn a_read_only_authorized_keys_says_chmod_u_plus_w() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = std::env::temp_dir().join(format!("herdr-pair-hint-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        let ssh = home.join(".ssh");
+        fs::create_dir_all(&ssh).unwrap();
+        let keys = ssh.join("authorized_keys");
+        fs::write(&keys, "").unwrap();
+        fs::set_permissions(&keys, fs::Permissions::from_mode(0o444)).unwrap();
+        let hint = permission_hint(&Machine { home: home.clone() });
+        fs::remove_dir_all(&home).unwrap();
+        assert!(hint.contains("chmod u+w ~/.ssh/authorized_keys"), "{hint}");
     }
 }
