@@ -101,7 +101,7 @@ fn wrap_flow_at(flow: &Flow, width: usize) -> Vec<Line<'static>> {
             if is_space {
                 if !at_start && w + tw <= width {
                     cur.push(Span::styled(token.to_string(), span.style));
-                    w *= /* ~ changed by cargo-mutants ~ */ tw;
+                    w += tw;
                 }
                 glued = 0;
                 continue;
