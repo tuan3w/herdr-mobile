@@ -152,3 +152,27 @@ fn a_header_value_cannot_smuggle_a_line_break() {
         .expect("must fail");
     assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
 }
+
+#[test]
+fn frame_encoding_uses_the_minimal_length_form() {
+    // RFC 6455: the shortest length encoding for the size. A frame that
+    // falls through to the 64-bit form still decodes, so only byte-exact
+    // assertions catch a guard mutant.
+    let small = text_frame("hi", Role::Server);
+    assert_eq!(&small[..2], &[0x81, 2]);
+    let mid = text_frame(&"x".repeat(126), Role::Server);
+    assert_eq!(&mid[..4], &[0x81, 126, 0, 126]);
+    let big = text_frame(&"x".repeat(65535), Role::Server);
+    assert_eq!(&big[..4], &[0x81, 126, 0xFF, 0xFF]);
+    let huge = text_frame(&"x".repeat(65536), Role::Server);
+    assert_eq!(&huge[..10], &[0x81, 127, 0, 0, 0, 0, 0, 1, 0, 0]);
+}
+
+#[test]
+fn client_frames_carry_a_fresh_mask_key() {
+    let a = text_frame("same", Role::Client);
+    let b = text_frame("same", Role::Client);
+    assert_eq!(a[1], 0x80 | 4);
+    assert_eq!(b[1], 0x80 | 4);
+    assert_ne!(&a[2..6], &b[2..6], "mask keys must not repeat");
+}
